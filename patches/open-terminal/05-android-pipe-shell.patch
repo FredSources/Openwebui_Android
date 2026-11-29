@@ -1,6 +1,6 @@
 --- a/open_terminal/main.py
 +++ b/open_terminal/main.py
-@@ -2205,12 +2205,93 @@
+@@ -2205,12 +2205,115 @@
                      pass
                  await asyncio.to_thread(process.wait)
  
@@ -82,6 +82,28 @@
 +            except Exception:
 +                pass
 +            raise
++        # P175 — un proot qui démarre puis meurt immédiatement (libs, rootfs,
++        # bash) ne laisse qu'un pid dans la réponse : le sondage `user/output`
++        # le filtre ensuite comme « No connected user shell ». On attend
++        # brièvement et on remonte la sortie réelle au lieu d'un faux succès.
++        for _ in range(10):
++            if process.poll() is not None:
++                break
++            await asyncio.sleep(0.1)
++        if process.poll() is not None:
++            try:
++                _sortie = process.stdout.read().decode(errors='replace')[-2000:].strip()
++            except Exception:
++                _sortie = '(sortie illisible)'
++            _detail = ("P175 shell pipe terminé immédiatement (code=%s) : %s" % (
++                process.returncode, _sortie or '(aucune sortie)'))
++            log.error("%s", _detail)
++            try:
++                from open_webui import android_logs as _allog
++                _allog.journal("open_terminal", _detail, "ERROR")
++            except Exception:
++                pass
++            raise RuntimeError(_detail)
 +        return {
 +            "id": session_id,
 +            "created_at": _datetime.utcnow().isoformat() + "Z",
@@ -94,7 +116,7 @@
      @app.post("/api/terminals", dependencies=[Depends(verify_api_key)], include_in_schema=False)
      async def create_terminal(request: Request):
          """Create a new terminal session and return its ID."""
-@@ -2221,9 +2274,11 @@
+@@ -2221,9 +2296,11 @@
              )
  
          # Prune dead sessions before checking limit
@@ -108,7 +130,7 @@
              dead = [sid for sid, s in _terminal_sessions.items() if not s["pty_process"].isalive()]
          for sid in dead:
              await _cleanup_session(sid)
-@@ -2239,11 +2294,31 @@
+@@ -2239,11 +2316,38 @@
          if _TERMINAL_BACKEND == "pty":
              try:
                  master_fd, slave_fd = pty.openpty()
@@ -127,7 +149,14 @@
 +                            os.environ.get("OPENWEBUI_ANDROID_PROOT", ""),
 +                            os.environ.get("OPENWEBUI_ANDROID_ROOTFS", ""),
 +                            os.environ.get("OPENWEBUI_ANDROID_WORK", ""))
-+                _terminal_sessions[session_id] = await _spawn_pipe_shell(session_id, request)
++                try:
++                    _session = await _spawn_pipe_shell(session_id, request)
++                except Exception as _exc:
++                    _detail = str(_exc)
++                    log.error("P175 repli pipe impossible : %s", _detail)
++                    return JSONResponse(
++                        {"status": "error", "detail": _detail}, status_code=503)
++                _terminal_sessions[session_id] = _session
 +                session = _terminal_sessions[session_id]
 +                session.update(
 +                    user_id=request.headers.get("x-user-id", ""),
@@ -144,7 +173,7 @@
  
              try:
                  fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
-@@ -2288,6 +2363,8 @@
+@@ -2288,6 +2392,8 @@
              flags = fcntl.fcntl(master_fd, fcntl.F_GETFL)
              fcntl.fcntl(master_fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
  
@@ -153,7 +182,7 @@
              _terminal_sessions[session_id] = {
                  "backend": "pty",
                  "master_fd": master_fd,
-@@ -2347,6 +2424,8 @@
+@@ -2347,6 +2453,8 @@
                      await session["output_consumed"].wait()
                  if session["backend"] == "pty":
                      data = await read_pty(session["master_fd"])
@@ -162,7 +191,7 @@
                  else:
                      try:
                          value = await asyncio.to_thread(session["pty_process"].read, 4096)
-@@ -2368,7 +2447,7 @@
+@@ -2368,7 +2476,7 @@
  
      def _session_is_alive(session: dict) -> bool:
          """Check if a terminal session's process is still running."""
@@ -171,7 +200,7 @@
              return session["process"].poll() is None
          else:
              return session["pty_process"].isalive()
-@@ -2421,6 +2500,14 @@
+@@ -2421,6 +2529,14 @@
          async with session["input_lock"]:
              if session["backend"] == "pty":
                  await write_pty(session["master_fd"], data)

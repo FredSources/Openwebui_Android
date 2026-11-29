@@ -154,6 +154,10 @@ def check_apk(apk: pathlib.Path) -> None:
             if dex and marqueur not in dex:
                 err(f"{apk.name} : {marqueur.decode()} absent des dex — "
                     f"stockage mini-Debian invisible (SAF manquant)")
+        # P175 — le libellé demandé doit être compilé dans l'APK, pas seulement
+        # présent dans les sources Java.
+        if dex and b"stockage sheel" not in dex:
+            err(f"{apk.name} : commentaire « stockage sheel » absent des dex")
         # P123 : garde-fou contre la regression P121 — le patch 06 avait ete
         # regenere depuis une source vierge et la collecte de fichiers de
         # sortie P120 avait disparu du bundle (fichiers execute_code invisibles

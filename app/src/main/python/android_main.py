@@ -748,7 +748,7 @@ def service_control(name: str, action: str) -> str:
     name: 'openwebui' | 'searxng' | 'open_terminal' ; action: 'run' | 'stop' | 'restart'.
     Les boutons passent par le pont Java : utilisables même serveur arrêté.
     """
-    global _started, _searx_actif, _ot_actif, _ot_server
+    global _started, _searx_actif, _searx_httpd, _ot_actif, _ot_server
     name = (name or '').lower()
     action = (action or '').lower()
     try:
@@ -785,18 +785,53 @@ def service_control(name: str, action: str) -> str:
         if name == 'searxng':
             if action == 'stop':
                 if _searx_httpd is not None:
-                    threading.Thread(target=_searx_httpd.shutdown, daemon=True).start()
+                    def _arreter_searx(server):
+                        try:
+                            server.shutdown()
+                        finally:
+                            server.server_close()
+                    threading.Thread(
+                        target=_arreter_searx, args=(_searx_httpd,),
+                        daemon=True,
+                    ).start()
+                    for _ in range(50):
+                        if not _port_actif(SEARXNG_PORT):
+                            break
+                        time.sleep(0.1)
+                _searx_httpd = None
                 _searx_actif = False
-                return 'SearXNG arrêté'
+                return ('SearXNG arrêté' if not _port_actif(SEARXNG_PORT)
+                        else 'SearXNG encore actif (port 8888 occupé)')
             if action in ('run', 'restart'):
                 if _searx_httpd is not None:
                     try:
                         _searx_httpd.shutdown()
                     except Exception:
                         pass
+                    try:
+                        _searx_httpd.server_close()
+                    except Exception:
+                        pass
+                    _searx_httpd = None
+                    # P175 — sans libération effective du socket, le nouveau
+                    # `make_server` échoue avec « address already in use » et
+                    # l'ancien thread reste le seul à écouter.
+                    for _ in range(50):
+                        if not _port_actif(SEARXNG_PORT):
+                            break
+                        time.sleep(0.1)
+                if _port_actif(SEARXNG_PORT):
+                    _searx_actif = True
+                    return 'SearXNG déjà actif'
                 _start_searxng()
-                _searx_actif = True
-                return 'SearXNG (re)démarré'
+                for _ in range(50):
+                    if _port_actif(SEARXNG_PORT):
+                        break
+                    time.sleep(0.1)
+                if _port_actif(SEARXNG_PORT):
+                    _searx_actif = True
+                    return 'SearXNG (re)démarré'
+                return 'SearXNG : démarrage impossible (voir serveur.log)'
             return f'action inconnue : {action}'
         if name == 'openwebui':
             if action == 'stop':

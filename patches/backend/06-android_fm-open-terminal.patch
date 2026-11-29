@@ -113,7 +113,7 @@
                  else:
                      page = """
      <form method="post" action="/fm/settings"><input type="hidden" name="tab" value="owui"><div class="settings">
-@@ -1166,6 +1288,218 @@
+@@ -1166,6 +1288,226 @@
              "fichiers et reglages seront effaces.</p>"))
  
  
@@ -284,6 +284,14 @@
 +                        'detail': _diagnostic(resultat)}
 +        _jfm.warning('P166/P167 ot/session : résultat final = %s',
 +                     {k: str(v)[:120] for k, v in resultat.items()})
++        # P175 — Open Terminal répond avec un `id` brut, pas avec le
++        # `status: ok` attendu par l'iframe : sans cela l'UI affichait
++        # « ouverture impossible » alors que le shell était créé.
++        if 'id' in resultat and 'status' not in resultat:
++            resultat = {'status': 'ok', 'reuse': False,
++                        'id': resultat.get('id'),
++                        'pid': resultat.get('pid'),
++                        'backend': resultat.get('backend', 'pipe')}
 +        return resultat
 +
 +

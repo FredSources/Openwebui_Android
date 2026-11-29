@@ -409,8 +409,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] P171/P172/P173 : `v0.0.82_ot_beta` republiée avec `targetSdk 28`, le
       storage exposé via SAF et le service 8889 désactivé au boot puis réactivé
       à l'ouverture du port — validation appareil à confirmer (shell root,
-      « Mini Debian (OpenWebUI) » dans le navigateur, absence de
-      `Connect call failed`)
+      « openwebui » dans le navigateur, absence de `Connect call failed`)
 - [ ] Validation appareil de la release `v0.0.82_ot_beta` : shell root,
       bouton Actualiser, restauration `/fm`, dossier SAF, absence de
       `Connect call failed`

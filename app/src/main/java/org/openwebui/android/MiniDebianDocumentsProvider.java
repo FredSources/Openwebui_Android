@@ -71,8 +71,8 @@ public class MiniDebianDocumentsProvider extends DocumentsProvider {
             MatrixCursor.RowBuilder row = result.newRow();
             row.add(Root.COLUMN_ROOT_ID, base.getAbsolutePath());
             row.add(Root.COLUMN_DOCUMENT_ID, base.getAbsolutePath());
-            row.add(Root.COLUMN_TITLE, "Mini Debian (OpenWebUI)");
-            row.add(Root.COLUMN_SUMMARY, "Stockage du shell root");
+            row.add(Root.COLUMN_TITLE, "openwebui");
+            row.add(Root.COLUMN_SUMMARY, "stockage sheel");
             row.add(Root.COLUMN_MIME_TYPES, ALL_MIME_TYPES);
             row.add(Root.COLUMN_FLAGS,
                     Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_SEARCH

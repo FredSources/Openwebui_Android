@@ -6565,3 +6565,24 @@ debug `324219888` octets, SHA-256
 `apksigner` valide la release (v2), DN `CN=OpenWebUI Android, O=FredSources`,
 empreinte `7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`
 (inchangée). `scripts/check_apk.py` valide les deux APK localement.
+
+P175 — 2026-11-29 (UTC) : analyse de l'instance en cours (8080 / 8889) et des
+journaux fournis par l'utilisateur. Trois constats :
+1. Le relais `/fm/ot/session` renvoyait le dict brut d'Open Terminal
+   (`{'id', 'created_at', 'pid'}`) sans `status: 'ok'`, alors que l'iframe teste
+   `r.status === "ok"`. L'UI affichait donc « ouverture impossible » *même quand
+   la session était créée*. Le relais normalise maintenant la réponse.
+2. La session `backend=pipe` est créée puis meurt immédiatement : le sondage
+   `/api/terminals/user/output` filtre les sessions mortes et répond
+   `No connected user shell`. Le repli attend désormais 1 s, capture la sortie
+   réelle du processus (code de retour + stderr) et la remonte dans
+   `serveur.log` et dans le message affiché, au lieu d'un faux succès.
+3. Le redémarrage de SearXNG appelait `shutdown()` sans `server_close()` ni
+   attente de libération du port 8888 : le nouveau `make_server` échouait avec
+   `address already in use` tout en affichant « (re)démarré ». Le socket est
+   maintenant fermé, la libération du port attendue, et l'état réel vérifié.
+
+À la demande de l'utilisateur, le root SAF s'appelle désormais « openwebui »
+avec le commentaire « stockage sheel » ; le chemin physique
+`getExternalFilesDir(null)/minidebian/storage` reste inchangé (aucune donnée
+déplacée).

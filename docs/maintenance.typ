@@ -1802,3 +1802,25 @@ supprimées.
 - base vectorielle locale : passage à un index ANN (hnswlib) si les volumes
   dépassent 100 000 fragments ;
 - signature release et publication (Play Store non visé).
+
+= Diagnostic P175 — faux « ouverture impossible », shell mort et SearXNG (2026-11-29)
+
+L'instance en cours répondait sur `127.0.0.1:8080` (Open WebUI) et
+`127.0.0.1:8889` (Open Terminal). Les journaux fournis montraient une création
+de session réussie (`pid`, `backend=pipe`) suivie de `No connected user shell`.
+Deux défauts se cumulaient : le relais `/fm/ot/session` omettait le champ
+`status: 'ok'` attendu par l'iframe, et le processus `proot` mourait après le
+`Popen` — sa sortie était donc invisible, le sondage filtrant les sessions
+mortes. Le repli pipe capture maintenant son code de retour et sa sortie dans
+`serveur.log` et dans le message d'erreur affiché ; `scripts/test_p175.py`
+vérifie la normalisation et le diagnostic.
+
+Le redémarrage SearXNG ne libérait pas le socket : `shutdown()` sans
+`server_close()` laissait le port 8888 occupé, le nouveau `make_server`
+échouait silencieusement et l'interface annonçait un succès. La procédure
+attend désormais la libération effective du port puis son ouverture avant de
+confirmer le redémarrage.
+
+Le root SAF est affiché sous le nom « openwebui » avec le commentaire
+« stockage sheel », comme demandé ; seul le libellé change, pas le chemin
+physique `minidebian/storage`.

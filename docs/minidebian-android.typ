@@ -234,7 +234,7 @@ toujours exécutés depuis l'espace de l'application.
 
 Comme Termux, l'application n'écrit pas dans un dossier public : elle expose
 `getExternalFilesDir(null)/minidebian/storage` au navigateur de fichiers via un
-`DocumentsProvider` SAF intitulé « Mini Debian (OpenWebUI) ». Le service Python
+`DocumentsProvider` SAF intitulé « openwebui » (commentaire « stockage sheel »). Le service Python
 utilise le même chemin et le monte dans le conteneur en `/root/storage`. Les
 fichiers déposés là sont visibles dans le navigateur et depuis le shell. Le
 service Open Terminal démarre avant Open WebUI et la connexion machine locale

@@ -425,10 +425,13 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] Rectification `curl_cffi` (C/cffi, wheels Android/Termux existants) dans
       journal, README, PATCHES, requirements, script de bootstrap et PDF ;
       prototype d'intégration du wheel à planifier séparément
-- [ ] P178 : `proot --kill-on-exit` dans les deux chemins Shell root (PTY et
+- [x] P178 : `proot --kill-on-exit` dans les deux chemins Shell root (PTY et
       pipe), pour éviter la sortie prématurée du shell après une commande —
-      tests et garde-fou APK à valider, puis publication
-- [ ] P179 : rootfs glibc vérifié (`/bin -> usr/bin`, `/usr/bin/bash`, git),
-      reconstruction si bash absent, shell Debian réel, `PROOT_TMP_DIR` dans
-      `getFilesDir()/tmp` au lieu d'`Android/data` — tests et garde-fous APK à
-      valider, puis publication
+      24 tests verts, garde-fou APK, CI `46323675043` verte, prerelease
+      republiée le `2026-11-29T23:37:12Z`, `v0.0.81` toujours *Latest*,
+      `v0.0.82_beta` inchangée, hashes et signature vérifiés
+- [x] P179 : rootfs glibc vérifié (`/bin -> usr/bin`, `/usr/bin/bash`, git),
+      reconstruction si bash absent (`filter="tar"` au lieu de `data`), shell
+      Debian réel, `PROOT_TMP_DIR` dans `getFilesDir()/tmp` au lieu
+      d'`Android/data` — mêmes contrôles et publication que P178 ; validation
+      appareil du rootfs et du shell à confirmer

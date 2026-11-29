@@ -6717,6 +6717,27 @@ APK exige désormais `P178 --kill-on-exit`, `P179 PROOT_TMP_DIR`,
 `P179 shell Debian retenu` dans les bytecode embarqués : ces marqueurs
 distinguent une source corrigée d'une APK réellement reconstruite.
 
+Livraison P178/P179 — 2026-11-29 23:37 UTC : CI `46323675043` verte en 7m02s
+(tous les jobs, y compris « Nettoyage des releases fantômes » et
+« Release GitHub »). Le tag `v0.0.82_ot_beta` a été supprimé puis recréé en tag
+annoté sur `e38912a` (jamais `push --tags`). La release est publiée le
+`2026-11-29T23:37:12Z` avec `prerelease: true` et `make_latest: false` :
+`v0.0.81` reste *Latest* et `v0.0.82_beta` inchangée. Assets :
+
+- debug `324252772` octets, SHA-256
+  `5366a283594f65a1c83d3b24ae42a55e0e03619bd8dcaae648cc3ca3d3bcde73` ;
+- release `313193175` octets, SHA-256
+  `fbd5749656e59a67bc0a5c846ac38ac816b21e63f57d535ebefba25f13fd99f7`.
+
+`apksigner` valide la release en v2, DN `CN=OpenWebUI Android, O=FredSources`,
+empreinte `7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`
+(inchangée). `scripts/check_apk.py` valide les deux APK téléchargés, y compris
+les cinq nouveaux marqueurs `P178`/`P179` dans les bytecode. Validation
+appareil attendue : la ligne `P179 diagnostic rootfs` doit montrer
+`present=True`, `/bin -> usr/bin` et `/usr/bin/bash=True` ; le Shell root doit
+alors s'ouvrir sans `case-insensitive file system`, sans `'/bin/bash' not found`
+et sans `401`/`404` WebSocket dans `serveur.log`.
+
 P178 — 2026-11-29 (UTC) — `proot --kill-on-exit` ajouté au mini-Debian
 
 Le journal de la session Shell root montrait que le shell se terminait après

@@ -65,7 +65,7 @@ import uvicorn  # noqa: E402
 from open_terminal.main import app  # noqa: E402
 
 config = uvicorn.Config(app, host='127.0.0.1', port=PORT,
-                        log_level='warning', access_log=False, ws='none')
+                        log_level='warning', access_log=False, ws='auto')
 serveur = uvicorn.Server(config)
 threading.Thread(target=serveur.run, daemon=True).start()
 for _ in range(100):

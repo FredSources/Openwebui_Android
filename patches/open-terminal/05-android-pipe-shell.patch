@@ -1,6 +1,6 @@
 --- a/open_terminal/main.py
 +++ b/open_terminal/main.py
-@@ -2205,12 +2205,115 @@
+@@ -2205,12 +2205,123 @@
                      pass
                  await asyncio.to_thread(process.wait)
  
@@ -39,6 +39,14 @@
 +        cwd = (_get_session_cwd(chat_id, fs) if chat_id else None) or start_directory(fs.home)
 +        spawn_env = sanitized_environ()
 +        spawn_env.setdefault("TERM", "dumb")
++        # P176 — PATH Debian explicite : le runtime Android n'en a pas
++        # (`$PATH=(null)` dans serveur.log), même si proot résout /bin/bash.
++        spawn_env.setdefault(
++            "PATH",
++            "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
++        )
++        log.info("P176 PATH Debian force pour le shell proot : %s",
++                 spawn_env["PATH"])
 +        # Indispensable sur appareil : le binaire proot embarqué charge ses
 +        # bibliothèques bionic depuis OPENWEBUI_ANDROID_PROOT_LIB. Le chemin
 +        # PTY applique déjà ce réglage (patch 02) ; le repli doit en faire

@@ -136,7 +136,10 @@ rencontré et sa solution, dans l'ordre chronologique.
   Le blocage `<3.13` amont vient de `pydub`/`audioop` (retiré de la stdlib en
   3.13) : neutralisé par le patch P5.
 - SearXNG figé sur le commit `a30b2d4749` (2026-08-28) : dernier état *avant*
-  la migration vers `curl_cffi` (natif inembarquable).
+  l'adoption amont de `curl_cffi`. Ce n'était pas un natif « inembarquable » :
+  `curl_cffi` est une liaison C/cffi vers `curl-impersonate`, et des wheels
+  Android cp313 existent (Termux fournit `python-curl-cffi`). Le gel venait de
+  notre chaîne, qui n'avait pas encore intégré ces wheels ni relevé `cffi`.
 
 == Phase B — Patchs du code amont
 
@@ -684,7 +687,7 @@ journal v0.0.79_beta). Chaque étape a un contrôle associé.
 
   [SearXNG],
   [`vendor/searxng/`],
-  [avancer le *submodule* : `git -C vendor/searxng fetch && git -C vendor/searxng checkout <commit>`, puis `git add vendor/searxng` — *vérifier avant* que `requirements.txt` ne contient ni `curl_cffi`, ni `fasttext`, ni `uvloop`, ni version de `msgspec` incompatible ; rejouer `bash scripts/apply_patches.sh` (diffs `patches/searx/` + compléments).],
+  [avancer le *submodule* : `git -C vendor/searxng fetch && git -C vendor/searxng checkout <commit>`, puis `git add vendor/searxng` — *vérifier avant* que `requirements.txt` n'introduit pas une dépendance non intégrée à la chaîne (`curl_cffi`, `fasttext-predict`, `uvloop`) ni une version de `msgspec` incompatible. Pour `curl_cffi`, prévoir le wheel Android cp313 et la mise à jour de `cffi` (Termux : `python-curl-cffi`) ; rejouer `bash scripts/apply_patches.sh` (diffs `patches/searx/` + compléments).],
 
   [Chaquopy],
   [`build.gradle` (plugin) + `tools/python312`],
@@ -1824,3 +1827,41 @@ confirmer le redémarrage.
 Le root SAF est affiché sous le nom « openwebui » avec le commentaire
 « stockage sheel », comme demandé ; seul le libellé change, pas le chemin
 physique `minidebian/storage`.
+
+= Shell pipe : temporaire proot et WebSocket du relais (P176/P177)
+
+Les journaux de la build P175 ont enfin donné la cause de la mort du shell :
+`proot warning: can't canonicalize /data/data/com.termux/files/usr/tmp/` puis
+`proot error: can't create temporary directory`. Le binaire embarqué est une
+build Termux qui utilise ce chemin en dur lorsque `PROOT_TMP_DIR` est absent.
+`_prepare_env()` pose déjà `TMPDIR` dans l'espace privé de l'application ;
+`_ensure_open_terminal()` le recopie désormais vers `PROOT_TMP_DIR` avant
+l'ouverture de la session. Le message `$PATH=(null)` accompagnant l'échec est
+traité dans les deux chemins de lancement (PTY et repli pipe) : le PATH Debian
+est posé explicitement dans l'environnement du shell.
+
+Le second bloc de journaux montrait
+`WSServerHandshakeError: 401` sur `/execute?user_id=…` et `404` sur
+`/events?user_id=…`. La cause était `ws="none"` dans la configuration uvicorn
+du service 8889 : cela désactive toutes les routes WebSocket. `/events`
+n'ayant pas de route HTTP équivalente répondait 404, tandis que `/execute`
+retombait sur sa route HTTP protégée par la clé API (401). Le service est
+relancé en `ws="auto"` ; le relais OpenWebUI → 8889 retrouve ses connexions
+WebSocket.
+
+`scripts/test_p176.py` vérifie les deux correctifs dans les sources et les
+patchs, puis rejoue l'établissement d'une connexion WebSocket sur le port
+d'essai 8090 pour
+`/events` et `/execute`. `scripts/check_apk.py` exige désormais les marqueurs
+`P176 PROOT_TMP_DIR`, `P176 PATH Debian` et `P177 WebSocket 8889` dans les
+`.pyc` embarqués : sans ces chaînes, la source pouvait être corrigée dans le
+dépôt alors que l'APK livrée conservait l'ancien comportement. Aucun contrôle
+existant n'est assoupli.
+
+Note de rigueur — `curl_cffi` : les formulations précédentes (« natif
+inembarquable », « pré-curl_cffi ») étaient inexactes. `curl_cffi` est une
+liaison C/cffi vers `curl-impersonate`, et Termux distribue
+`python-curl-cffi` ; PyPI fournit des wheels Android cp313. Le retard de notre
+chaîne vient de l'épinglage de `cffi` et de l'absence d'intégration de ces
+wheels, pas d'une impossibilité technique. Le commit SearXNG reste figé tant
+que cette intégration n'est pas validée sur l'appareil.

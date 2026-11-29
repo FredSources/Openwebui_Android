@@ -114,7 +114,7 @@ bash scripts/setup-env.sh --build
   [Le venv 3.13 refuse de se créer], [la commande `python3` n'est pas en 3.13 : mettre un python3.13 en tête de `PATH`],
   [Échec `sdkmanager` (licences)], [relancer l'étape 4 ; `JAVA_HOME` doit pointer sur `tools/jdk`],
   [L'étape 9 échoue sur Open WebUI], [PyPI inaccessible ou version retirée : déposer manuellement le wheel dans `vendor/wheel/` puis relancer],
-  [L'étape 9 échoue sur SearXNG], [le commit figé n'est plus accessible : `git clone` puis choisir un commit *vérifié* (sans `curl_cffi`, cf. `maintenance.pdf` §8) et mettre à jour `VENDOR_COMMIT` dans le script],
+  [L'étape 9 échoue sur SearXNG], [le commit figé n'est plus accessible : `git clone` puis choisir un commit *vérifié* pour notre chaîne (actuellement sans `curl_cffi` : son wheel Android existe mais n'est pas encore intégré, cf. `maintenance.pdf` §8) et mettre à jour `VENDOR_COMMIT` dans le script],
   [Cross-build Rust en échec (`-lpython3.13`, `libunwind`)], [vérifier `tools/pyo3/prefix/lib` et `tools/ndk-cc/lib/libunwind.a` ; wrappers bien exécutables (`chmod +x`)],
   [qemu : `required file not found`], [le sysroot amd64 est incomplet : les liens `lib` et `lib64` doivent pointer vers `usr/lib*`],
   [Espace insuffisant en fin de build], [libérer `downloads/` (≈ 3 Go d'archives) : les étapes n'en ont plus besoin],

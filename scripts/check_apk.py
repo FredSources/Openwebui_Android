@@ -264,6 +264,13 @@ def check_apk(apk: pathlib.Path) -> None:
                         if ot_pyc and not any(b"P169" in o for o in ot_pyc):
                             err(f"{label} : marqueur P169 absent de "
                                 f"open_terminal/main.pyc (diagnostic direct absent)")
+                        # P176 — le pipe shell n'hérite d'aucun PATH sous Android
+                        # (`$PATH=(null)` observé). Sans le log ci-dessous, le
+                        # correctif présent dans les patchs peut disparaître du
+                        # bytecode livré et le shell meurt avant /bin/bash.
+                        if ot_pyc and not any(b"P176 PATH Debian" in o for o in ot_pyc):
+                            err(f"{label} : marqueur P176 absent de "
+                                f"open_terminal/main.pyc (PATH du shell perdu)")
                         am_pyc = [bundle.read(n) for n in noms_b
                                   if n.endswith("android_main.pyc")]
                         if am_pyc and not any(
@@ -278,6 +285,15 @@ def check_apk(apk: pathlib.Path) -> None:
                                 b"OPENWEBUI_ANDROID_STORAGE" in o for o in am_pyc):
                             err(f"{label} : stockage mini-Debian absent de "
                                 f"android_main.pyc (/root/storage non monté)")
+                        # P176/P177 — deux régressions observées sur l'appareil :
+                        # proot écrivait dans le /tmp de Termux (Permission denied)
+                        # et uvicorn ws="none" renvoyait 404/401 au relais /fm.
+                        # Les journaux sont des chaînes compilées : leur
+                        # présence prouve que le correctif est dans l'APK.
+                        for marqueur in (b"P176 PROOT_TMP_DIR", b"P177 WebSocket 8889"):
+                            if am_pyc and not any(marqueur in o for o in am_pyc):
+                                err(f"{label} : marqueur {marqueur.decode()} absent de "
+                                    f"android_main.pyc (correctif shell WebSocket perdu)")
                         for xterm in ("xterm.js", "xterm.css", "addon-fit.js",
                                       "addon-web-links.js"):
                             if not any(n.endswith("static/xterm/" + xterm)

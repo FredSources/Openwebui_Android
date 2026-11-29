@@ -36,7 +36,7 @@
                  if fs.username:
                      shell_cmd = [
                          "script", "-qc",
-@@ -2262,11 +2273,19 @@
+@@ -2262,11 +2273,27 @@
                      ]
                      cwd = session_cwd or start_directory(fs.home)
                  else:
@@ -52,6 +52,14 @@
  
                  spawn_env = sanitized_environ()
                  spawn_env.setdefault("TERM", TERMINAL_TERM)
++                # P176 — l'environnement du runtime Android n'a pas de PATH
++                # (`$PATH=(null)` dans serveur.log). proot résout /bin/bash
++                # dans le rootfs, mais les commandes lancées par -l en ont
++                # besoin : poser le PATH Debian avant le execve.
++                spawn_env.setdefault(
++                    "PATH",
++                    "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
++                )
 +                if spawn_lib:
 +                    spawn_env["LD_LIBRARY_PATH"] = spawn_lib
                  process = subprocess.Popen(

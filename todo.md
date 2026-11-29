@@ -419,3 +419,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       `46314193944` verte, prerelease republiée le `2026-11-29T21:55:07Z`,
       `v0.0.81` toujours *Latest*, `v0.0.82_beta` inchangée, hashes et signature
       vérifiés ; validation appareil du shell et du redémarrage à confirmer
+- [ ] P176/P177 : `PROOT_TMP_DIR` = `TMPDIR` privé, PATH Debian dans PTY et
+      pipe, uvicorn 8889 en `ws="auto"` (fin des 401/404 du relais) —
+      `test_p176.py` et garde-fous APK à valider, puis publication
+- [ ] Rectification `curl_cffi` (C/cffi, wheels Android/Termux existants) dans
+      journal, README, PATCHES, requirements, script de bootstrap et PDF ;
+      prototype d'intégration du wheel à planifier séparément

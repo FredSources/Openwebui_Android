@@ -177,8 +177,13 @@ Lire ce fichier avant chaque session ; y ajouter chaque action.
   (Rust) tire `aws-lc-sys` qui refuse le cross-build en API 24
   (`getentropy` = API 28+). Remplacé par SearXNG embarqué (demande utilisateur).
 - **Décision D12 : SearXNG embarqué**, vendor **figé sur `a30b2d4749`**
-  (2026-08-28, dernier état avant la migration `curl_cffi` — seuls
-  `fasttext-predict`/`uvloop`/`curl_cffi` étaient natifs et sont évités) ;
+  (2026-08-28, dernier état avant l'adoption amont de `curl_cffi`). Correction
+  de l'utilisateur (2026-11-29) : `curl_cffi` est du **C** (liaison cffi vers
+  `curl-impersonate`), pas du Rust, et il est compilable pour Android — Termux
+  fournit `python-curl-cffi`, des wheels cp313 existent sur PyPI. Notre gel
+  venait d'une limite d'outillage (`cffi==1.17.1` sans wheel Android intégré,
+  wheels `curl_cffi` non ajoutés à la chaîne), pas d'une impossibilité technique.
+  Les dépendances natives alors évitées étaient `fasttext-predict` et `uvloop` ;
   seul `msgspec` (C, setuptools) reste à cross-builder :
   wrapper clang + en-têtes du **Python Android cible** (`--include-dirs`),
   `libunwind.a` (copie locale) pour le link, suffixe `.so` `-gnu` → `-android`
@@ -408,7 +413,7 @@ Lire ce fichier avant chaque session ; y ajouter chaque action.
 | D9 | Outils Android x86_64 (aapt2, zipalign) exécutés via **qemu-user-static** + mini-sysroot (`tools/qemu/`), wrappers branchés par `aapt2FromMavenOverride` | idem : build-tools/maven = x86_64 |
 | D10 | **JDK Temurin 21 portable** dans `tools/jdk/` (`JAVA_HOME` dans les scripts) | le JDK système est un JRE sans `javac` |
 | D11 | Dictée native via shim `SpeechRecognition` → `SpeechRecognizer` Android + arbitrage micro (flux silencieux en mode web) | STT local inembarquable ; « no speech » causé par le conflit MediaRecorder/reconnaissance |
-| D12 | SearXNG embarqué (commit `a30b2d4749`, pré-curl_cffi), provider `embedded-searxng` | demande utilisateur ; seul `msgspec` à cross-builder |
+| D12 | SearXNG embarqué (commit `a30b2d4749`, avant `curl_cffi` amont ; wheels Android existants non encore intégrés), provider `embedded-searxng` | demande utilisateur ; seul `msgspec` à cross-builder à ce stade |
 | D13 | Purge auto du cache WebView à chaque `versionCode` | fini les UI périmées après mise à jour |
 | D14 | **Outil Typst** : `typst-py` (compilateur Typst en lib Rust, maturin) cross-buildé + outil Open WebUI `compile_typst` (`.typ` → PDF) via un patch `tools/builtin.py` | demande utilisateur ; pipeline Rust déjà rodé (msgspec) |
 | D15 | **RAG final** : embeddings distants (API) + `LocalVectorDB` (SQLite + numpy, force brute) en stockage local — `VECTOR_DB=local` par défaut | plateforme = pas de calcul d'embedding local ; la base vectorielle peut être locale ; clients distants (qdrant…) retirés (blocages numpy/grpcio-tools/protobuf) |
@@ -6604,3 +6609,44 @@ assets). Assets :
 empreinte `7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`
 (inchangée). `scripts/check_apk.py` valide les deux APK téléchargés, y compris
 la présence du libellé « stockage sheel » dans les dex.
+
+P176/P177 — 2026-11-29 (UTC) — `PROOT_TMP_DIR`, PATH Debian et WebSocket du relais
+
+L'utilisateur a fourni le diagnostic P175 : `proot warning: can't canonicalize
+/data/data/com.termux/files/usr/tmp/: Permission denied`, puis
+`proot error: can't create temporary directory` et `$PATH=(null)`. Le binaire
+`proot` embarqué est une build Termux : à défaut de `PROOT_TMP_DIR`, il tente
+d'écrire dans le répertoire temporaire de Termux, inaccessible à notre
+application. `_ensure_open_terminal()` recopie donc explicitement le `TMPDIR`
+privé (déjà posé par `_prepare_env()`) vers `PROOT_TMP_DIR`. Le PATH Debian est
+posé dans l'environnement des deux chemins de lancement (PTY et repli pipe)
+afin que `/bin/bash -l` et les commandes qu'il lance ne dépendent pas d'un
+`PATH` du runtime Android vide.
+
+Le même journal montrait `WSServerHandshakeError: 401` sur
+`/execute?user_id=…` et `404` sur `/events?user_id=…`. La cause était
+`ws="none"` dans la configuration uvicorn de 8889 : uvicorn désactive alors
+les routes WebSocket. `/events` n'a pas de route HTTP de repli (404), et
+`/execute` retombe sur sa route HTTP protégée (401). Le service est désormais
+lancé avec `ws="auto"` ; les tests P160/P161 et le diagramme de séquence
+`docs/minidebian-android.typ` sont corrigés en conséquence.
+
+Justification du garde-fou `scripts/check_apk.py` (P176/P177) : les journaux
+appareil montraient un comportement absent des sources versionnées. Les
+marqueurs de journal (`P176 PROOT_TMP_DIR`, `P176 PATH Debian`,
+`P177 WebSocket 8889`) sont des chaînes compilées dans les `.pyc` ; les exiger
+dans l'APK garantit que la build livrée contient bien les correctifs. Aucun
+contrôle existant n'est assoupli. `scripts/test_p176.py` valide les sources,
+les patchs et rejoue le handshake `/events`/`/execute` sur le port d'essai 8090.
+
+Rectification `curl_cffi` (demande explicite de l'utilisateur) : les mentions
+« natif inembarquable » et « pré-curl_cffi » étaient fausses. `curl_cffi` est
+une liaison C/cffi vers `curl-impersonate`, Termux fournit le paquet
+`python-curl-cffi` et PyPI propose des wheels Android `cp313`. Le commit SearXNG
+reste figé parce que notre chaîne épingle `cffi==1.17.1` et n'a pas encore
+intégré ces wheels — une limite d'outillage, pas une impossibilité technique.
+`journal.md`, `README.md`, `PATCHES.md`, `requirements-min.txt`,
+`scripts/setup-env.sh`, `docs/maintenance.typ` et `docs/environnement.typ`
+sont corrigés ; les PDF sont recompilés. Aucune dépendance n'est ajoutée dans
+cette livraison : l'intégration du wheel reste à prototyper et à valider sur
+l'appareil avant de faire avancer le submodule SearXNG.

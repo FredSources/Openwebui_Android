@@ -50,7 +50,8 @@ source = '\n'.join(
     for f in ('app/src/main/python/android_main.py', 'scripts/check_apk.py')
 )
 assert 'websockets' not in (PROJ / 'requirements-min.txt').read_text(encoding='utf-8')
-assert 'ws="none"' in source
-print('OK  service : aucun WebSocket et aucune dépendance websockets')
+assert 'ws="auto"' in source
+assert 'websockets' not in (PROJ / 'requirements-min.txt').read_text(encoding='utf-8')
+print('OK  service : WebSocket locale active, aucune dépendance directe websockets')
 
 print('\nTous les cas P161 sont valides.')

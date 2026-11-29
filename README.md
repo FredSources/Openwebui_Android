@@ -126,8 +126,11 @@ provider **`embedded-searxng`** dans *Réglages → Admin → Recherche web* (mo
 par défaut). Aucun réglage requis : les résultats web alimentent la recherche
 des conversations et l'outil de recherche intégré.
 
-- SearXNG figé sur le commit `a30b2d4749` (2026-08-28, avant la dépendance
-  native `curl_cffi`) ; `msgspec` (C) cross-buildé dans `wheels/`.
+- SearXNG figé sur le commit `a30b2d4749` (2026-08-28, avant l'adoption amont
+  de `curl_cffi`). Ce n'est pas une impossibilité technique : des wheels
+  Android cp313 existent et Termux fournit `python-curl-cffi`, mais notre
+  chaîne ne les a pas encore intégrés (`cffi` reste épinglé à `1.17.1`).
+  `msgspec` (C) est cross-buildé dans `wheels/`.
 - Réglages générés au premier lancement dans `data/searxng-settings.yml`
   (clé secrète propre à l'appareil, API JSON activée) — modifiable.
 - Un SearXNG distant reste possible : choisir le provider `searxng` et renseigner

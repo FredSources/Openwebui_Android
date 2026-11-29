@@ -579,6 +579,16 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     mini = exec_home / "minidebian"
     work = data_dir / "work"
     work.mkdir(parents=True, exist_ok=True)
+    # P176 — le binaire proot embarqué est une build Termux : son répertoire
+    # temporaire de repli est écrit en dur à
+    # `/data/data/com.termux/files/usr/tmp/`, qui appartient à Termux et n'est
+    # pas accessible à notre application. Il n'honore que PROOT_TMP_DIR
+    # (message exact observé dans serveur.log). TMPDIR, posé par _prepare_env,
+    # est dans l'espace privé de l'app : on le lui donne explicitement.
+    proot_tmp = Path(os.environ.get("TMPDIR") or (home / "tmp"))
+    proot_tmp.mkdir(parents=True, exist_ok=True)
+    os.environ["PROOT_TMP_DIR"] = str(proot_tmp)
+    log.info("P176 PROOT_TMP_DIR=%s", proot_tmp)
     # P169/P173 — stockage de DONNÉES du mini-Debian, sous $HOME (le même
     # chemin que celui exposé par MiniDebianDocumentsProvider au navigateur
     # de fichiers via SAF). Les binaires restent dans exec_home (getFilesDir(),
@@ -634,13 +644,18 @@ def _start_open_terminal() -> None:
 
             from open_terminal.main import app as ot_app
 
+            # P177 — `ws="none"` désactive TOUTES les routes WebSocket
+            # d'uvicorn : `/events` répondait 404 et `/execute` retombait
+            # sur la route HTTP (401) au lieu du handshake. Le relais
+            # OpenWebUI → 8889 a besoin des WebSocket actives.
+            log.info("P177 WebSocket 8889 actives pour le relais /fm")
             config = uvicorn.Config(
                 ot_app,
                 host="127.0.0.1",
                 port=OPEN_TERMINAL_PORT,
                 log_level="warning",
                 access_log=False,
-                ws="none",  # l'UI /fm passe par le relais HTTP, pas par WebSocket
+                ws="auto",
             )
             _ot_server = uvicorn.Server(config)
             _ot_actif = True

@@ -33,7 +33,7 @@ Tous les patchs sont générés par `scripts/prepare_src.py` (idempotent, rejoua
 | P14 | `routers/auths.py`, `routers/utils.py`, `routers/configs.py` | imports différés : `ldap3`, `black`, `MCPClient` | −3,4 s au démarrage |
 | P15 | `src/` → `src-assets/` | frontend sorti des assets Python → assets Android extraits une fois par `MainActivity` (progression affichée) | import serveur 35,5 s → 11 s ; APK allégé |
 | P16 | `open_webui/migrations/` (+ `build.gradle`) | `migrations/` et `versions/` marqués paquets + `extractPackages` : les `.py` restent sur disque | Alembic lit `env.py`/`versions/*.py` en fichiers — Chaquopy les retirait après compilation bytecode (blocage « … migrations/env.py ») |
-| — | `src/searx/` | **SearXNG embarqué** (vendor figé sur `a30b2d4749`, 2026-08-28 — avant la migration `curl_cffi`) | serveur local `127.0.0.1:8888`, réglages générés par `android_main.py` (clé secrète propre à l'appareil, `search.formats: [html, json]`) |
+| — | `src/searx/` | **SearXNG embarqué** (vendor figé sur `a30b2d4749`, 2026-08-28 — avant l'adoption amont de `curl_cffi` ; wheels Android disponibles mais non intégrés à cette chaîne) | serveur local `127.0.0.1:8888`, réglages générés par `android_main.py` (clé secrète propre à l'appareil, `search.formats: [html, json]`) |
 | — | `retrieval/vector/dbs/none.py` | **Nouveau** : `NullVectorDB` | RAG éteint (`VECTOR_DB=none`) : insertions ignorées, recherches vides |
 | — | `retrieval/vector/dbs/local.py` | **Nouveau** : `LocalVectorDB` | Base vectorielle **locale** SQLite + numpy (force brute vectorisée, score cosinus dans [0,1]) — `VECTOR_DB=local` |
 | — | `src/tiktoken.py` | **Nouveau** : shim | tiktoken (Rust) non fourni ; comptage approximatif (suffisant pour le chunking RAG local) |

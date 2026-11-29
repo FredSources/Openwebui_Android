@@ -57,7 +57,8 @@ assert 'secrets.token_urlsafe(48)' in am_src
 assert "_force_machine_connection(data_dir, key)" in am_src
 assert 'name == \'open_terminal\'' in am_src
 assert "'open_terminal': 'actif' if _port_actif(OPEN_TERMINAL_PORT) else 'arrêt'" in am_src
-assert 'ws="none"' in am_src, 'WebSocket navigateur non désactivé'
+assert 'ws="auto"' in am_src, 'WebSocket du relais local désactivée'
+assert 'P177' in am_src
 assert 'websockets' not in (PROJ / 'requirements-min.txt').read_text(encoding='utf-8')
 gradle = (PROJ / 'app/build.gradle').read_text(encoding='utf-8')
 assert "versionName '0.0.82_ot_beta'" in gradle

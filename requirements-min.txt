@@ -86,7 +86,8 @@ langchain-text-splitters==1.1.2
 # « embeded-searxng » (cf. PATCHES.md P9/P10). ddgs/primp retirés : le natif
 # Rust aws-lc-sys de primp ne cross-build pas en API 24 (getentropy = API 28+).
 
-# ---------- SearXNG embarqué (commit a30b2d4749, pré-curl_cffi) ----------
+# ---------- SearXNG embarqué (commit a30b2d4749, avant curl_cffi dans l'amont ;
+#             wheels Android disponibles mais non intégrés à cette chaîne) ----------
 babel==2.18.0
 flask==3.1.3
 flask-babel==4.0.0

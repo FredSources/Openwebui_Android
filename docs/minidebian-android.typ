@@ -83,7 +83,7 @@ La limite de 100 Mo par fichier imposée par GitHub est vérifiée avant livrais
     A->>A: installer le rootfs depuis l'asset
     A->>O: lancer uvicorn :8080
     O-->>A: /health = 200
-    A->>T: lancer uvicorn :8889 (ws="none")
+    A->>T: lancer uvicorn :8889 (ws="auto")
     A->>O: forcer machines.connections avec la clé
   ```
 )

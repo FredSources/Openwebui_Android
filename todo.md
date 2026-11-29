@@ -413,3 +413,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [ ] Validation appareil de la release `v0.0.82_ot_beta` : shell root,
       bouton Actualiser, restauration `/fm`, dossier SAF, absence de
       `Connect call failed`
+- [x] P175 : root SAF « openwebui » / « stockage sheel », `/fm/ot/session`
+      normalisé (`status: ok`), mort précoce du shell pipe diagnostiquée et
+      redémarrage SearXNG fiabilisé (socket libérée + port vérifié) — CI
+      `46314193944` verte, prerelease republiée le `2026-11-29T21:55:07Z`,
+      `v0.0.81` toujours *Latest*, `v0.0.82_beta` inchangée, hashes et signature
+      vérifiés ; validation appareil du shell et du redémarrage à confirmer

@@ -6586,3 +6586,21 @@ journaux fournis par l'utilisateur. Trois constats :
 avec le commentaire « stockage sheel » ; le chemin physique
 `getExternalFilesDir(null)/minidebian/storage` reste inchangé (aucune donnée
 déplacée).
+
+Livraison P175 — CI `46314193944` verte (tous les jobs, y compris
+« Nettoyage des releases fantômes » et « Release GitHub »). Le tag
+`v0.0.82_ot_beta` a été supprimé puis recréé en tag annoté sur le commit
+`0dff927` (jamais `push --tags`). Release publiée le
+`2026-11-29T21:55:07Z` avec `prerelease: true` et `make_latest: false` :
+`v0.0.81` reste *Latest*, `v0.0.82_beta` inchangée (même date, mêmes
+assets). Assets :
+
+- release `313170523` octets, SHA-256
+  `05330714302f924e1b0f28aaac5e78119221205e4398c3582024de9fd1af7a53` ;
+- debug `324246656` octets, SHA-256
+  `8a0960f6c41697be4b51b7d5272d97ff8151870c508c763e7ba72fa687431b48`.
+
+`apksigner` valide la release en v2, DN `CN=OpenWebUI Android, O=FredSources`,
+empreinte `7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`
+(inchangée). `scripts/check_apk.py` valide les deux APK téléchargés, y compris
+la présence du libellé « stockage sheel » dans les dex.

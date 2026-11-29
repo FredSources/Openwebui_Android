@@ -128,6 +128,14 @@ def _prepare_env(files_dir: str | None = None, exec_dir: str | None = None) -> P
         d = home / sub
         d.mkdir(parents=True, exist_ok=True)
         os.environ[var] = str(d)
+    # P179 — `proot` ne peut PAS utiliser le TMPDIR applicatif : il est sous
+    # Android/data (FUSE, insensible à la casse, noexec). La build Termux
+    # embarquée y créait `proot_f2fsbug_*` et échouait avant même de chercher
+    # /bin/bash. Son répertoire temporaire doit être dans getFilesDir(), le
+    # volume interne exécutable, comme sous Termux.
+    proot_tmp = exec_home / "tmp"
+    proot_tmp.mkdir(parents=True, exist_ok=True)
+    os.environ["PROOT_TMP_DIR"] = str(proot_tmp)
 
     # D14 (correctif accès fichiers) : ancrage EXPLICITE du cache Typst.
     # Sans variable dédiée, la bibliothèque le déduit de XDG_CACHE_HOME/HOME
@@ -475,6 +483,56 @@ def _force_machine_connection(data_dir: Path, key: str) -> None:
         log.warning("force machines.connections impossible : %s", exc)
 
 
+def _journal_direct(source: str, message: str, niveau: str = "INFO") -> None:
+    """Écrit dans serveur.log sans dépendre du logger uvicorn (démarrage)."""
+    try:
+        from open_webui import android_logs as _allog
+
+        _allog.journal(source, message, niveau)
+    except Exception:
+        pass
+
+
+def _diagnose_rootfs(exec_home: Path) -> dict:
+    """P179 — état RÉEL du rootfs mini-Debian, journalisé dans serveur.log.
+
+    Le message d'erreur proot (`'/bin/bash' not found`) ne dit pas si le
+    conteneur est absent, vide, ou si seul le lien `/bin` manque. Ce contrôle
+    distingue les trois cas et donne les chemins exacts à l'utilisateur.
+    """
+    rootfs = exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
+    archive = exec_home / "minidebian" / "rootfs.tar.xz"
+    etat = {
+        "racine": str(rootfs),
+        "present": rootfs.is_dir(),
+        "entrees": 0,
+        "lien_bin": "(absent)",
+        "bin_bash": (rootfs / "bin" / "bash").is_file(),
+        "usr_bin_bash": (rootfs / "usr" / "bin" / "bash").is_file(),
+        "usr_bin_git": (rootfs / "usr" / "bin" / "git").is_file(),
+        "archive": str(archive),
+        "archive_presente": archive.is_file(),
+    }
+    try:
+        etat["entrees"] = len(list(rootfs.iterdir()))
+    except OSError:
+        pass
+    try:
+        etat["lien_bin"] = os.readlink(rootfs / "bin")
+    except OSError:
+        pass
+    message = (
+        "P179 diagnostic rootfs : present=%s entrees=%s bin->%s "
+        "/bin/bash=%s /usr/bin/bash=%s /usr/bin/git=%s archive=%s(%s) racine=%s"
+        % (etat["present"], etat["entrees"], etat["lien_bin"],
+           etat["bin_bash"], etat["usr_bin_bash"], etat["usr_bin_git"],
+           etat["archive_presente"], etat["archive"], etat["racine"])
+    )
+    log.info(message)
+    _journal_direct("android_main", message)
+    return etat
+
+
 def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = None) -> None:
     """P160/P167 — installe le rootfs embarqué dans le conteneur proot-distro.
 
@@ -493,7 +551,8 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
         (rootfs / "root" / "storage").mkdir(parents=True, exist_ok=True)
     except Exception:
         pass
-    if rootfs.is_dir() and (rootfs / "usr" / "bin" / "git").exists():
+    etat = _diagnose_rootfs(exec_home)
+    if etat["present"] and etat["usr_bin_git"] and etat["usr_bin_bash"]:
         return
     archive = exec_home / "minidebian" / "rootfs.tar.xz"
     if not archive.is_file():
@@ -541,16 +600,41 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
         finally:
             _sys.argv = argv
         log.info("mini-Debian installé via proot-distro : %s", rootfs)
-        return
+        etat = _diagnose_rootfs(exec_home)
+        if etat["usr_bin_bash"]:
+            return
+        log.warning("P179 proot-distro a installé un rootfs sans /bin/bash — extraction directe")
     except Exception as exc:
         log.warning("proot-distro install indisponible (%s) — extraction directe", exc)
     try:
+        import shutil as _sh
         import tarfile
 
+        # P179 — un conteneur partiel (présent mais sans bash) doit être
+        # reconstruit, sinon proot renvoie « '/bin/bash' not found » sans que
+        # la cause soit visible dans /fm.
+        if etat["present"] and not etat["usr_bin_bash"]:
+            _sh.rmtree(rootfs, ignore_errors=True)
         rootfs.mkdir(parents=True, exist_ok=True)
         with tarfile.open(archive, "r:xz") as tar:
-            tar.extractall(rootfs, filter="data")
+            # P179 — `filter="data"` refuse les liens absolus
+            # (/etc/alternatives/awk -> /usr/bin/awk) et lève
+            # AbsoluteLinkError : l'extraction s'arrêtait, le rootfs restait
+            # vide et proot annonçait « '/bin/bash' not found ». L'archive est
+            # embarquée et signée par le projet ; `tar` conserve ces liens
+            # internes au rootfs tout en refusant les chemins traversants.
+            tar.extractall(rootfs, filter="tar")
         log.info("mini-Debian extrait directement : %s", rootfs)
+        log.info("P179 extraction rootfs filter=tar (liens internes conservés)")
+        etat = _diagnose_rootfs(exec_home)
+        if not etat["usr_bin_bash"]:
+            message = (
+                "P179 rootfs incomplet : /usr/bin/bash absent après extraction — "
+                "vérifier l'archive %s (taille=%s) et l'espace libre" %
+                (archive, archive.stat().st_size)
+            )
+            log.error(message)
+            _journal_direct("android_main", message, "ERROR")
     except Exception as exc:
         log.exception("extraction mini-Debian impossible : %s", exc)
 
@@ -579,16 +663,19 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     mini = exec_home / "minidebian"
     work = data_dir / "work"
     work.mkdir(parents=True, exist_ok=True)
-    # P176 — le binaire proot embarqué est une build Termux : son répertoire
-    # temporaire de repli est écrit en dur à
-    # `/data/data/com.termux/files/usr/tmp/`, qui appartient à Termux et n'est
-    # pas accessible à notre application. Il n'honore que PROOT_TMP_DIR
-    # (message exact observé dans serveur.log). TMPDIR, posé par _prepare_env,
-    # est dans l'espace privé de l'app : on le lui donne explicitement.
-    proot_tmp = Path(os.environ.get("TMPDIR") or (home / "tmp"))
+    # P176/P179 — le binaire proot embarqué est une build Termux : il n'honore
+    # que PROOT_TMP_DIR (messages exacts observés dans serveur.log). La première
+    # correction pointait vers TMPDIR, qui est sous Android/data (FUSE
+    # insensible à la casse — avertissement `proot_f2fsbug_* : File exists`).
+    # Le répertoire temporaire de proot doit être le volume INTERNE
+    # (`getFilesDir()`), seul emplacement exécutable et sensible à la casse.
+    proot_tmp = Path(
+        os.environ.get("PROOT_TMP_DIR") or (exec_home / "tmp")
+    )
     proot_tmp.mkdir(parents=True, exist_ok=True)
     os.environ["PROOT_TMP_DIR"] = str(proot_tmp)
-    log.info("P176 PROOT_TMP_DIR=%s", proot_tmp)
+    log.info("P179 PROOT_TMP_DIR=%s (TMPDIR applicatif=%s)",
+             proot_tmp, os.environ.get("TMPDIR"))
     # P169/P173 — stockage de DONNÉES du mini-Debian, sous $HOME (le même
     # chemin que celui exposé par MiniDebianDocumentsProvider au navigateur
     # de fichiers via SAF). Les binaires restent dans exec_home (getFilesDir(),
@@ -604,6 +691,16 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     os.environ["OPENWEBUI_ANDROID_ROOTFS"] = str(
         exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
     )
+    # P179 — état du conteneur au moment où l'iframe ouvre un shell : cette
+    # ligne dans serveur.log permet de distinguer rootfs absent, vide ou valide
+    # sans attendre le message opaque de proot.
+    etat_shell = _diagnose_rootfs(exec_home)
+    # P179 — le rootfs Debian est « usrmerge » : /bin est un lien vers usr/bin.
+    # Sur l'appareil, proot n'a pas résolu ce lien (`'/bin/bash' not found`).
+    # On lui donne le chemin réel quand il existe, sans toucher aux binds.
+    shell = "/usr/bin/bash" if etat_shell["usr_bin_bash"] else "/bin/bash"
+    os.environ["OPENWEBUI_ANDROID_SHELL"] = shell
+    log.info("P179 shell Debian retenu : %s", shell)
     os.environ["OPENWEBUI_ANDROID_WORK"] = str(work)
     os.environ["OPENWEBUI_ANDROID_PROOT_LIB"] = str(mini)
     os.environ["OPENWEBUI_ANDROID_EXEC_HOME"] = str(exec_home)

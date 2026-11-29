@@ -1853,10 +1853,9 @@ WebSocket.
 patchs, puis rejoue l'établissement d'une connexion WebSocket sur le port
 d'essai 8090 pour
 `/events` et `/execute`. `scripts/check_apk.py` exige désormais les marqueurs
-`P176 PROOT_TMP_DIR`, `P176 PATH Debian` et `P177 WebSocket 8889` dans les
-`.pyc` embarqués : sans ces chaînes, la source pouvait être corrigée dans le
-dépôt alors que l'APK livrée conservait l'ancien comportement. Aucun contrôle
-existant n'est assoupli.
+`P176 PATH Debian` et `P177 WebSocket 8889` dans les `.pyc` embarqués : sans
+ces chaînes, la source pouvait être corrigée dans le dépôt alors que l'APK
+livrée conservait l'ancien comportement. Aucun contrôle existant n'est assoupli.
 
 Note de rigueur — `curl_cffi` : les formulations précédentes (« natif
 inembarquable », « pré-curl_cffi ») étaient inexactes. `curl_cffi` est une
@@ -1865,3 +1864,35 @@ liaison C/cffi vers `curl-impersonate`, et Termux distribue
 chaîne vient de l'épinglage de `cffi` et de l'absence d'intégration de ces
 wheels, pas d'une impossibilité technique. Le commit SearXNG reste figé tant
 que cette intégration n'est pas validée sur l'appareil.
+
+= Shell root : rootfs glibc vérifié et sortie propre (P178/P179)
+
+Le second essai sur l'appareil a montré deux problèmes supplémentaires. D'une
+part `proot warning: Looks like there is case-insensitive file system in
+/storage/emulated/0/Android/data/…/files/tmp/proot_f2fsbug_*: File exists` :
+la build P176 avait positionné `PROOT_TMP_DIR` à partir de `TMPDIR`, donc sous
+`Android/data` (FUSE insensible à la casse et `noexec`). Le répertoire
+temporaire de `proot` est désormais `getFilesDir()/tmp`, dans le même volume
+interne que le binaire et le rootfs. Termux n'est qu'une référence de
+fonctionnement pour `proot` ; le système de fichiers reste celui de l'application.
+
+D'autre part `proot error: '/bin/bash' not found (root = …/rootfs, cwd =
+/root/work, $PATH=(null))`. Le message ne distinguait pas un rootfs absent, un
+rootfs vide et un simple lien `usrmerge` non résolu. La cause a été reproduite
+localement : `tarfile.extractall(..., filter="data")` lève `AbsoluteLinkError`
+sur `./etc/alternatives/awk -> /usr/bin/awk` et interrompt l'extraction, qui
+laisse un conteneur vide. L'archive étant embarquée, l'extraction utilise
+`filter="tar"` (liens internes conservés, chemins traversants refusés).
+`_diagnose_rootfs()` journalise dans `serveur.log` la présence du conteneur,
+son nombre d'entrées, la cible de `/bin`, `/bin/bash`, `/usr/bin/bash`,
+`/usr/bin/git` et l'archive. Un conteneur sans bash est reconstruit depuis
+`rootfs.tar.xz`, et le shell emploie `/usr/bin/bash` (chemin réel du Debian
+trixie glibc) quand il existe. Les binds restent explicites
+(`-b <work>:/root/work`, `-w /root/work`, jamais `-R`/`-S`).
+
+Enfin, proot sortait avec le code 1 dès la fin de la première commande, ce qui
+faisait croire au relais que le shell était mort. L'option `--kill-on-exit` est
+ajoutée dans les deux chemins de lancement (PTY et repli pipe). Les marqueurs
+`P178 --kill-on-exit`, `P179 PROOT_TMP_DIR`, `P179 diagnostic rootfs` et
+`P179 shell Debian retenu` sont exigés dans les `.pyc` embarqués. Les scripts
+`test_p178.py` et `test_p179.py` couvrent ces comportements sans appareil.

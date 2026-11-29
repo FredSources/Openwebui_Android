@@ -1,6 +1,6 @@
 --- a/open_terminal/main.py
 +++ b/open_terminal/main.py
-@@ -2205,12 +2205,123 @@
+@@ -2205,12 +2205,130 @@
                      pass
                  await asyncio.to_thread(process.wait)
  
@@ -47,6 +47,9 @@
 +        )
 +        log.info("P176 PATH Debian force pour le shell proot : %s",
 +                 spawn_env["PATH"])
++        # P178 — sur l'appareil, proot sort avec le code 1 dès la fin de la
++        # première commande sans cette option, ce qui faisait croire au relais
++        # que le shell n'était plus connecté.
 +        # Indispensable sur appareil : le binaire proot embarqué charge ses
 +        # bibliothèques bionic depuis OPENWEBUI_ANDROID_PROOT_LIB. Le chemin
 +        # PTY applique déjà ce réglage (patch 02) ; le repli doit en faire
@@ -55,7 +58,11 @@
 +        if spawn_lib:
 +            spawn_env["LD_LIBRARY_PATH"] = spawn_lib
 +        try:
-+            cmd = android_proot_prefix() + ["/bin/bash", "-i"]
++            _shell = os.environ.get("OPENWEBUI_ANDROID_SHELL", "/bin/bash")
++            cmd = android_proot_prefix() + [_shell, "-i"]
++            if "--kill-on-exit" not in cmd:
++                cmd.insert(1, "--kill-on-exit")
++            log.info("P178 --kill-on-exit force pour le shell proot")
 +            log.warning("P166 repli pipe : cmd=%s cwd=%s LD_LIBRARY_PATH=%s",
 +                        cmd, cwd, spawn_lib)
 +            process = subprocess.Popen(

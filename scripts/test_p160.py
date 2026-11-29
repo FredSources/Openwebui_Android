@@ -41,7 +41,7 @@ assert '"/bin/bash", "-lc", command' in runner
 assert '"-b", f"{_ANDROID_WORK}:/root/work"' in runner
 assert '"-R"' not in runner and '"-S"' not in runner, 'bind $HOME interdit'
 main = (PROJ / 'src/open_terminal/main.py').read_text(encoding='utf-8')
-assert '/bin/bash", "-l"' in main
+assert 'os.environ.get("OPENWEBUI_ANDROID_SHELL", "/bin/bash")' in main
 assert 'return "0.18.8"' in main, 'fallback dist-info absent'
 events = (PROJ / 'src/open_terminal/utils/events.py').read_text(encoding='utf-8')
 assert 'watchfiles = None' in events and 'surveillance de fichiers indisponible' in events

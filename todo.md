@@ -422,6 +422,13 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [ ] P176/P177 : `PROOT_TMP_DIR` = `TMPDIR` privé, PATH Debian dans PTY et
       pipe, uvicorn 8889 en `ws="auto"` (fin des 401/404 du relais) —
       `test_p176.py` et garde-fous APK à valider, puis publication
-- [ ] Rectification `curl_cffi` (C/cffi, wheels Android/Termux existants) dans
+- [x] Rectification `curl_cffi` (C/cffi, wheels Android/Termux existants) dans
       journal, README, PATCHES, requirements, script de bootstrap et PDF ;
       prototype d'intégration du wheel à planifier séparément
+- [ ] P178 : `proot --kill-on-exit` dans les deux chemins Shell root (PTY et
+      pipe), pour éviter la sortie prématurée du shell après une commande —
+      tests et garde-fou APK à valider, puis publication
+- [ ] P179 : rootfs glibc vérifié (`/bin -> usr/bin`, `/usr/bin/bash`, git),
+      reconstruction si bash absent, shell Debian réel, `PROOT_TMP_DIR` dans
+      `getFilesDir()/tmp` au lieu d'`Android/data` — tests et garde-fous APK à
+      valider, puis publication

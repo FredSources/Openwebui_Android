@@ -6650,3 +6650,84 @@ intégré ces wheels — une limite d'outillage, pas une impossibilité techniqu
 sont corrigés ; les PDF sont recompilés. Aucune dépendance n'est ajoutée dans
 cette livraison : l'intégration du wheel reste à prototyper et à valider sur
 l'appareil avant de faire avancer le submodule SearXNG.
+
+Livraison P176/P177 — 2026-11-29 22:32 UTC : CI `46317690985` verte en 7m40s
+(tous les jobs, y compris « Nettoyage des releases fantômes » et
+« Release GitHub »). Le tag `v0.0.82_ot_beta` a été supprimé puis recréé en tag
+annoté sur `27ce4d3` (jamais `push --tags`). La release est publiée le
+`2026-11-29T22:32:46Z` avec `prerelease: true` et `make_latest: false` :
+`v0.0.81` reste *Latest* et `v0.0.82_beta` inchangée (même publication et mêmes
+assets qu'au `2026-11-27T22:52:22Z`). Assets :
+
+- debug `324242124` octets, SHA-256
+  `a23957cef64f815b08eb5abde0ef73a53a2f7f9129d0852d3dc0cc0639d7eccf` ;
+- release `313183779` octets, SHA-256
+  `5623732f46d37fdaabc1fda1910a3a9b7e6678a1be11463e590bd3d597b50d6c`.
+
+`apksigner` valide la release en v2, DN `CN=OpenWebUI Android, O=FredSources`,
+empreinte `7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`
+(inchangée). `scripts/check_apk.py` valide les deux APK téléchargés, y compris
+les trois nouveaux marqueurs `P176`/`P177` dans les bytecode. Les 22 tests
+locaux sont verts et `apply_patches.sh --check` ne signale aucun échec.
+Validation appareil à confirmer : ouverture du Shell root sans erreur proot,
+plus de `401`/`404` WebSocket dans `serveur.log`, puis redémarrage SearXNG.
+
+P179 — 2026-11-29 (UTC) — rootfs glibc vérifié et temporaire proot interne
+
+Le nouvel essai sur l'appareil (P175) a montré
+`proot warning: Looks like there is case-insensitive file system in
+/storage/emulated/0/Android/data/org.openwebui.android/files/tmp/proot_f2fsbug_*:
+File exists`, puis `proot error: '/bin/bash' not found (root =
+/data/user/0/org.openwebui.android/files/proot-distro/containers/minidebian/rootfs,
+cwd = /root/work, $PATH=(null))`. Deux causes distinctes :
+
+1. La build P176 posait `PROOT_TMP_DIR` à partir de `TMPDIR`, qui est sous
+   `Android/data` (FUSE insensible à la casse et `noexec`). Le test de proot
+   `proot_f2fsbug_*` y échoue. `PROOT_TMP_DIR` est désormais posé dans
+   `getFilesDir()/tmp` dès `_prepare_env()`, c'est-à-dire dans le même volume
+   interne que le rootfs glibc et le binaire proot. Termux ne sert ici que de
+   référence de fonctionnement ; le système de fichiers de l'émulation reste
+   celui d'Open WebUI Android, pas celui de Termux.
+2. Le message `/bin/bash not found` ne permettait pas de savoir si le
+   conteneur était absent, vide ou seulement privé de son lien `usrmerge`.
+   La cause a été reproduite localement : `tarfile.extractall(..., filter="data")`
+   lève `tarfile.AbsoluteLinkError` sur `./etc/alternatives/awk` (lien vers
+   `/usr/bin/awk`) et abandonne l'extraction ; le rootfs reste vide. L'archive
+   étant embarquée et maîtrisée, l'extraction passe désormais en `filter="tar"`
+   (chemins traversants toujours refusés, liens absolus internes conservés).
+   `_diagnose_rootfs()` journalise dans `serveur.log` la présence du rootfs,
+   son nombre d'entrées, la cible de `/bin`, `/bin/bash`, `/usr/bin/bash`,
+   `/usr/bin/git` et l'archive. Un rootfs sans bash est reconstruit depuis
+   `rootfs.tar.xz`. Le shell utilise `/usr/bin/bash` (chemin réel du rootfs
+   Debian trixie glibc) quand il existe, sans modifier les binds explicites
+   (`-b …:/root/work`, `-w /root/work`, jamais `-R`/`-S`).
+
+`scripts/check_apk.py` exige les marqueurs `P179 PROOT_TMP_DIR`,
+`P179 diagnostic rootfs` et `P179 shell Debian retenu` dans `android_main.pyc`
+: un rootfs non vérifié ou un temporaire sous `Android/data` ne peut plus
+passer le contrôle de build. `scripts/test_p179.py` valide le rootfs embarqué
+(lien `usrmerge`, bash/glibc, sha256 du manifeste) et les deux chemins de
+lancement du shell.
+
+Contrôles locaux avant publication : 24 tests `scripts/test_p*.py` verts,
+`apply_patches.sh --check` à `0 appliqué(s), 49 déjà, 0 échec(s)`, Java/Python
+compilés, `docs/maintenance.pdf` recompilé et relu côté français. Le garde-fou
+APK exige désormais `P178 --kill-on-exit`, `P179 PROOT_TMP_DIR`,
+`P179 diagnostic rootfs`, `P179 extraction rootfs filter=tar` et
+`P179 shell Debian retenu` dans les bytecode embarqués : ces marqueurs
+distinguent une source corrigée d'une APK réellement reconstruite.
+
+P178 — 2026-11-29 (UTC) — `proot --kill-on-exit` ajouté au mini-Debian
+
+Le journal de la session Shell root montrait que le shell se terminait après
+une seule commande : `proot` sortait avec le code 1 dès la fin de la commande
+`echo`, sans message, puis le relais renvoyait `No connected user shell` et
+l'WebSocket 8889 se fermait avec `1000`. Le binaire Termux embarqué applique en
+effet un nettoyage agressif des processus traced à la sortie du premier
+processus fils. L'option `--kill-on-exit` force un comportement déterministe
+(le PID 1 du rootfs meurt et `proot` se termine proprement avec son code de
+retour), ce qui permet à `_pipe_session()` de capturer la sortie et à
+l'iframe de rester ouverte assez longtemps pour lire le résultat. Ajoutée dans
+les deux chemins de lancement (PTY et repli pipe), la même option est vérifiée
+par `scripts/test_p178.py` et par un garde-fou supplémentaire dans
+`scripts/check_apk.py`. Aucun autre mécanisme de subprocess n'est modifié.

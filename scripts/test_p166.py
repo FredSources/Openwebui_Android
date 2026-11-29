@@ -19,10 +19,17 @@ from pathlib import Path
 
 PROJ = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix='p166-', dir='/tmp/opencode'))
-ROOTFS = Path('/tmp/opencode/ot-test/rootfs')
+ROOTFS = TMP / 'rootfs'
 WORK = TMP / 'work'
 WORK.mkdir(parents=True, exist_ok=True)
-assert ROOTFS.is_dir(), 'rootfs de test absent (extraire minidebian/rootfs.tar.xz)'
+# P179 — rootfs autonome pour le test : `filter="data"` refusait les liens
+# absolus internes (/etc/alternatives/*) et laissait un conteneur vide.
+import tarfile  # noqa: E402
+
+ROOTFS.mkdir(parents=True, exist_ok=True)
+with tarfile.open(PROJ / 'minidebian/rootfs.tar.xz', 'r:xz') as _tar:
+    _tar.extractall(ROOTFS, filter='tar')
+assert (ROOTFS / 'usr/bin/bash').is_file(), 'rootfs de test incomplet'
 sys.path = [str(PROJ / 'src')] + [p for p in sys.path if p not in ('', str(PROJ))]
 
 print('=== P166 — repli shell sans PTY ===')
@@ -67,7 +74,8 @@ from open_terminal.main import app  # noqa: E402
 config = uvicorn.Config(app, host='127.0.0.1', port=PORT,
                         log_level='warning', access_log=False, ws='auto')
 serveur = uvicorn.Server(config)
-threading.Thread(target=serveur.run, daemon=True).start()
+thread = threading.Thread(target=serveur.run, daemon=True)
+thread.start()
 for _ in range(100):
     if serveur.started:
         break
@@ -134,6 +142,14 @@ try:
     else:
         raise AssertionError('une seconde session a été ouverte malgré la limite')
 finally:
+    # P173/P179 — fermer le shell AVANT d'arreter la boucle asyncio : avec un
+    # rootfs complet, `bash -i` reste en lecture et le thread de lecture de
+    # l'executor bloque le shutdown. Un `exit` explicite termine le proot.
+    try:
+        appeler('/api/terminals/user/input', {'input': 'exit\n'}, 'POST')
+    except Exception:
+        pass
+    time.sleep(0.5)
     # P173 — fermer la session AVANT d'arreter la boucle asyncio : sinon le
     # lifespan tente `process.wait()` apres le shutdown de l'executor et le
     # test reste bloque 300 s sur un second planificateur mort.
@@ -147,5 +163,6 @@ finally:
     # `uvicorn.Server` n'expose pas close() dans la version embarquee :
     # l'appel doit juste demander l'arret, le thread daemon se termine seul.
     serveur.should_exit = True
+    thread.join(timeout=15)
 
 print('\nTous les cas P166 sont valides.')

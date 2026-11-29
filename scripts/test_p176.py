@@ -18,10 +18,11 @@ print('=== P176/P177 — proot temp/PATH et WebSocket 8889 ===')
 
 am = (PROJ / 'app/src/main/python/android_main.py').read_text(encoding='utf-8')
 assert 'os.environ["PROOT_TMP_DIR"] = str(proot_tmp)' in am
-assert '"P176 PROOT_TMP_DIR=%s"' in am
+assert 'proot_tmp = exec_home / "tmp"' in am, 'proot écrirait sous Android/data'
+assert '"P179 PROOT_TMP_DIR=%s (TMPDIR applicatif=%s)"' in am
 assert 'ws="auto"' in am and 'ws="none",' not in am
 assert '"P177 WebSocket 8889 actives pour le relais /fm"' in am
-print('OK  PROOT_TMP_DIR assigné au TMPDIR privé, uvicorn en ws="auto"')
+print('OK  PROOT_TMP_DIR dans getFilesDir(), uvicorn en ws="auto"')
 
 p02 = (PROJ / 'patches/open-terminal/02-android-proot-main.patch').read_text(encoding='utf-8')
 p05 = (PROJ / 'patches/open-terminal/05-android-pipe-shell.patch').read_text(encoding='utf-8')
@@ -33,7 +34,10 @@ assert '"P176 PATH Debian force pour le shell proot : %s"' in src
 print('OK  PATH Debian posé dans les chemins PTY et pipe')
 
 apk = (PROJ / 'scripts/check_apk.py').read_text(encoding='utf-8')
-for marqueur in ('P176 PROOT_TMP_DIR', 'P177 WebSocket 8889', 'P176 PATH Debian'):
+for marqueur in ('P179 PROOT_TMP_DIR', 'P179 diagnostic rootfs',
+                 'P179 extraction rootfs filter=tar',
+                 'P179 shell Debian retenu', 'P177 WebSocket 8889',
+                 'P176 PATH Debian'):
     assert marqueur in apk, f'garde-fou APK absent : {marqueur}'
 print('OK  garde-fous APK présents dans les bytecode embarqués')
 

@@ -271,6 +271,11 @@ def check_apk(apk: pathlib.Path) -> None:
                         if ot_pyc and not any(b"P176 PATH Debian" in o for o in ot_pyc):
                             err(f"{label} : marqueur P176 absent de "
                                 f"open_terminal/main.pyc (PATH du shell perdu)")
+                        # P178 — proot quittait avec le code 1 dès la fin de la
+                        # première commande ; le relais croyait le shell mort.
+                        if ot_pyc and not any(b"P178 --kill-on-exit" in o for o in ot_pyc):
+                            err(f"{label} : marqueur P178 absent de "
+                                f"open_terminal/main.pyc (shell prématurément fermé)")
                         am_pyc = [bundle.read(n) for n in noms_b
                                   if n.endswith("android_main.pyc")]
                         if am_pyc and not any(
@@ -290,7 +295,13 @@ def check_apk(apk: pathlib.Path) -> None:
                         # et uvicorn ws="none" renvoyait 404/401 au relais /fm.
                         # Les journaux sont des chaînes compilées : leur
                         # présence prouve que le correctif est dans l'APK.
-                        for marqueur in (b"P176 PROOT_TMP_DIR", b"P177 WebSocket 8889"):
+                        # P179 — le rootfs glibc doit être vérifié dans les
+                        # journaux et proot ne doit plus écrire sous Android/data.
+                        for marqueur in (b"P179 PROOT_TMP_DIR",
+                                         b"P179 diagnostic rootfs",
+                                         b"P179 extraction rootfs filter=tar",
+                                         b"P179 shell Debian retenu",
+                                         b"P177 WebSocket 8889"):
                             if am_pyc and not any(marqueur in o for o in am_pyc):
                                 err(f"{label} : marqueur {marqueur.decode()} absent de "
                                     f"android_main.pyc (correctif shell WebSocket perdu)")

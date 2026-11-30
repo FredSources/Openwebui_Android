@@ -7244,3 +7244,36 @@ avec `--change-id=0:0 --link2symlink --sysvipc -L`, sonde et réparation dans
 `android_main.py`, garde-fous `check_apk.py`, journal ; puis cas fonctionnel
 récupérant le proot embarqué (v5.1.107.102, `rc=0` ici) : sonde = `True` sur
 un rootfs extrait proprement et `False` quand l'écriture est rendue impossible.
+
+**Livraison P190 — 2026-11-30 23:38 UTC — prerelease `v0.0.82_ot_beta` republiée.**
+Le run CI `46537078529` est **vert** (~9 min), déclenché par le push du tag
+annoté recréé sur `712df12` (l'ancien tag, pointé par P187–P189, a été supprimé
+avec `gh release delete --yes --cleanup-tag` ; push `origin master
+v0.0.82_ot_beta`, jamais `--tags`). Pré-vol local vert avant la publication :
+build debug+release OK, marqueurs P190 vérifiés dans le bytecode compilé
+(`--change-id=0:0`/`--link2symlink`/`--sysvipc` dans `runner.pyc`,
+`P190 pty.openpty() indisponible` dans `main.pyc`, sonde/réparation/échec dans
+`android_main.pyc`), `version_code` laissé à sa valeur committée (le CI le
+régénère). Les 13 erreurs du `check_apk.py` local n'étaient que frontend
+(bundle non reconstruit en local, c'est l'étape CI `npm run build`) — aucun
+échec côté Python/P190.
+
+La release est publiée en `prerelease: true` le `2026-11-30T23:38:15Z` :
+`v0.0.81` reste *Latest* et `v0.0.82_beta` est inchangée (même date
+`2026-11-27T22:52:22Z`, mêmes assets). Assets téléchargés puis vérifiés :
+
+- debug `324228326` octets, SHA-256
+  `47208a716fe8dcd98963da4edc9c0572181ac0c0690cc6529b9df60025f6ac9c` ;
+- release `313169873` octets, SHA-256
+  `dc606ece79b7539d2a262ef1a23f9ef5e90ccf86cb72ef3c16c4b3d5ba5b7cd8`.
+
+`scripts/check_apk.py` valide les deux APK (0 erreur, « chaîne APK conforme ») ;
+`apksigner verify` confirme la release signée
+`CN=OpenWebUI Android, O=FredSources` (SHA-256 `7fa25845…e34e4`). Les 31 tests
+`scripts/test_p*.py` (avec `.venv313/bin/python3`) et `apply_patches.sh --check`
+(54 déjà appliqués, 0 échec) passent.
+
+*À confirmer sur appareil* : `apt install` d'un paquet réel (écritures dpkg
+dans `status`, `status-old` et les liens de secours), et le comportement de la
+sonde en cas de refus (`P190 sonde écriture dpkg REFUSÉE…` puis réextraction
+dans `serveur.log`).

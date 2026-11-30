@@ -497,9 +497,11 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [~] Validation appareil P187–P189 : `apt update` réel, défilement au doigt,
       terminal natif stable sur session longue — en attente des extraits de
       `serveur.log`
-- [~] P190 : fake root au modèle proot-distro (`--change-id=0:0 --link2symlink
+- [x] P190 : fake root au modèle proot-distro (`--change-id=0:0 --link2symlink
       --sysvipc -L` au lieu du `-0`), sonde `_probe_rootfs_ecriture()` des
       écritures kernel dpkg depuis l'invité + réextraction non-root
       d'autoréparation, diagnostic `pty.openpty()` journalisé en ERROR,
-      patchs 01/05 régénérés par diff — `test_p190.py` à valider, puis build
-      et republié sur la même prerelease `v0.0.82_ot_beta`
+      patchs 01/05 régénérés par diff ; 31/31 tests verts, build local vert,
+      marqueurs P190 vérifiés dans le bytecode, CI `46537078529` vert et
+      prerelease `v0.0.82_ot_beta` republiée le 2026-11-30 23:38 UTC
+      (check_apk 0 erreur, `CN=OpenWebUI Android`)

@@ -139,8 +139,8 @@ assert 'new FA()' in terminal and 'new WL()' in terminal
 assert 'new FitAddon()' not in terminal and 'new WebLinksAddon()' not in terminal
 # P186 — la variable s'appelle désormais `fit` et le redimensionnement passe
 # par `ajuste()` (clavier Android / visualViewport).
-assert 'fit=new FA();' in terminal and 'fit.fit();' in terminal
-assert 'function ajuste(){if(fit)' in terminal
+assert 'fitAddon=new FA();' in terminal and 'fitAddon.fit();' in terminal
+assert 'function ajuste(){if(fitAddon)' in terminal
 assert 'term.fit();' not in terminal, 'Terminal.fit() n’existe pas'
 print('OK  addons : constructeurs UMD résolus, FitAddon.fit() utilisé')
 

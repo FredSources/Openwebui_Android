@@ -112,8 +112,8 @@ assert '/fm/ot/output' in terminal and '/fm/ot/input' in terminal
 assert 'window.otSession' in terminal
 assert 'term.onResize(function(sz)' in terminal and '"/fm/ot/resize"' in terminal, \
     'FitAddon non relié à la route de redimensionnement'
-assert 'fit=new FA();' in terminal and 'fit.fit();' in terminal
-assert 'function ajuste(){if(fit)' in terminal
+assert 'fitAddon=new FA();' in terminal and 'fitAddon.fit();' in terminal
+assert 'function ajuste(){if(fitAddon)' in terminal
 assert 'term.fit();' not in terminal, 'Terminal.fit() n’existe pas : utiliser FitAddon.fit()'
 assert KEY not in terminal, 'clé API présente dans le HTML'
 assert 'WebSocket(' not in terminal, 'WebSocket navigateur interdit'

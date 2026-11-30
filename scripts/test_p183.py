@@ -64,6 +64,9 @@ fm = (PROJ / 'src/open_webui/android_fm.py').read_text(encoding='utf-8')
 assert 'P164 : Shell root isol' in fm, (
     'marqueur bytecode P164 exigé par check_apk.py : ne pas remplacer la docstring')
 assert "@app.post('/fm/ot/close')" in fm
+assert 'fitAddon.fit();' in fm, (
+    'marqueur bytecode FitAddon.fit() exigé par check_apk.py : '
+    'ne pas renommer la variable en fit')
 assert "'/api/terminals/' + sid" in fm
 assert "'DELETE'" in fm
 assert "'reuse': True" in fm and "'reuse': False" in fm

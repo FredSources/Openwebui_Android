@@ -59,7 +59,7 @@
  <script src="/static/xterm/addon-web-links.js"></script>
  <script>(function(){
 -var term=null,off=0,busy=false,timer=null;
-+var term=null,fit=null,off=0,busy=false,timer=null,ouverte=false,
++var term=null,fitAddon=null,off=0,busy=false,timer=null,ouverte=false,
 +modCtrl=false,modAlt=false;
  function state(t){var e=document.getElementById("ot-state");if(e)e.textContent=t;}
  function ctor(o,n){return(o&&o[n])||o;}
@@ -71,7 +71,7 @@
 +a=document.getElementById("ot-alt");
 +if(c)c.className=modCtrl?"on":"";
 +if(a)a.className=modAlt?"on":"";}
-+function ajuste(){if(fit){try{fit.fit();}catch(e){}}}
++function ajuste(){if(fitAddon){try{fitAddon.fit();}catch(e){}}}
  function init(){if(term)return;
  var TT=ctor(window.Terminal,"Terminal"),FA=ctor(window.FitAddon,"FitAddon"),
  WL=ctor(window.WebLinksAddon,"WebLinksAddon");
@@ -81,8 +81,8 @@
  fontSize:13,scrollback:5000,theme:{background:"#0b0b0b",foreground:"#e5e5e5"}});
 -var fitAddon=new FA();
 -term.loadAddon(fitAddon);term.loadAddon(new WL());
-+fit=new FA();
-+term.loadAddon(fit);term.loadAddon(new WL());
++fitAddon=new FA();
++term.loadAddon(fitAddon);term.loadAddon(new WL());
  term.open(document.getElementById("ot-term"));
 -try{fitAddon.fit();}catch(e){}
 -term.onData(function(d){otInput(d);});

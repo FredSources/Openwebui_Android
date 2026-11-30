@@ -7035,3 +7035,25 @@ dans `android_fm.py`, et une compilation locale confirme que
 contrôle n'est affaibli (règle utilisateur du 2026-11-08). La publication sera
 relancée sur un nouveau commit, avec le même tag `v0.0.82_ot_beta` recréé en
 prerelease.
+
+**Incident CI P183–P186 (2) — 2026-11-30 09:05 UTC — marqueur bytecode
+`fitAddon.fit()` perdu.** Le run `46386179543` a lui aussi échoué uniquement
+au contrôle APK, sur les deux APK :
+`FitAddon.fit() absent — Terminal.fit() n'existe pas, le PTY n'est pas
+dimensionné`. En renommant la variable JS `fitAddon` en `fit` pour P186, nous
+avions supprimé la sous-chaîne exacte `fitAddon.fit();` exigée par
+`check_apk.py`. Là encore le garde-fou a rempli son rôle avant publication.
+
+Plutôt que d'assouplir le contrôle (interdit sans justification écrite), la
+variable est revenue à `fitAddon` dans
+`09-android_fm-shell-controls.patch` et dans le `src/` régénéré ; la fonction
+`ajuste()` factorye toujours `fitAddon.fit()` pour `resize` et
+`visualViewport`. `scripts/test_p162.py`, `test_p164.py` et `test_p183.py`
+exigent de nouveau le libellé d'origine. Une compilation locale confirme que
+`fitAddon.fit();`, `P164 : Shell root isol` et `src="/fm/ot/terminal"` sont
+présents dans `android_fm.pyc`. `apply_patches.sh --check` reste à
+`0 appliqué(s), 50 déjà, 0 échec(s)`.
+
+*Leçon conservée :* les contrôles `check_apk.py` portent sur des sous-chaînes
+de bytecode ; tout libellé ou nom de variable historique doit être traité
+comme une interface stable, vérifiée par un test local avant publication.

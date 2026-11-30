@@ -11,6 +11,7 @@ import logging
 import os
 import secrets
 import socket
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -502,16 +503,26 @@ def _diagnose_rootfs(exec_home: Path) -> dict:
     """
     rootfs = exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
     archive = exec_home / "minidebian" / "rootfs.tar.xz"
+    bash = rootfs / "usr" / "bin" / "bash"
+    # P180 — le chargeur glibc est un lien relatif vers ce fichier. C'est lui
+    # que le noyau exécute avant bash : sans bit X, `execve("/usr/bin/bash")`
+    # renvoie EACCES alors que proot et bash sont eux-mêmes exécutables.
+    chargeur = rootfs / "usr" / "lib" / "aarch64-linux-gnu" / "ld-linux-aarch64.so.1"
     etat = {
         "racine": str(rootfs),
         "present": rootfs.is_dir(),
         "entrees": 0,
         "lien_bin": "(absent)",
         "bin_bash": (rootfs / "bin" / "bash").is_file(),
-        "usr_bin_bash": (rootfs / "usr" / "bin" / "bash").is_file(),
+        "usr_bin_bash": bash.is_file(),
         "usr_bin_git": (rootfs / "usr" / "bin" / "git").is_file(),
         "archive": str(archive),
         "archive_presente": archive.is_file(),
+        "bash_mode": "absent",
+        "bash_x": False,
+        "chargeur": str(chargeur),
+        "chargeur_mode": "absent",
+        "chargeur_x": False,
     }
     try:
         etat["entrees"] = len(list(rootfs.iterdir()))
@@ -521,16 +532,125 @@ def _diagnose_rootfs(exec_home: Path) -> dict:
         etat["lien_bin"] = os.readlink(rootfs / "bin")
     except OSError:
         pass
+    try:
+        etat["bash_mode"] = oct(bash.stat().st_mode & 0o777)
+        etat["bash_x"] = os.access(bash, os.X_OK)
+    except OSError:
+        pass
+    try:
+        etat["chargeur_mode"] = oct(chargeur.stat().st_mode & 0o777)
+        etat["chargeur_x"] = os.access(chargeur, os.X_OK)
+    except OSError:
+        pass
     message = (
         "P179 diagnostic rootfs : present=%s entrees=%s bin->%s "
-        "/bin/bash=%s /usr/bin/bash=%s /usr/bin/git=%s archive=%s(%s) racine=%s"
+        "/bin/bash=%s /usr/bin/bash=%s /usr/bin/git=%s archive=%s(%s) racine=%s "
+        "| P180 bash=%s(X=%s) chargeur=%s(X=%s)"
         % (etat["present"], etat["entrees"], etat["lien_bin"],
            etat["bin_bash"], etat["usr_bin_bash"], etat["usr_bin_git"],
-           etat["archive_presente"], etat["archive"], etat["racine"])
+           etat["archive_presente"], etat["archive"], etat["racine"],
+           etat["bash_mode"], etat["bash_x"],
+           etat["chargeur_mode"], etat["chargeur_x"])
     )
     log.info(message)
     _journal_direct("android_main", message)
     return etat
+
+
+def _repair_rootfs_executables(rootfs: Path) -> list[str]:
+    """P180 — remet le bit exécutable des ELF du conteneur.
+
+    L'extraction par proot-distro a laissé le chargeur glibc en 0644 sur
+    l'appareil, alors que bash était bien en 0755. Le noyau refusait alors
+    l'execve de bash avec EACCES, sans que le contenu du rootfs soit en cause.
+    Seuls les fichiers ELF réels (pas les liens) sont corrigés.
+    """
+    reparations: list[str] = []
+    prioritaires = (
+        "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+        "lib/ld-linux-aarch64.so.1",
+        "usr/bin/bash",
+        "usr/bin/git",
+    )
+    # Les bibliothèques partagées n'ont pas besoin du bit X : seul le
+    # chargeur et les programmes (bin/, usr/bin/, sbin/, usr/sbin/) doivent
+    # être exécutables. Balayer usr/lib/ provoquerait des centaines de
+    # chmod inutiles (et un journal illisible).
+    points = [rootfs / chemin for chemin in prioritaires]
+    for rel in ("bin", "sbin", "usr/bin", "usr/sbin", "usr/libexec"):
+        dossier = rootfs / rel
+        if dossier.is_dir():
+            points.extend(p for p in dossier.rglob("*") if p.is_file())
+    vus: set[str] = set()
+    for fichier in points:
+        try:
+            if fichier.is_symlink() or not fichier.is_file():
+                continue
+            cle = str(fichier)
+            if cle in vus:
+                continue
+            vus.add(cle)
+            if os.access(fichier, os.X_OK):
+                continue
+            with open(fichier, "rb") as flux:
+                if flux.read(4) != b"\x7fELF":
+                    continue
+            os.chmod(fichier, 0o755)
+            reparations.append(str(fichier.relative_to(rootfs)))
+        except OSError as exc:
+            log.warning("P180 chmod impossible : %s (%s)", fichier, exc)
+    return reparations
+
+
+def _probe_rootfs_shell(exec_home: Path) -> bool:
+    """P180 — lance réellement bash dans le conteneur avant d'ouvrir l'iframe.
+
+    Un diagnostic de présence ne prouve pas qu'un ELF est exécutable. Ce test
+    rejoue exactement l'argv du shell (proot, binds, PATH, LD_LIBRARY_PATH,
+    PROOT_TMP_DIR) et répare une fois le chargeur si l'execve échoue.
+    """
+    rootfs = exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
+    mini = exec_home / "minidebian"
+    proot = mini / "proot"
+    shell = os.environ.get("OPENWEBUI_ANDROID_SHELL", "/usr/bin/bash")
+    if not (proot.is_file() and rootfs.is_dir()):
+        message = "P180 preflight ignoré : proot ou rootfs absent"
+        log.warning(message)
+        _journal_direct("android_main", message, "WARNING")
+        return False
+
+    def tentative() -> tuple[bool, str]:
+        argv = [str(proot), "--kill-on-exit", "-0", "-r", str(rootfs),
+                "-b", "/dev", "-b", "/proc", "-b", "/sys",
+                "-w", "/root/work", shell, "-c", "echo P180_PREFLIGHT_OK"]
+        environ = os.environ.copy()
+        environ["PATH"] = ("/usr/local/sbin:/usr/local/bin:/usr/sbin:"
+                           "/usr/bin:/sbin:/bin")
+        environ["LD_LIBRARY_PATH"] = str(mini)
+        environ["PROOT_TMP_DIR"] = str(exec_home / "tmp")
+        try:
+            resultat = subprocess.run(argv, env=environ, capture_output=True,
+                                      text=True, timeout=20)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return False, str(exc)
+        sortie = (resultat.stdout or "") + (resultat.stderr or "")
+        if resultat.returncode == 0 and "P180_PREFLIGHT_OK" in sortie:
+            return True, sortie.strip()[-500:]
+        return False, "code=%s : %s" % (resultat.returncode, sortie.strip()[-500:])
+
+    reussi, detail = tentative()
+    if not reussi:
+        corriges = _repair_rootfs_executables(rootfs)
+        message = "P180 chmod loader et ELF du rootfs : %s" % (
+            ", ".join(corriges) if corriges else "(aucun à corriger)")
+        log.warning(message)
+        _journal_direct("android_main", message, "WARNING")
+        reussi, detail = tentative()
+    message = "P180 preflight bash Debian : %s — %s" % (
+        "OK" if reussi else "ECHEC", detail)
+    (log.info if reussi else log.error)(message)
+    _journal_direct("android_main", message, "INFO" if reussi else "ERROR")
+    return reussi
 
 
 def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = None) -> None:
@@ -714,6 +834,19 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
         pass
 
     _install_minidebian(data_dir, home, exec_home)
+    # P180 — le rootfs est désormais complet, mais un conteneur installé par
+    # proot-distro peut avoir un chargeur glibc non exécutable (0644) : le test
+    # réel ci-dessous corrige ce cas avant que l'iframe n'ouvre un shell.
+    etat_shell = _diagnose_rootfs(exec_home)
+    if etat_shell["usr_bin_bash"] and not etat_shell["chargeur_x"]:
+        corriges = _repair_rootfs_executables(
+            exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs")
+        log.warning("P180 chmod loader après installation : %s", corriges)
+    _probe_rootfs_shell(exec_home)
+    etat_shell = _diagnose_rootfs(exec_home)
+    shell = "/usr/bin/bash" if etat_shell["usr_bin_bash"] else "/bin/bash"
+    os.environ["OPENWEBUI_ANDROID_SHELL"] = shell
+    log.info("P179 shell Debian retenu après vérification : %s", shell)
     # P172 — désactivée au départ, réactivée par _activer_machine_locale()
     # dès que le port 8889 répond (voir _start_open_terminal()).
     os.environ["OPENWEBUI_ANDROID_MACHINE_ENABLED"] = "0"

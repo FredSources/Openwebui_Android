@@ -6752,3 +6752,33 @@ l'iframe de rester ouverte assez longtemps pour lire le résultat. Ajoutée dans
 les deux chemins de lancement (PTY et repli pipe), la même option est vérifiée
 par `scripts/test_p178.py` et par un garde-fou supplémentaire dans
 `scripts/check_apk.py`. Aucun autre mécanisme de subprocess n'est modifié.
+
+P180 — 2026-11-30 (UTC) — chargeur glibc non exécutable : rootfs vérifié par un vrai lancement de bash
+
+Le journal appareil confirme d'abord que P179 a fonctionné : la ligne
+`P179 diagnostic rootfs` passe de `entrees=5 /bin/bash=False` à
+`entrees=18 /bin -> usr/bin /bin/bash=True /usr/bin/bash=True /usr/bin/git=True`.
+Le rootfs est donc bien créé dans le stockage interne d'Open WebUI Android.
+
+L'ouverture du shell échoue ensuite avec
+`proot error: execve("/usr/bin/bash"): Permission denied` et la liste des
+causes possibles du chargeur (`ld-linux.so`). Reproduction locale exacte :
+en retirant le bit exécutable de
+`usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1`, proot renvoie mot pour mot
+le même message, alors que `bash` lui-même reste en 0755. C'est le chargeur
+glibc — lié depuis `/lib/ld-linux-aarch64.so.1` — que le noyau exécute avant
+`bash` ; l'installation par `proot-distro` l'avait laissé en 0644 sur
+l'appareil. Un contrôle de simple présence ne pouvait donc pas détecter le
+problème.
+
+`_diagnose_rootfs()` journalise désormais le mode et le résultat de
+`os.access(..., X_OK)` pour `bash` et le chargeur. `_repair_rootfs_executables()`
+remet le bit exécutable des fichiers ELF réels (liens exclus) du rootfs, et
+`_probe_rootfs_shell()` lance réellement `proot … /usr/bin/bash -c 'echo
+P180_PREFLIGHT_OK'` avec l'argv, le `PATH`, le `LD_LIBRARY_PATH` et le
+`PROOT_TMP_DIR` du shell avant d'exposer l'iframe. En cas d'échec, la
+réparation est appliquée puis le test est rejoué une fois ; le résultat est
+écrit dans `serveur.log` sous `P180 preflight bash Debian`. Le marqueur
+`P180 chmod loader et ELF du rootfs` est exigé dans le bytecode de l'APK par
+`scripts/check_apk.py`. `scripts/test_p180.py` reproduit l'EACCES, vérifie la
+réparation, le pré-vol et l'idempotence sans appareil.

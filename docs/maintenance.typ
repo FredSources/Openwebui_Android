@@ -1896,3 +1896,31 @@ ajoutée dans les deux chemins de lancement (PTY et repli pipe). Les marqueurs
 `P178 --kill-on-exit`, `P179 PROOT_TMP_DIR`, `P179 diagnostic rootfs` et
 `P179 shell Debian retenu` sont exigés dans les `.pyc` embarqués. Les scripts
 `test_p178.py` et `test_p179.py` couvrent ces comportements sans appareil.
+
+= Shell root : chargeur glibc exécutable (P180)
+
+Le troisième essai confirme que le rootfs est désormais créé : la ligne
+`P179 diagnostic rootfs` passe de `entrees=5` à `entrees=18`, avec
+`/bin -> usr/bin`, `/usr/bin/bash=True` et `/usr/bin/git=True`. Le système de
+fichiers utilisé reste celui d'Open WebUI Android ; Termux n'a servi que de
+référence pour l'invocation de `proot`.
+
+L'ouverture du shell échoue pourtant avec `execve("/usr/bin/bash"):
+Permission denied`. La reproduction locale est exacte : retirer le bit
+exécutable de
+`usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1` (le chargeur glibc vers
+ lequel pointe `/lib/ld-linux-aarch64.so.1`) produit le même message, alors
+ que `bash` est en 0755. Le noyau exécute d'abord ce chargeur : un contrôle
+ de présence ne suffit donc pas.
+
+`_diagnose_rootfs()` journalise maintenant le mode et le résultat de
+`os.access(..., os.X_OK)` pour `bash` et le chargeur.
+`_repair_rootfs_executables()` remet le bit exécutable des fichiers ELF réels
+du conteneur, liens exclus. `_probe_rootfs_shell()` lance réellement
+`proot … /usr/bin/bash -c 'echo P180_PREFLIGHT_OK'` avec l'argv, le `PATH`, le
+`LD_LIBRARY_PATH` et le `PROOT_TMP_DIR` du shell avant d'exposer l'iframe ; en
+cas d'échec, il répare puis rejoue le test une fois. Le résultat est consigné
+dans `serveur.log` sous `P180 preflight bash Debian`, et le marqueur
+`P180 chmod loader et ELF du rootfs` est exigé dans le bytecode de l'APK.
+`scripts/test_p180.py` reproduit l'erreur, valide la réparation, le pré-vol et
+l'idempotence sans appareil.

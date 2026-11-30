@@ -297,10 +297,16 @@ def check_apk(apk: pathlib.Path) -> None:
                         # présence prouve que le correctif est dans l'APK.
                         # P179 — le rootfs glibc doit être vérifié dans les
                         # journaux et proot ne doit plus écrire sous Android/data.
+                        # P180 — un rootfs complet mais avec un chargeur
+                        # glibc en 0644 refusait l'execve de bash (EACCES).
+                        # Les deux marqueurs prouvent que le correctif est
+                        # réellement compilé dans l'APK livrée.
                         for marqueur in (b"P179 PROOT_TMP_DIR",
                                          b"P179 diagnostic rootfs",
                                          b"P179 extraction rootfs filter=tar",
                                          b"P179 shell Debian retenu",
+                                         b"P180 preflight bash Debian",
+                                         b"P180 chmod loader et ELF du rootfs",
                                          b"P177 WebSocket 8889"):
                             if am_pyc and not any(marqueur in o for o in am_pyc):
                                 err(f"{label} : marqueur {marqueur.decode()} absent de "

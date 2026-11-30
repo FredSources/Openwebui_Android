@@ -435,3 +435,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       Debian réel, `PROOT_TMP_DIR` dans `getFilesDir()/tmp` au lieu
       d'`Android/data` — mêmes contrôles et publication que P178 ; validation
       appareil du rootfs et du shell à confirmer
+- [ ] P180 : diagnostic du bit exécutable du chargeur glibc
+      (`P180 bash=…(X=…) chargeur=…(X=…)`), réparation des ELF du rootfs et
+      pré-vol réel de `proot … /usr/bin/bash` au démarrage — correctif de
+      l'`execve(...) Permission denied` observé après la création du rootfs ;
+      tests, garde-fou APK et publication à valider

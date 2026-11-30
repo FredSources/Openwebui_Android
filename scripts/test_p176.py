@@ -36,7 +36,8 @@ print('OK  PATH Debian posé dans les chemins PTY et pipe')
 apk = (PROJ / 'scripts/check_apk.py').read_text(encoding='utf-8')
 for marqueur in ('P179 PROOT_TMP_DIR', 'P179 diagnostic rootfs',
                  'P179 extraction rootfs filter=tar',
-                 'P179 shell Debian retenu', 'P177 WebSocket 8889',
+                 'P179 shell Debian retenu', 'P180 preflight bash Debian',
+                 'P180 chmod loader et ELF du rootfs', 'P177 WebSocket 8889',
                  'P176 PATH Debian'):
     assert marqueur in apk, f'garde-fou APK absent : {marqueur}'
 print('OK  garde-fous APK présents dans les bytecode embarqués')

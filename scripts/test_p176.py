@@ -27,11 +27,16 @@ print('OK  PROOT_TMP_DIR dans getFilesDir(), uvicorn en ws="auto"')
 p02 = (PROJ / 'patches/open-terminal/02-android-proot-main.patch').read_text(encoding='utf-8')
 p05 = (PROJ / 'patches/open-terminal/05-android-pipe-shell.patch').read_text(encoding='utf-8')
 src = (PROJ / 'src/open_terminal/main.py').read_text(encoding='utf-8')
-CHEMIN = '"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"'
-assert CHEMIN in p02 and CHEMIN in p05
-assert src.count(CHEMIN) == 2, 'PATH absent d un des deux chemins PTY/pipe'
-assert '"P176 PATH Debian force pour le shell proot : %s"' in src
-print('OK  PATH Debian posé dans les chemins PTY et pipe')
+# P184 — la valeur est maintenant une concaténation de deux chaînes, et elle
+# est imposée (pas seulement posée par défaut) sous proot.
+CHEMIN = '"/usr/local/sbin:/usr/local/bin:/usr/sbin:"'
+SUITE = '"/usr/bin:/sbin:/bin"'
+assert CHEMIN in p02 and SUITE in p02
+assert CHEMIN in p05 and SUITE in p05
+assert src.count(CHEMIN) == 2 and src.count(SUITE) == 2
+assert src.count('if os.environ.get("OPENWEBUI_ANDROID_PROOT"):') == 2
+assert '"P176 PATH Debian (P184 forcé sous proot) : %s"' in src
+print('OK  PATH Debian standard forcé dans les chemins PTY et pipe')
 
 apk = (PROJ / 'scripts/check_apk.py').read_text(encoding='utf-8')
 for marqueur in ('P179 PROOT_TMP_DIR', 'P179 diagnostic rootfs',

@@ -463,3 +463,12 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       hashes et signature vérifiés ; validation appareil du pré-vol et du
       shell à confirmer (`P182 PROOT_LOADER=…`, puis
       `P180 preflight bash Debian : OK`)
+- [x] P183–P186 : retours après P182 — 10 shells (`OPEN_TERMINAL_MAX_SESSIONS=10`),
+      PATH Debian standard **forcé** sous proot dans PTY et tube (`/usr/local/sbin:
+      /usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`), echo manuel du tube supprimé,
+      avertissements `bash -i` filtrés après EOF, `off` aligné en cas de
+      réutilisation, route `/fm/ot/close`, barre de touches façon Termux
+      (Esc/Ctrl/Alt/Tab/flèches/Home/End/PgUp/PgDn/Suppr/BS/|/~), boutons
+      Ouvrir/Réouvrir/Fermer, *Effacer* retiré, ascenseur xterm visible et
+      anti-double-tap — `test_p183.py` et garde-fou APK P184 ; validation
+      appareil demandée après republication de la même prerelease

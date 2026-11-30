@@ -1,6 +1,6 @@
 --- a/open_terminal/main.py
 +++ b/open_terminal/main.py
-@@ -2205,12 +2205,130 @@
+@@ -2205,12 +2205,132 @@
                      pass
                  await asyncio.to_thread(process.wait)
  
@@ -39,14 +39,16 @@
 +        cwd = (_get_session_cwd(chat_id, fs) if chat_id else None) or start_directory(fs.home)
 +        spawn_env = sanitized_environ()
 +        spawn_env.setdefault("TERM", "dumb")
-+        # P176 — PATH Debian explicite : le runtime Android n'en a pas
-+        # (`$PATH=(null)` dans serveur.log), même si proot résout /bin/bash.
-+        spawn_env.setdefault(
-+            "PATH",
-+            "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-+        )
-+        log.info("P176 PATH Debian force pour le shell proot : %s",
-+                 spawn_env["PATH"])
++        # P176/P184 — le runtime Android FOURNIT un PATH bionic
++        # (/product/bin:/system/bin…). setdefault() le conservait : aucun
++        # binaire du rootfs n'était trouvé. Sous proot on REMPLACE le PATH.
++        _chemin_debian = ("/usr/local/sbin:/usr/local/bin:/usr/sbin:"
++                          "/usr/bin:/sbin:/bin")
++        if os.environ.get("OPENWEBUI_ANDROID_PROOT"):
++            spawn_env["PATH"] = _chemin_debian
++        else:
++            spawn_env.setdefault("PATH", _chemin_debian)
++        log.info("P176 PATH Debian (P184 forcé sous proot) : %s", spawn_env["PATH"])
 +        # P178 — sur l'appareil, proot sort avec le code 1 dès la fin de la
 +        # première commande sans cette option, ce qui faisait croire au relais
 +        # que le shell n'était plus connecté.
@@ -131,7 +133,7 @@
      @app.post("/api/terminals", dependencies=[Depends(verify_api_key)], include_in_schema=False)
      async def create_terminal(request: Request):
          """Create a new terminal session and return its ID."""
-@@ -2221,9 +2296,11 @@
+@@ -2221,9 +2341,11 @@
              )
  
          # Prune dead sessions before checking limit
@@ -145,7 +147,7 @@
              dead = [sid for sid, s in _terminal_sessions.items() if not s["pty_process"].isalive()]
          for sid in dead:
              await _cleanup_session(sid)
-@@ -2239,11 +2316,38 @@
+@@ -2239,11 +2361,38 @@
          if _TERMINAL_BACKEND == "pty":
              try:
                  master_fd, slave_fd = pty.openpty()
@@ -188,7 +190,7 @@
  
              try:
                  fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
-@@ -2288,6 +2392,8 @@
+@@ -2288,6 +2437,8 @@
              flags = fcntl.fcntl(master_fd, fcntl.F_GETFL)
              fcntl.fcntl(master_fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
  
@@ -197,7 +199,7 @@
              _terminal_sessions[session_id] = {
                  "backend": "pty",
                  "master_fd": master_fd,
-@@ -2347,6 +2453,8 @@
+@@ -2347,6 +2498,8 @@
                      await session["output_consumed"].wait()
                  if session["backend"] == "pty":
                      data = await read_pty(session["master_fd"])
@@ -206,7 +208,23 @@
                  else:
                      try:
                          value = await asyncio.to_thread(session["pty_process"].read, 4096)
-@@ -2368,7 +2476,7 @@
+@@ -2356,6 +2509,15 @@
+                 if not data:
+                     break
++                if session["backend"] == "pipe" and b"bash: " in data:
++                    # P185 — sans terminal de contrôle, bash -i émet ces deux
++                    # avertissements au démarrage du repli tube. Le filtre est
++                    # APRÈS le test d'EOF : jamais de break sur un bloc filtré.
++                    data = b"".join(
++                        ligne for ligne in data.splitlines(keepends=True)
++                        if b"cannot set terminal process group" not in ligne
++                        and b"no job control in this shell" not in ligne
++                    )
+                 session["output"].extend(data)
+                 session["output_offset"] += len(data)
+                 del session["output"][:-1024 * 1024]
+
+@@ -2368,7 +2530,7 @@
  
      def _session_is_alive(session: dict) -> bool:
          """Check if a terminal session's process is still running."""
@@ -215,18 +233,15 @@
              return session["process"].poll() is None
          else:
              return session["pty_process"].isalive()
-@@ -2421,6 +2529,14 @@
+@@ -2421,6 +2583,11 @@
          async with session["input_lock"]:
              if session["backend"] == "pty":
                  await write_pty(session["master_fd"], data)
 +            elif session["backend"] == "pipe":
 +                await asyncio.to_thread(session["process"].stdin.write, data)
 +                await asyncio.to_thread(session["process"].stdin.flush)
-+                # Pas d'echo du noyau sans PTY : on rejoue la saisie dans le
-+                # tampon pour que xterm affiche ce que l'utilisateur tape.
-+                session["output"].extend(data)
-+                session["output_offset"] += len(data)
-+                session["output_changed"].set()
++                # P185 — bash -i/readline échoe déjà la saisie sur stdout :
++                # la rejouer ici doublait chaque frappe dans xterm.js.
              else:
                  await asyncio.to_thread(session["pty_process"].write, data.decode(errors="replace"))
  

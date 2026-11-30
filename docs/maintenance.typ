@@ -1989,3 +1989,49 @@ Chaquopy `app/build/python/sources` sont périmées ; l'APK P181 vérifiée
 contient bien les marqueurs P176/P178/P179/P180/P181, ce qui écarte cette
 piste pour la release livrée, mais impose un garde-fou bytecode systématique
 avant publication.
+
+= Shell root : PATH du rootfs, touches en double et barre Termux (P183–P186)
+
+La validation appareil de P182 confirme le pré-vol Debian
+(`P180 preflight bash Debian : OK`), mais le shell reste inutilisable :
+`MachineRequestError: Maximum number of terminal sessions (1) reached`, aucun
+binaire du rootfs n'est trouvé et chaque frappe apparaît deux fois dans
+xterm.js. Quatre correctifs répondent à ces retours.
+
+*P183 — dix sessions.* La limite `OPEN_TERMINAL_MAX_SESSIONS` passe de 1 à 10.
+Une session vivait déjà dans /fm et bloquait toute ouverture ; le repli
+`backend=pipe` ne consomme pas de PTY, et le nouveau bouton *Fermer* (P185)
+libère explicitement une session.
+
+*P184 — PATH du rootfs.* Sous Android, `PATH` est fourni par bionic
+(`/product/bin:/apex/…:/system/bin`). Le `spawn_env.setdefault("PATH", …)` de
+P176 le conservait : `which`, `ls` ou `git` du rootfs restaient invisibles. Les
+deux chemins de lancement (PTY dans `02-android-proot-main.patch`, tube dans
+`05-android-pipe-shell.patch`) remplacent désormais `PATH` quand
+`OPENWEBUI_ANDROID_PROOT` est défini. La valeur est le standard Debian root
+demandé : `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`.
+
+*P185 — une seule frappe et fermeture.* Le repli tube n'écrit plus lui-même la
+saisie dans le tampon : `bash -i` / readline échoent déjà sur stdout. Les deux
+avertissements sans terminal de contrôle (`cannot set terminal process group`,
+`no job control in this shell`) sont filtrés *après* le test d'EOF du lecteur.
+Côté iframe, une session réellement nouvelle repart de `off=0` (`reuse: false`)
+tandis qu'une réutilisation aligne `off` sur la longueur courante du tampon :
+la sortie passée n'est plus rejouée. La route `/fm/ot/close` liste les sessions
+du relais puis les supprime une à une par `DELETE /api/terminals/{id}`, sans
+exposer la clé API au navigateur.
+
+*P186 — barre de touches façon Termux.* La page du shell porte une barre fixe
+`ESC`, `CTRL`, `Alt`, `Tab`, flèches, `Home`, `End`, `PgUp`, `PgDn`, `Suppr`,
+`Retour arrière`, `|` et `~`. Les modificateurs `CTRL`/`Alt` s'arment puis
+s'appliquent à la prochaine touche (contrôle = code du caractère masqué par
+31, Alt = préfixe `Échap`). Les boutons sont *Ouvrir* (session fermée), *Réouvrir* (session
+ouverte) et *Fermer* ; *Effacer* disparaît. Le viewport xterm garde un
+ascenseur visible, `touch-action: manipulation` évite le double-tap et le
+redimensionnement suit aussi `visualViewport` quand le clavier Android
+s'ouvre.
+
+`scripts/test_p183.py` couvre la limite, le PATH forcé dans les deux patchs et
+le bytecode, le marqueur P184 dans `open_terminal/main.pyc`, l'echo unique, le
+filtrage après EOF, `off` aligné, la route de fermeture et la barre de touches.
+`check_apk.py` exige le marqueur `P184 forcé sous proot` dans le bytecode livré.

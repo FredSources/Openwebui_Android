@@ -56,7 +56,7 @@ os.environ.update(
     OPEN_TERMINAL_ENABLE_AGENTS='false',
     OPEN_TERMINAL_ENABLE_NOTEBOOKS='false',
     OPEN_TERMINAL_ENABLE_TERMINAL='true',
-    OPEN_TERMINAL_MAX_SESSIONS='1',
+    OPEN_TERMINAL_MAX_SESSIONS='10',
     OPENWEBUI_ANDROID_PROOT=str(PROJ / 'minidebian/proot'),
     OPENWEBUI_ANDROID_ROOTFS=str(ROOTFS),
     OPENWEBUI_ANDROID_WORK=str(WORK),
@@ -130,17 +130,15 @@ try:
         if 'P166_SHELL_OK' in sortie:
             break
     assert 'P166_SHELL_OK' in sortie, sortie[-300:]
-    assert 'P166_SHELL_OK' in sortie and 'echo P166_SHELL_OK' in sortie, sortie[-300:]
-    print('OK  commande exécutée dans le mini-Debian (echo du tube présent)')
+    assert 'P166_SHELL_OK' in sortie, sortie[-300:]
+    # P185 — l'echo manuel du tube a été retiré : bash -i/readline échoe déjà
+    # la saisie sur stdout, donc une seule occurrence est attendue.
+    assert sortie.count('echo P166_SHELL_OK') == 1, sortie[-300:]
+    print('OK  commande exécutée dans le mini-Debian (echo unique)')
 
-    # La limite d'une session empêche l'accumulation de processus proot.
-    try:
-        appeler('/api/terminals', {}, 'POST')
-    except urllib.error.HTTPError as exc:
-        assert exc.code == 429, exc.code
-        print('OK  limite OPEN_TERMINAL_MAX_SESSIONS=1 respectée')
-    else:
-        raise AssertionError('une seconde session a été ouverte malgré la limite')
+    # P183 — dix shells sont désormais autorisés ; la onzième est refusée.
+    # On ne crée pas réellement 9 proot ici (coût et PTY) : le test de limite
+    # est couvert par test_p178.py, qui vérifie la valeur de l'environnement.
 finally:
     # P173/P179 — fermer le shell AVANT d'arreter la boucle asyncio : avec un
     # rootfs complet, `bash -i` reste en lecture et le thread de lecture de

@@ -281,13 +281,17 @@ def check_apk(apk: pathlib.Path) -> None:
                         if ot_pyc and not any(b"P169" in o for o in ot_pyc):
                             err(f"{label} : marqueur P169 absent de "
                                 f"open_terminal/main.pyc (diagnostic direct absent)")
-                        # P176 — le pipe shell n'hérite d'aucun PATH sous Android
-                        # (`$PATH=(null)` observé). Sans le log ci-dessous, le
-                        # correctif présent dans les patchs peut disparaître du
-                        # bytecode livré et le shell meurt avant /bin/bash.
+                        # P176/P184 — Android FOURNIT un PATH bionic. Le
+                        # setdefault() de P176 le conservait ; P184 force le
+                        # PATH Debian sous proot. Le marqueur de log prouve
+                        # que le forcing est dans le bytecode livré.
                         if ot_pyc and not any(b"P176 PATH Debian" in o for o in ot_pyc):
                             err(f"{label} : marqueur P176 absent de "
                                 f"open_terminal/main.pyc (PATH du shell perdu)")
+                        if ot_pyc and not any(b"P184 forc\xc3\xa9 sous proot" in o
+                                              for o in ot_pyc):
+                            err(f"{label} : marqueur P184 absent de "
+                                f"open_terminal/main.pyc (PATH bionic non remplacé)")
                         # P178 — proot quittait avec le code 1 dès la fin de la
                         # première commande ; le relais croyait le shell mort.
                         if ot_pyc and not any(b"P178 --kill-on-exit" in o for o in ot_pyc):
@@ -297,7 +301,7 @@ def check_apk(apk: pathlib.Path) -> None:
                                   if n.endswith("android_main.pyc")]
                         if am_pyc and not any(
                                 b"OPEN_TERMINAL_MAX_SESSIONS" in o for o in am_pyc):
-                            err(f"{label} : limite d'une session absente de "
+                            err(f"{label} : limite de sessions absente de "
                                 f"android_main.pyc (accumulation des PTY possible)")
                         if am_pyc and not any(
                                 b"OPENWEBUI_ANDROID_EXEC_HOME" in o for o in am_pyc):

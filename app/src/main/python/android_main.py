@@ -893,10 +893,13 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     os.environ["OPEN_TERMINAL_ENABLE_AGENTS"] = "false"
     os.environ["OPEN_TERMINAL_ENABLE_NOTEBOOKS"] = "false"
     os.environ["OPEN_TERMINAL_ENABLE_TERMINAL"] = "true"
-    # P166 — un seul shell interactif embarqué : chaque ouverture consomme un
-    # PTY, et Android en expose très peu. Sans limite, les rechargements de
-    # l'iframe finissent par `"Out of PTY devices"`.
-    os.environ["OPEN_TERMINAL_MAX_SESSIONS"] = "1"
+    # P166/P183 — dix shells interactifs embarqués au lieu d'un seul. La
+    # limite P166 empêchait toute seconde ouverture (« Maximum number of
+    # terminal sessions (1) reached ») dès qu'un shell vivait dans /fm.
+    # Le repli `backend=pipe` (P166) ne consomme pas de PTY : dix sessions
+    # restent soutenables ; /fm/ot/session réutilise toujours le shell vivant
+    # et le nouveau bouton Fermer (P185) libère explicitement une session.
+    os.environ["OPEN_TERMINAL_MAX_SESSIONS"] = "10"
     os.environ["OPEN_TERMINAL_CORS_ALLOWED_ORIGINS"] = "http://127.0.0.1:8080"
 
     exec_home = exec_home or Path(os.environ.get("OPENWEBUI_ANDROID_EXEC_HOME", str(home)))

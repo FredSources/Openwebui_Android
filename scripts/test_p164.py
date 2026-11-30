@@ -137,7 +137,10 @@ assert 'ctor(window.FitAddon,"FitAddon")' in terminal
 assert 'ctor(window.WebLinksAddon,"WebLinksAddon")' in terminal
 assert 'new FA()' in terminal and 'new WL()' in terminal
 assert 'new FitAddon()' not in terminal and 'new WebLinksAddon()' not in terminal
-assert 'var fitAddon=new FA();' in terminal and 'fitAddon.fit();' in terminal
+# P186 — la variable s'appelle désormais `fit` et le redimensionnement passe
+# par `ajuste()` (clavier Android / visualViewport).
+assert 'fit=new FA();' in terminal and 'fit.fit();' in terminal
+assert 'function ajuste(){if(fit)' in terminal
 assert 'term.fit();' not in terminal, 'Terminal.fit() n’existe pas'
 print('OK  addons : constructeurs UMD résolus, FitAddon.fit() utilisé')
 
@@ -171,7 +174,12 @@ for bouton in ('Démarrer', 'Arrêter', 'Redémarrer'):
     assert bouton in service, f'{bouton} absent de Service'
     assert bouton not in shell and bouton not in terminal, \
         f'{bouton} présent à tort dans Shell root'
-assert 'Rouvrir' in terminal and 'Effacer' in terminal
+# P185/P186 — Effacer est retiré ; Ouvrir devient Réouvrir une fois la
+# session lancée, et Fermer est le nouveau bouton de libération.
+assert 'Ouvrir' in terminal and 'Fermer' in terminal
+assert '"Réouvrir"' in terminal
+assert 'Effacer' not in terminal and 'otClear' not in terminal
+assert 'id="otkeys"' in terminal
 print('OK  interface : service/arrêt/restart dans Service, terminal en iframe')
 
 print('\nTous les cas P164 sont valides.')

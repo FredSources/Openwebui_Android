@@ -6935,3 +6935,79 @@ désormais `PROOT_LOADER=… (fichier=True X_OK=True)` ; demander alors
 `grep noexec /proc/mounts`, `ls -Z <rootfs>/usr/bin/bash` et
 `cat /proc/self/attr/current` pour trancher entre un durcissement SELinux OEM
 résiduel et un montage `noexec`.
+
+**P183–P186 — 2026-11-30 08:20 UTC — retours appareil après P182 : PATH,
+dix shells, doubles touches et barre de touches Termux.** Le pré-vol P182 est
+confirmé sur l'appareil (`P180 preflight bash Debian : OK` à `08:44:52`), mais
+l'ouverture du Shell root échoue encore avec
+`MachineRequestError: Maximum number of terminal sessions (1) reached` : une
+session vivante dans /fm empêche toute nouvelle ouverture. L'utilisateur
+précise : « j'ai des binaires peut être path n'est pas bon », puis « c'est le
+path qui n'est pas set dans le rootfs ». Les journaux `08:45:04` et
+`08:45:55` confirment : `P166 ot/session : création = … backend='pipe'`, puis
+`bash: cannot set terminal process group (…): Permission denied` et
+`no job control in this shell`. Enfin : « dans fm terminal les touch apparaisse
+en double », « sur la session fm ajouter un bouton fermer. enlever le bouton
+effacer, mettre un bouton ouvrir au lieu de reouvrir lorsque c'est fermer »,
+« mettre un assensuer sur le terminal de fm » et « à la façon de Termux ajouter
+au dessus du clavier les touche esc ctrl alt haut bas droite gauche … ».
+
+*P183.* `OPEN_TERMINAL_MAX_SESSIONS` passe de 1 à 10 dans `android_main.py`.
+Le repli `backend=pipe` ne consommant pas de PTY, dix sessions restent
+soutenables ; `/fm/ot/session` continue de réutiliser le shell vivant et le
+nouveau bouton *Fermer* libère explicitement une session.
+
+*P184.* Android fournit bien un `PATH` bionic
+(`/product/bin:/apex/…:/system/bin`). Le `spawn_env.setdefault("PATH", …)`
+introduit en P176 le conservait : aucun binaire du rootfs n'était trouvé. Les
+deux chemins — PTY (`02-android-proot-main.patch`) et repli tube
+(`05-android-pipe-shell.patch`) — remplacent désormais `PATH` quand
+`OPENWEBUI_ANDROID_PROOT` est défini. La valeur demandée est le standard Debian
+root, conservé à l'identique :
+`/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`. Le marqueur de
+journal devient `P176 PATH Debian (P184 forcé sous proot)` et `check_apk.py`
+exige `P184 forcé sous proot` dans `open_terminal/main.pyc` : le contrôle est
+**renforcé**, jamais affaibli (règle utilisateur du 2026-11-08).
+
+*P185.* Trois causes additionnaient les frappes : (a) le repli tube écrivait
+lui-même la saisie dans `session["output"]` alors que `bash -i`/readline
+l'échoe déjà sur stdout ; (b) `off` était remis à zéro à chaque appel de
+`otSession()`, ce qui rejouait tout le tampon à chaque réutilisation ; (c) les
+avertissements `bash: cannot set terminal process group (…)` et
+`bash: no job control in this shell` polluaient la sortie. L'echo manuel est
+retiré, le filtrage des deux avertissements est placé **après** le test d'EOF
+du lecteur (un bloc entièrement filtré ne doit jamais être pris pour une fin
+de flux), et une session réellement nouvelle (`reuse: false`) repart de
+`off=0` tandis qu'une réutilisation aligne `off` sur la longueur courante de
+`/fm/ot/output`. La nouvelle route `/fm/ot/close` liste `GET /api/terminals`
+puis supprime chaque session par `DELETE /api/terminals/{id}` via
+`_fm_ot_call` : la clé API reste côté serveur.
+
+*P186.* La page autonome du shell reçoit une barre fixe façon Termux :
+`ESC`, `CTRL`, `ALT`, `TAB`, flèches haut/bas/gauche/droite, `HOME`, `END`,
+`PGUP`, `PGDN`, `DEL`, `BS`, `PIPE` et `TILDE`. `CTRL` et `ALT` sont des
+modificateurs à bascule qui s'appliquent à la prochaine donnée clavier
+(masque binaire pour Ctrl, préfixe `Échap` pour Alt). Les boutons sont désormais
+*Ouvrir* quand la session est fermée, *Réouvrir* quand elle est ouverte et
+*Fermer* pour libérer la session ; *Effacer* est supprimé. Le viewport xterm
+garde un ascenseur visible (`xterm-viewport`), `touch-action: manipulation`
+réduit les doubles touches et `visualViewport` recale `FitAddon` à l'ouverture
+du clavier Android. Aucun bouton de pilotage du service n'est réintroduit dans
+l'iframe (P164 conservé).
+
+Les patchs source de vérité sont `02-android-proot-main.patch`,
+`05-android-pipe-shell.patch` et le nouveau `09-android_fm-shell-controls.patch`
+(la génération de `src/` par `scripts/apply_patches.sh` est vérifiée identique
+au travail attendu, `0 échec` en mode `--check`). `scripts/test_p183.py` couvre
+la limite à dix, le PATH forcé dans les deux patchs et le bytecode, l'echo
+unique, le filtrage après EOF, `off` aligné, la route de fermeture et la barre
+de touches. Les assertions de `test_p162.py`, `test_p164.py`, `test_p166.py` et
+`test_p176.py` qui fixaient l'ancien libellé du bouton, l'ancien
+`var fitAddon` ou l'ancienne limite ont été mises à jour sans affaiblir les
+contrôles (xterm réel, addons UMD, absence de clé et de WebSocket navigateur
+inchangés). `docs/maintenance.typ` (section 39) et son PDF sont recompilés,
+`PATCHES.md` est étendu de P169 à P186. Les 28 tests `scripts/test_p*.py` sont
+verts avec `.venv313/bin/python3`, `apply_patches.sh --check` reste à
+`0 appliqué(s), 50 déjà, 0 échec(s)` et `py_compile` passe sur tous les fichiers
+modifiés. Le contrôle grammatical du livrable Typst ne relève aucune faute de
+français dans la nouvelle section (seuls des termes techniques sont signalés).

@@ -6782,3 +6782,24 @@ réparation est appliquée puis le test est rejoué une fois ; le résultat est
 `P180 chmod loader et ELF du rootfs` est exigé dans le bytecode de l'APK par
 `scripts/check_apk.py`. `scripts/test_p180.py` reproduit l'EACCES, vérifie la
 réparation, le pré-vol et l'idempotence sans appareil.
+
+Livraison P180 — 2026-11-30 00:07 UTC : CI `46326393013` verte en 6m55s
+(tous les jobs, y compris « Nettoyage des releases fantômes » et
+« Release GitHub »). Le tag `v0.0.82_ot_beta` a été supprimé puis recréé en tag
+annoté sur `0825dbf` (jamais `push --tags`). La release est publiée le
+`2026-11-30T00:07:45Z` avec `prerelease: true` et `make_latest: false` :
+`v0.0.81` reste *Latest* et `v0.0.82_beta` inchangée. Assets :
+
+- debug `324254560` octets, SHA-256
+  `5679bfb956ce56bafb6abf0184d34fab4c6011f878dd357c85dd1e9b2e246dae` ;
+- release `313190111` octets, SHA-256
+  `bcc3d0be15f063d43ad38d74147b0b813ff33495e34e7c77f7c2cd2f03aba842`.
+
+`apksigner` valide la release en v2, DN `CN=OpenWebUI Android, O=FredSources`,
+empreinte `7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`
+(inchangée). `scripts/check_apk.py` valide les deux APK téléchargés, y compris
+les marqueurs `P180` dans les bytecode. Les 25 tests `scripts/test_p*.py` sont
+verts et `apply_patches.sh --check` reste à `0 appliqué(s), 49 déjà,
+0 échec(s)`. Validation appareil attendue : la ligne
+`P180 preflight bash Debian : OK` dans `serveur.log`, puis un Shell root qui
+s'ouvre sans `execve("/usr/bin/bash"): Permission denied`.

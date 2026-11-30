@@ -443,9 +443,13 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       republiée le `2026-11-30T00:07:45Z`, `v0.0.81` toujours *Latest*,
       `v0.0.82_beta` inchangée, hashes et signature vérifiés ; validation
       appareil du pré-vol et du shell à confirmer
-- [ ] P181 : remplacer les deux liens `usrmerge` du chargeur glibc par des
-      fichiers ELF réels en 0755, balayage de tout `ld-linux*.so*`, diagnostic
-      depuis le conteneur (`toybox`/`ls` de `/system`, chargeur direct,
-      variables LD) — correctif de l'EACCES persistant malgré un chargeur
-      déjà exécutable côté hôte ; tests, garde-fou APK et publication à
-      valider
+- [x] P181 : remplacer le lien `usrmerge` du chargeur glibc (visible sous
+      `/lib` et `/usr/lib`, même inode) par un fichier ELF réel en 0755,
+      balayage de tout `ld-linux*.so*`, diagnostic depuis le conteneur
+      (`toybox`/`ls` de `/system`, chargeur direct, variables LD) — correctif
+      de l'EACCES persistant malgré un chargeur déjà exécutable côté hôte ;
+      incident CI `46353100479` (marqueur Latin-1) corrigé sans affaiblir le
+      contrôle ; 26 tests verts, garde-fou APK UTF-8, CI `46365360411` verte,
+      prerelease republiée le `2026-11-30T06:25:55Z`, `v0.0.81` toujours
+      *Latest*, `v0.0.82_beta` inchangée, hashes et signature vérifiés ;
+      validation appareil du pré-vol et du shell à confirmer

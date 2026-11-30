@@ -355,6 +355,12 @@ public class MainActivity extends Activity {
                     if (deja.exists()) {
                         chmodProot(deja);
                     }
+                    // P182 — le loader interne est un fichier distinct : sans
+                    // lui, proot tente d'exécuter le chemin d'une autre app.
+                    java.io.File chargeur = new java.io.File(target, "loader");
+                    if (chargeur.exists()) {
+                        chmodProot(chargeur);
+                    }
                     return;
                 }
             }
@@ -365,6 +371,10 @@ public class MainActivity extends Activity {
             java.io.File proot = new java.io.File(target, "proot");
             if (proot.exists()) {
                 chmodProot(proot);
+            }
+            java.io.File chargeur = new java.io.File(target, "loader");
+            if (chargeur.exists()) {
+                chmodProot(chargeur);
             }
             // P167 — supprime l'ancienne copie externe (montée en noexec) et
             // son marqueur : sinon une mise à jour conserverait les deux

@@ -1953,3 +1953,39 @@ garde-fou : `invité` avait été écrit en Latin-1 (`\xe9`) au lieu d'UTF-8
 marqueur absent. L'encodage a été corrigé, le décodage du message d'erreur
 rendu tolérant, et le test vérifie désormais que tous les marqueurs `P18*`
 du contrôle APK décodent en UTF-8 et figurent dans le bytecode compilé.
+
+= Shell root : loader interne du proot (P182)
+
+La revue croisée (recherche web, lecture du code source `termux/proot`,
+analyse du binaire embarqué et revue complète du chemin Shell root) réfute
+l'hypothèse d'un chargeur glibc défectueux. Le binaire `proot` livré porte
+les chaînes `/data/data/com.termux/files/usr/libexec/proot/loader` et
+`PROOT_LOADER` : il s'agit d'un build `PROOT_UNBUNDLE_LOADER`. Tant que
+`PROOT_LOADER` n'est pas défini, proot réécrit chaque `execve` vers le loader
+de l'application Termux, dont le répertoire privé appartient à un autre UID.
+La traversée échoue en `EACCES` et `print_execve_help()` affiche
+`execve("/usr/bin/bash"): Permission denied` pour tous les ELF — y compris
+les binaires bionic du diagnostic et le chargeur testé directement. Les
+correctifs P180 et P181 ne pouvaient donc pas agir.
+
+P182 embarque le couple homologue issu de `proot_5.1.107.102_aarch64.deb` :
+`proot` (SHA-256 `3621937c1c5a98d0d39ca599af573a6bc15128690606d535e8b05da00cec4f41`)
+et son loader statique aarch64 (SHA-256
+`1da54355333cca3fb6ee10e3b82a24df24fb230c99241ce83809bf9e240609b5`).
+`PROOT_LOADER` est posé vers `filesDir/minidebian/loader` au démarrage
+général et au démarrage du service 8889 ; son bit exécutable est restauré en
+0700 à l'extraction Android et à chaque initialisation. Comme
+`sanitized_environ()` ne filtre que les variables `OPEN_TERMINAL_*`, la
+variable atteint les shells PTY et pipe. Le diagnostic `P181 diagnostic
+invité` journalise désormais `PROOT_LOADER`, la présence du fichier et son
+accès `X_OK`.
+
+`check_apk.py` exige l'asset `assets/minidebian/loader`, les deux hashes du
+couple et le marqueur `P182 PROOT_LOADER=` dans `android_main.pyc`.
+`scripts/test_p182.py` valide le couple binaire, la propagation de
+l'environnement, le bytecode compilé, le chmod Java et l'absence de tout
+chemin loader étranger. La revue a aussi relevé que les sources intermédiaires
+Chaquopy `app/build/python/sources` sont périmées ; l'APK P181 vérifiée
+contient bien les marqueurs P176/P178/P179/P180/P181, ce qui écarte cette
+piste pour la release livrée, mais impose un garde-fou bytecode systématique
+avant publication.

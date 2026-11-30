@@ -6868,3 +6868,39 @@ Validation appareil attendue : `P181 /lib/ld=fichier` dans
 `P179 diagnostic rootfs`, puis `P180 preflight bash Debian : OK` et un Shell
 root qui s'ouvre. En cas d'échec, la ligne `P181 diagnostic invité` donne
 l'état du lien et du chargeur vus depuis le conteneur.
+
+**P182 — 2026-11-30 (UTC) — cause racine : le loader interne de proot pointait
+sur une autre application.** L'analyse croisée (recherche web, revue de code
+complète, lecture du source `termux/proot` et du binaire embarqué) a réfuté les
+hypothèses P180/P181 : `stat`, `os.access(X_OK)` et la matérialisation du
+`ld-linux` glibc sont confirmés bons sur l'appareil. Le binaire
+`minidebian/proot` (`5.1.107.101`, SHA `bc3e5416…`) contient en revanche les
+chaînes `/data/data/com.termux/files/usr/libexec/proot/loader` et
+`PROOT_LOADER` : c'est un build `PROOT_UNBUNDLE_LOADER`. `PROOT_LOADER` n'était
+jamais défini par l'app. À chaque `execve`, proot réécrivait donc la cible vers
+le loader de l'app Termux, dont le répertoire privé n'est pas traversable par
+notre UID : le noyau renvoyait `EACCES` et `print_execve_help()` affichait
+`execve("/usr/bin/bash"): Permission denied` pour **tous** les ELF, y compris
+les binaires bionic de `/system` du diagnostic P181 et le chargeur direct.
+Cela explique l'inefficacité totale des correctifs précédents.
+
+P182 embarque le couple homologue extrait de
+`proot_5.1.107.102_aarch64.deb` (proot `3621937c…`, loader statique aarch64
+`1da54355…`), pose `PROOT_LOADER=<filesDir>/minidebian/loader` dans les deux
+chemins de démarrage (général et service 8889), restaure son bit exécutable en
+0700 lors de l'extraction Android et dans `_configure_environment()`, et
+ajoute son état au diagnostic `P181 diagnostic invité`. `sanitized_environ()`
+ne filtrant que `OPEN_TERMINAL_*`, la variable traverse les chemins PTY et
+pipe. `check_apk.py` exige désormais l'asset `assets/minidebian/loader`, les
+deux hashes et le marqueur `P182 PROOT_LOADER=` dans `android_main.pyc` ;
+`scripts/test_p182.py` couvre le couple binaire, l'environnement, le bytecode,
+le filtre des shells, le chmod Java et l'absence de chemin Termux étranger.
+
+La revue de code a par ailleurs signalé que les sources intermédiaires
+Chaquopy `app/build/python/sources/{debug,release}` sont périmées (elles
+codent encore `/bin/bash` et ignorent P178/P179/P180/P181). Ce n'est **pas**
+la cause de l'échec : l'APK P181 téléchargée contient bien
+`OPENWEBUI_ANDROID_SHELL`, `P178 --kill-on-exit`, `P176 PATH Debian` et les
+marqueurs P179-P181 dans ses `.pyc` — la CI régénère bien depuis `src/`.
+Reste un risque d'hygiène : un build incrémental local non propre pourrait
+embarquer ces sources obsolètes, d'où le garde-fou bytecode renforcé.

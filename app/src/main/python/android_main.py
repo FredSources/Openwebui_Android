@@ -137,6 +137,24 @@ def _prepare_env(files_dir: str | None = None, exec_dir: str | None = None) -> P
     proot_tmp = exec_home / "tmp"
     proot_tmp.mkdir(parents=True, exist_ok=True)
     os.environ["PROOT_TMP_DIR"] = str(proot_tmp)
+    # P182 — le binaire proot issu de termux-packages est compilé avec
+    # PROOT_UNBUNDLE_LOADER : sans PROOT_LOADER il cherche son propre loader
+    # sous /data/data/com.termux/files/usr/libexec/proot/, c'est-à-dire dans
+    # l'espace privé d'une AUTRE application. Le noyau refuse alors la
+    # traversée du chemin (EACCES) et proot affiche
+    # `execve("/usr/bin/bash"): Permission denied` pour TOUS les ELF invités.
+    # Le loader statique est embarqué à côté de proot dans getFilesDir().
+    proot_loader = exec_home / "minidebian" / "loader"
+    try:
+        if proot_loader.is_file() and not os.access(proot_loader, os.X_OK):
+            os.chmod(proot_loader, 0o700)
+    except OSError as exc:
+        log.warning("P182 chmod loader proot impossible : %s (%s)",
+                    proot_loader, exc)
+    if proot_loader.is_file():
+        os.environ["PROOT_LOADER"] = str(proot_loader)
+    else:
+        log.error("P182 loader proot absent : %s", proot_loader)
 
     # D14 (correctif accès fichiers) : ancrage EXPLICITE du cache Typst.
     # Sans variable dédiée, la bibliothèque le déduit de XDG_CACHE_HOME/HOME
@@ -735,10 +753,15 @@ def _probe_rootfs_shell(exec_home: Path) -> bool:
         _journal_direct("android_main", message, "WARNING")
         reussi, detail = tentative()
     if not reussi:
-        env_detail = "LD_LIBRARY_PATH=%s LD_PRELOAD=%s PATH=%s" % (
+        chargeur = exec_home / "minidebian" / "loader"
+        env_detail = ("LD_LIBRARY_PATH=%s LD_PRELOAD=%s PATH=%s "
+                      "PROOT_LOADER=%s (fichier=%s X_OK=%s)") % (
             os.environ.get("LD_LIBRARY_PATH", "(vide)"),
             os.environ.get("LD_PRELOAD", "(vide)"),
-            os.environ.get("PATH", "(vide)"))
+            os.environ.get("PATH", "(vide)"),
+            os.environ.get("PROOT_LOADER", "(vide)"),
+            chargeur.is_file(),
+            os.access(chargeur, os.X_OK) if chargeur.is_file() else False)
         invite = _diagnose_invite(exec_home)
         message = "P181 diagnostic invité : %s — %s" % (env_detail, invite)
         log.error(message)
@@ -891,6 +914,22 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     )
     proot_tmp.mkdir(parents=True, exist_ok=True)
     os.environ["PROOT_TMP_DIR"] = str(proot_tmp)
+    # P182 — même réglage que _configure_environment() : les environnements
+    # des shells PTY/pipe passent par sanitized_environ(), qui conserve
+    # PROOT_LOADER, mais un démarrage direct du service doit aussi le porter.
+    proot_loader = mini / "loader"
+    try:
+        if proot_loader.is_file() and not os.access(proot_loader, os.X_OK):
+            os.chmod(proot_loader, 0o700)
+    except OSError as exc:
+        log.warning("P182 chmod loader proot (service) impossible : %s (%s)",
+                    proot_loader, exc)
+    if proot_loader.is_file():
+        os.environ["PROOT_LOADER"] = str(proot_loader)
+        log.info("P182 PROOT_LOADER=%s", proot_loader)
+    else:
+        log.error("P182 loader proot absent au démarrage du service : %s",
+                  proot_loader)
     log.info("P179 PROOT_TMP_DIR=%s (TMPDIR applicatif=%s)",
              proot_tmp, os.environ.get("TMPDIR"))
     # P169/P173 — stockage de DONNÉES du mini-Debian, sous $HOME (le même

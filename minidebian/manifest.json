@@ -7,13 +7,19 @@
   "sha256": "e64977f8981f2e0be70661abe6af3204480aaa5a968c6c57e79597024b3d92b5",
   "binaires": {
     "proot": {
-      "sha256": "bc3e5416748276374c513eaad1c6cabedc94246fdf2dd58fa6531374e481fa09"
+      "sha256": "3621937c1c5a98d0d39ca599af573a6bc15128690606d535e8b05da00cec4f41",
+      "version": "5.1.107.102"
     },
     "libtalloc.so.2": {
       "sha256": "742b438c4d09e276985a61d44164c9de207b6d8cc268f3018cb3001961bcb309"
     },
     "libandroid-shmem.so": {
       "sha256": "84475798e07c8174dbbfaec70a827fdb02f19ffa69a589380c13e7507fd0e731"
+    },
+    "loader": {
+      "sha256": "1da54355333cca3fb6ee10e3b82a24df24fb230c99241ce83809bf9e240609b5",
+      "version": "5.1.107.102",
+      "detail": "loader statique aarch64 — PROOT_UNBUNDLE_LOADER (termux-packages)"
     }
   },
   "paquets": [

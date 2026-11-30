@@ -453,3 +453,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       prerelease republiée le `2026-11-30T06:25:55Z`, `v0.0.81` toujours
       *Latest*, `v0.0.82_beta` inchangée, hashes et signature vérifiés ;
       validation appareil du pré-vol et du shell à confirmer
+- [ ] P182 : cause racine de l'EACCES — le proot Termux embarqué cherche son
+      loader sous `/data/data/com.termux/...` (autre app). Embarquer le couple
+      `proot`/`loader` 5.1.107.102 homologue, poser `PROOT_LOADER` vers
+      `filesDir/minidebian/loader`, chmod 0700 à l'extraction, étendre les
+      garde-fous APK et le diagnostic — à committer, publier et valider sur
+      l'appareil (`P182 PROOT_LOADER=…`, puis `P180 preflight bash Debian : OK`)

@@ -17,6 +17,7 @@ Contrôles (chacun correspond à un incident réel du projet) :
 
 Usage : python3 scripts/check_apk.py dist/*.apk   (code retour != 0 si échec)
 """
+import hashlib
 import os
 import pathlib
 import re
@@ -190,13 +191,29 @@ def check_apk(apk: pathlib.Path) -> None:
         # P160 — mini-Debian embarqué (proot + bibliothèques bionic + rootfs).
         # Le rootfs est extrait par MainActivity vers filesDir/minidebian ;
         # son absence rend le « Shell root » inopérant sans message d'erreur.
-        for requis in ("assets/minidebian/proot",
+        # P182 — le proot de termux-packages est compilé avec
+        # PROOT_UNBUNDLE_LOADER : son loader statique DOIT être embarqué,
+        # sinon il exécute le chemin privé /data/data/com.termux/... d'une
+        # autre application et tous les ELF invités échouent en EACCES.
+        for requis in ("assets/minidebian/loader",
+                       "assets/minidebian/proot",
                        "assets/minidebian/rootfs.tar.xz",
                        "assets/minidebian/manifest.json",
                        "assets/minidebian/libtalloc.so.2",
                        "assets/minidebian/libandroid-shmem.so"):
             if requis not in noms:
                 err(f"{apk.name} : absent — {requis} (mini-Debian P160)")
+        # P182 — proot et loader doivent provenir du MÊME paquet Termux :
+        # un loader d'une autre révision peut parler un protocole différent.
+        for nom, attendu in (
+                ("assets/minidebian/proot",
+                 "3621937c1c5a98d0d39ca599af573a6bc15128690606d535e8b05da00cec4f41"),
+                ("assets/minidebian/loader",
+                 "1da54355333cca3fb6ee10e3b82a24df24fb230c99241ce83809bf9e240609b5")):
+            donnees = lire(z, nom)
+            if donnees and hashlib.sha256(donnees).hexdigest() != attendu:
+                err(f"{apk.name} : {nom} ne correspond pas au couple "
+                    f"proot/loader 5.1.107.102 (P182)")
         racine = lire(z, "assets/minidebian/rootfs.tar.xz") or b""
         if racine and len(racine) > 100_000_000:
             err(f"{apk.name} : rootfs trop volumineux ({len(racine)} octets)")
@@ -309,6 +326,7 @@ def check_apk(apk: pathlib.Path) -> None:
                                          b"P180 chmod loader et ELF du rootfs",
                                          b"P181 chargeur r\xc3\xa9el install\xc3\xa9 dans le rootfs",
                                          b"P181 diagnostic invit\xc3\xa9",
+                                         b"P182 PROOT_LOADER=",
                                          b"P177 WebSocket 8889"):
                             if am_pyc and not any(marqueur in o for o in am_pyc):
                                 err(f"{label} : marqueur "

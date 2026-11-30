@@ -6904,3 +6904,34 @@ la cause de l'échec : l'APK P181 téléchargée contient bien
 marqueurs P179-P181 dans ses `.pyc` — la CI régénère bien depuis `src/`.
 Reste un risque d'hygiène : un build incrémental local non propre pourrait
 embarquer ces sources obsolètes, d'où le garde-fou bytecode renforcé.
+
+Livraison P182 — 2026-11-30 07:42 UTC : CI `46374866653` verte en 7m26s (tous
+les jobs, y compris « Vérification de la chaîne APK », « Nettoyage des releases
+fantômes » et « Release GitHub »). Le tag `v0.0.82_ot_beta` a été supprimé puis
+recréé en tag annoté sur `ac3e9f3` (jamais `push --tags`). La release est
+publiée le `2026-11-30T07:42:32Z` avec `prerelease: true` et
+`make_latest: false` (confirmation utilisateur du 2026-11-30) : `v0.0.81`
+reste *Latest* et `v0.0.82_beta` inchangée. Assets :
+
+- debug `324247094` octets, SHA-256
+  `eb41a475f408b4bc3e81a39727f8634f53005f01d9a5615194827b5f8b1046e7` ;
+- release `313191513` octets, SHA-256
+  `5243c421e02146760d6d6b6018dfd9f614e3a095c30e064ff1ae77ce28a3ab1a`.
+
+`apksigner` valide la release en v2, DN `CN=OpenWebUI Android, O=FredSources`,
+empreinte `7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`
+(inchangée). `scripts/check_apk.py` valide les deux APK téléchargés : l'asset
+`assets/minidebian/loader` (18 136 octets) est présent, les hashes du couple
+sont conformes et `android_main.pyc` contient `P182 PROOT_LOADER=`. Les 27
+tests `scripts/test_p*.py` sont verts avec `.venv313/bin/python3` ; la suite
+lancée avec l'interpréteur système échoue sur des dépendances absentes
+(`engineio`, `bcrypt`, `jwt`, `langchain_core`) et non sur P182.
+`apply_patches.sh --check` reste à `0 appliqué(s), 49 déjà, 0 échec(s)`.
+
+Validation appareil attendue : `P182 PROOT_LOADER=/data/user/0/org.openwebui.android/files/minidebian/loader`
+dans `serveur.log`, puis `P180 preflight bash Debian : OK` et un Shell root qui
+s'ouvre. En cas d'échec persistant, la ligne `P181 diagnostic invité` donne
+désormais `PROOT_LOADER=… (fichier=True X_OK=True)` ; demander alors
+`grep noexec /proc/mounts`, `ls -Z <rootfs>/usr/bin/bash` et
+`cat /proc/self/attr/current` pour trancher entre un durcissement SELinux OEM
+résiduel et un montage `noexec`.

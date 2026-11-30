@@ -1946,3 +1946,10 @@ depuis le conteneur, exécute le chargeur directement et journalise
 marqueurs associés sont exigés dans le bytecode de l'APK et
 `scripts/test_p181.py` couvre la matérialisation, l'idempotence, le pré-vol et
 le diagnostic sans appareil.
+
+L'exécution CI `46353100479` a révélé un défaut d'encodage dans le nouveau
+garde-fou : `invité` avait été écrit en Latin-1 (`\xe9`) au lieu d'UTF-8
+(`\xc3\xa9`), ce qui levait une `UnicodeDecodeError` au lieu de signaler un
+marqueur absent. L'encodage a été corrigé, le décodage du message d'erreur
+rendu tolérant, et le test vérifie désormais que tous les marqueurs `P18*`
+du contrôle APK décodent en UTF-8 et figurent dans le bytecode compilé.

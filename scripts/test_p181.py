@@ -32,8 +32,25 @@ print('OK  code P181 présent dans android_main.py')
 
 apk = (PROJ / 'scripts/check_apk.py').read_text(encoding='utf-8')
 for marqueur in ('P181 chargeur r\\xc3\\xa9el',
-                 'P181 diagnostic invit\\xe9'):
+                 'P181 diagnostic invit\\xc3\\xa9'):
     assert marqueur in apk, 'garde-fou APK absent : ' + marqueur
+
+# Régression CI 46353100479 : un marqueur encodé en Latin-1 (\xe9) faisait
+# échouer .decode() dans check_apk.py au lieu de signaler un marqueur absent.
+import ast  # noqa: E402
+import py_compile  # noqa: E402
+for noeud in ast.walk(ast.parse(apk)):
+    if (isinstance(noeud, ast.Constant) and isinstance(noeud.value, bytes)
+            and noeud.value.startswith(b'P18')):
+        noeud.value.decode('utf-8')
+pyc = Path(tempfile.mkdtemp(prefix='p181-pyc-', dir='/tmp/opencode')) / 'android_main.pyc'
+py_compile.compile(str(am_source), cfile=str(pyc), doraise=True)
+bytecode = pyc.read_bytes()
+for marqueur in (b'P181 chargeur r\xc3\xa9el install\xc3\xa9 dans le rootfs',
+                 b'P181 diagnostic invit\xc3\xa9'):
+    assert marqueur in bytecode, 'marqueur absent du bytecode : ' + repr(marqueur)
+print('OK  marqueurs P181 UTF-8 valides et présents dans le bytecode')
+
 journal = (PROJ / 'journal.md').read_text(encoding='utf-8')
 assert 'P181' in journal and 'PT_INTERP' in journal
 print('OK  garde-fou APK et journal P181 présents')

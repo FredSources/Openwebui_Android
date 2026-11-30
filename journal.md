@@ -6829,7 +6829,19 @@ le chargeur directement (`--version`) et journalise `LD_LIBRARY_PATH`,
 permettront de trancher sans nouvel aller-retour si un autre mécanisme
 Android est en cause.
 
-`scripts/test_p181.py` vérifie la matérialisation des deux liens,
-l'idempotence, le pré-vol et le diagnostic invité ; les garde-fous
-`P181 chargeur réel installé dans le rootfs` et `P181 diagnostic invité`
-sont exigés dans le bytecode de l'APK.
+`scripts/test_p181.py` vérifie la matérialisation du lien (ainsi visible sous
+`/lib` et `/usr/lib`), l'idempotence, le pré-vol et le diagnostic invité ; les
+garde-fous `P181 chargeur réel installé dans le rootfs` et
+`P181 diagnostic invité` sont exigés dans le bytecode de l'APK.
+
+Incident CI `46353100479` — 2026-11-30 04:31 UTC : l'étape « Vérification de la
+chaîne APK » a échoué avant la publication. Le nouveau garde-fou
+`P181 diagnostic invité` avait été écrit en bytes avec l'échappement Latin-1
+`\xe9` au lieu de l'UTF-8 `\xc3\xa9`. Le contrôle ne s'est pas affaibli : le
+marqueur attendu reste strict, seul son encodage a été corrigé, et
+`marqueur.decode()` utilise désormais `errors="replace"` pour qu'un futur
+marqueur mal encodé signale clairement son absence au lieu de masquer la
+raison par une `UnicodeDecodeError`. `scripts/test_p181.py` vérifie maintenant
+que tous les marqueurs `P18*` de `check_apk.py` décodent en UTF-8 et sont
+présents dans le bytecode de `android_main.py`. Aucun APK ni release n'a été
+produit par cette exécution ; le tag sera recréé après validation locale.

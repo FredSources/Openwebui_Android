@@ -840,6 +840,57 @@ def _prepare_minidebian_apt(rootfs: Path) -> None:
         log.warning("P187 préparation apt impossible : %s", exc)
 
 
+def _probe_rootfs_ecriture(exec_home: Path) -> bool | None:
+    """P190 — sonde RÉELLE des écritures kernel de dpkg depuis l'invité.
+
+    proot `-0` / `--change-id` n'altère que l'identité VUE par l'invité : le
+    noyau applique ses contrôles avec l'uid RÉEL de l'app. Si /var/lib/dpkg
+    n'appartient pas à cet uid, `touch` dans l'invité échoue en EACCES puis
+    dpkg échoue sur rename()/link() (« Permission denied » sur status-old et
+    sur ses fichiers de secours, vu dans serveur.log). Cette sonde reproduit
+    l'écriture exacte depuis l'invité, avec le même préfixe proot que le
+    shell (fake root proot-distro) :
+
+    * ``True`` — l'écriture passe : la propriété réelle est correcte ;
+    * ``False`` — refusée par le noyau : la réextraction non-root la rétablit ;
+    * ``None`` — proot/rootfs indisponibles : diagnostic distinct, on n'entre
+      pas en réparation.
+    """
+    rootfs = exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
+    proot = exec_home / "minidebian" / "proot"
+    if not (proot.is_file() and rootfs.is_dir()):
+        return None
+    try:
+        (exec_home / "tmp").mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    env = dict(os.environ)
+    env["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    env["LD_LIBRARY_PATH"] = str(exec_home / "minidebian")
+    env["PROOT_TMP_DIR"] = str(exec_home / "tmp")
+    argv = [
+        str(proot), "--change-id=0:0", "--link2symlink", "--sysvipc", "-L",
+        "-r", str(rootfs), "-b", "/dev", "-b", "/proc", "-b", "/sys",
+        "/bin/sh", "-c",
+        "touch /var/lib/dpkg/.p190-probe && rm -f /var/lib/dpkg/.p190-probe",
+    ]
+    try:
+        resultat = subprocess.run(argv, env=env, capture_output=True,
+                                  timeout=30, text=True)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        message = "P190 sonde écriture dpkg impossible : %s" % exc
+        log.warning(message)
+        _journal_direct("android_main", message, "WARNING")
+        return None
+    if resultat.returncode == 0:
+        return True
+    message = ("P190 sonde écriture dpkg REFUSÉE (code=%s, stderr=%s)" %
+               (resultat.returncode, (resultat.stderr or "")[-200:].strip()))
+    log.warning(message)
+    _journal_direct("android_main", message, "WARNING")
+    return False
+
+
 def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = None) -> None:
     """P160/P167 — installe le rootfs embarqué dans le conteneur proot-distro.
 
@@ -859,10 +910,23 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
     except Exception:
         pass
     etat = _diagnose_rootfs(exec_home)
+    reparer_ownership = False
     if etat["present"] and etat["usr_bin_git"] and etat["usr_bin_bash"]:
         # P187 — corriger les sources/certificats d'un conteneur déjà installé.
         _prepare_minidebian_apt(rootfs)
-        return
+        # P190 — le fake root ne change pas l'uid RÉEL du noyau : si les
+        # répertoires /var/lib/dpkg n'appartiennent pas à l'app, dpkg échoue.
+        # La sonde vérifie l'écriture depuis l'invité ; en cas de refus, on
+        # réextrait proprement (tarfile non-root ⇒ fichiers possédés par
+        # l'uid de l'app) au lieu de laisser un apt cassé sans message.
+        if _probe_rootfs_ecriture(exec_home) is False:
+            message = ("P190 écritures dpkg REFUSÉES dans le conteneur existant "
+                       "— réextraction pour rétablir la propriété réelle")
+            log.warning(message)
+            _journal_direct("android_main", message, "WARNING")
+            reparer_ownership = True
+        else:
+            return
     archive = exec_home / "minidebian" / "rootfs.tar.xz"
     if not archive.is_file():
         # Installation antérieure : l'archive externe est encore présente.
@@ -897,33 +961,41 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
                 log.warning("P167 migration proot impossible : %s", exc)
     os.environ["PD_PROOT_BIN"] = str(proot)
     os.environ["XDG_DATA_HOME"] = str(exec_home)
-    try:
-        import sys as _sys
-
-        from proot_distro.cli import main as _pd_main
-
-        argv = _sys.argv
+    if reparer_ownership:
+        # P190 — réparation : on saute le CLI proot-distro, qui recréerait la
+        # même propriété fautive ; l'extraction tarfile directe est la seule
+        # voie garantissant des fichiers possédés par l'uid de l'app.
+        log.warning("P190 réparation : extraction directe (sans CLI proot-distro)")
+    else:
         try:
-            _sys.argv = ["proot-distro", "install", "-n", "minidebian", "-q", str(archive)]
-            _pd_main()
-        finally:
-            _sys.argv = argv
-        log.info("mini-Debian installé via proot-distro : %s", rootfs)
-        etat = _diagnose_rootfs(exec_home)
-        if etat["usr_bin_bash"]:
-            _prepare_minidebian_apt(rootfs)   # P187
-            return
-        log.warning("P179 proot-distro a installé un rootfs sans /bin/bash — extraction directe")
-    except Exception as exc:
-        log.warning("proot-distro install indisponible (%s) — extraction directe", exc)
+            import sys as _sys
+
+            from proot_distro.cli import main as _pd_main
+
+            argv = _sys.argv
+            try:
+                _sys.argv = ["proot-distro", "install", "-n", "minidebian", "-q", str(archive)]
+                _pd_main()
+            finally:
+                _sys.argv = argv
+            log.info("mini-Debian installé via proot-distro : %s", rootfs)
+            etat = _diagnose_rootfs(exec_home)
+            if etat["usr_bin_bash"]:
+                _prepare_minidebian_apt(rootfs)   # P187
+                return
+            log.warning("P179 proot-distro a installé un rootfs sans /bin/bash — extraction directe")
+        except Exception as exc:
+            log.warning("proot-distro install indisponible (%s) — extraction directe", exc)
     try:
         import shutil as _sh
         import tarfile
 
         # P179 — un conteneur partiel (présent mais sans bash) doit être
         # reconstruit, sinon proot renvoie « '/bin/bash' not found » sans que
-        # la cause soit visible dans /fm.
-        if etat["present"] and not etat["usr_bin_bash"]:
+        # la cause soit visible dans /fm. P190 — de même pour un conteneur
+        # dont les écritures dpkg sont refusées : on repart d'une extraction
+        # propre (propriété réelle = uid de l'app).
+        if etat["present"] and (not etat["usr_bin_bash"] or reparer_ownership):
             _sh.rmtree(rootfs, ignore_errors=True)
         rootfs.mkdir(parents=True, exist_ok=True)
         with tarfile.open(archive, "r:xz") as tar:
@@ -947,6 +1019,15 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
             _journal_direct("android_main", message, "ERROR")
         else:
             _prepare_minidebian_apt(rootfs)   # P187
+            # P190 — contrôle final : la propriété réelle doit permettre les
+            # écritures dpkg depuis l'invité. Un second refus vient d'une
+            # cause différente : la journaliser en clair pour l'appareil.
+            if _probe_rootfs_ecriture(exec_home) is False:
+                message = ("P190 échec après réextraction : les écritures dpkg "
+                           "sont toujours refusées — vérifier la propriété "
+                           "réelle du rootfs dans serveur.log")
+                log.error(message)
+                _journal_direct("android_main", message, "ERROR")
     except Exception as exc:
         log.exception("extraction mini-Debian impossible : %s", exc)
 

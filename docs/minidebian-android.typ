@@ -274,6 +274,17 @@ d'installation, sans reconstruire l'archive. `apt update` et `apt install`
 fonctionnent alors comme sur une Debian trixie ordinaire, sous réserve que
 `ptrace` reste autorisé par l'appareil.
 
+*Fake root et écritures réelles (P190).* `apt update` passait mais `dpkg`
+échouait en « Permission denied » sur `rename(status -> status-old)` et
+`link()` de ses fichiers de secours : ces écritures vivent dans des
+répertoires possédés `0:0` dans l'archive, et le noyau applique ses vrais
+contrôles avec l'uid RÉEL de l'app. Le préfixe proot passe au modèle
+proot-distro (`--change-id=0:0 --link2symlink --sysvipc -L`) et la sonde
+`_probe_rootfs_ecriture()` reproduit l'écriture depuis l'invité : si le noyau
+refuse, le rootfs est réextrait par `tarfile` non-root, seule voie qui rend les
+répertoires possédés par l'uid de l'app. La cause exacte du refus est
+journalisée (`P190 sonde écriture dpkg REFUSÉE…`).
+
 *Limite non levée* : l'utilisateur a confirmé installer la *release* P167 et
 le chemin `/data/data/.../files/minidebian/proot` observé prouve que le volume
 interne est bien utilisé ; le `noexec` externe est donc levé. Il reste à

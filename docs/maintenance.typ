@@ -2085,6 +2085,42 @@ natif, la barre visible, l'absence de délai de lecture et le PING du relais.
 `check_apk.py` exige `id="otnav"`, `/fm/ot/key`, `APT::Sandbox::Seccomp`,
 `deb.debian.org/debian trixie` et `heartbeat` dans les fichiers compilés.
 
+= Shell root : fake root proot-distro et écritures réelles (P190)
+
+Après P187, `apt update` passe mais `dpkg` échoue en « Permission denied » sur
+`rename(status -> status-old)` et sur `link()` de ses fichiers de secours
+(`ANSI_X3.110.so`) : ces écritures vivent dans des répertoires possédés `0:0`
+dans l'archive, et le refus vient du *noyau*, qui applique ses contrôles avec
+l'uid RÉEL de l'app — le legacy `-0` du préfixe ne changeait que l'identité vue
+par l'invité. Le modèle de référence est la session proot-distro qui fait
+tourner `apt` sur le même téléphone (`--change-id=0:0 --link2symlink
+--sysvipc -L`). P190 met le préfixe du Shell root à ce modèle (patch
+`01-android-proot-runner.patch`) : `--link2symlink` transforme les liens durs
+de secours de dpkg en symlinks, `--sysvipc` et `-L` complètent le couple
+proot/distro embarqué, toujours sans `-R`/`-S` (binds explicites, jamais
+`$HOME`/DATA_DIR).
+
+La propriété réelle est traitée par l'auto-réparation (`android_main.py`) : la
+sonde `_probe_rootfs_ecriture()` reproduit l'écriture exacte du noyau depuis
+l'invité (`touch /var/lib/dpkg/.p190-probe` avec le même préfixe proot). Si le
+noyau refuse (`False`), le rootfs est réextrait par `tarfile` non-root — la
+seule voie qui rend les répertoires possédés par l'uid de l'app (l'extraction
+ne peut pas `chown`) — le CLI proot-distro étant court-circuité pendant la
+réparation (il recréerait la même propriété fautive). Un refus persistant
+après réextraction est journalisé en clair. Enfin, l'errno exact de
+`pty.openpty()` (cause du repli `pipe`) est maintenant journalisé en *ERROR*
+via `android_logs.journal` : le handler du logger `open_terminal` filtrait les
+WARNING et le diagnostic n'atteignait jamais `serveur.log`.
+
+`scripts/test_p190.py` vérifie le patch et le runner générés sans `-0`, la
+sonde et la réparation dans `android_main.py`, les garde-fous de
+`check_apk.py`, le journal, puis le cas fonctionnel : sur un rootfs extrait
+proprement la sonde répond `True`, et `False` quand l'écriture est rendue
+impossible. `check_apk.py` exige le fake root `--change-id=0:0` dans
+`runner.pyc`, le diagnostic `P190 pty.openpty() indisponible` dans
+`main.pyc` et les marqueurs `P190 sonde écriture dpkg REFUSÉE` /
+`P190 réparation` dans `android_main.pyc`.
+
 = Configuration de la machine dans Open WebUI (P187)
 
 La connexion `Mini Debian (local)` est déjà écrite automatiquement par

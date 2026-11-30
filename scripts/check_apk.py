@@ -302,6 +302,25 @@ def check_apk(apk: pathlib.Path) -> None:
                         if ot_pyc and not any(b"P178 --kill-on-exit" in o for o in ot_pyc):
                             err(f"{label} : marqueur P178 absent de "
                                 f"open_terminal/main.pyc (shell prématurément fermé)")
+                        # P190 — le handler du logger open_terminal filtre les
+                        # WARNING : l'errno exact de pty.openpty() (cause du
+                        # repli pipe) n'atteignait jamais serveur.log. Le journal
+                        # direct d'Android doit être compilé dans l'APK.
+                        if ot_pyc and not any(b"P190 pty.openpty() indisponible" in o
+                                              for o in ot_pyc):
+                            err(f"{label} : diagnostic openpty absent de "
+                                f"open_terminal/main.pyc (errno jamais journalisé P190)")
+                        # P190 — fake root proot-distro : le `-0` legacy laisse
+                        # le noyau appliquer ses vrais contrôles avec l'uid réel
+                        # de l'app et dpkg échoue (« Permission denied » sur
+                        # status-old et les liens de secours). Le préfixe
+                        # change-id/link2symlink/sysvipc/-L doit être compilé
+                        # dans runner.pyc, pas seulement présent dans les patchs.
+                        run_pyc = [bundle.read(n) for n in noms_b
+                                   if n.endswith("open_terminal/utils/runner.pyc")]
+                        if run_pyc and not any(b"--change-id=0:0" in o for o in run_pyc):
+                            err(f"{label} : fake root P190 absent de "
+                                f"open_terminal/utils/runner.pyc (dpkg en EACCES)")
                         am_pyc = [bundle.read(n) for n in noms_b
                                   if n.endswith("android_main.pyc")]
                         if am_pyc and not any(
@@ -348,6 +367,8 @@ def check_apk(apk: pathlib.Path) -> None:
                                          b"P187 apt pr\xc3\xa9par\xc3\xa9",
                                          b"APT::Sandbox::Seccomp",
                                          b"deb.debian.org/debian trixie",
+                                         b"P190 sonde \xc3\xa9criture dpkg REFUS\xc3\x89E",
+                                         b"P190 r\xc3\xa9paration",
                                          b"P177 WebSocket 8889"):
                             if am_pyc and not any(marqueur in o for o in am_pyc):
                                 err(f"{label} : marqueur "

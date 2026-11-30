@@ -1,6 +1,6 @@
 --- a/open_terminal/main.py
 +++ b/open_terminal/main.py
-@@ -2205,12 +2205,132 @@
+@@ -2221,10 +2221,130 @@
                      pass
                  await asyncio.to_thread(process.wait)
  
@@ -25,8 +25,8 @@
              pty_proc = session["pty_process"]
              if pty_proc.isalive():
                  pty_proc.terminate()
- 
- 
++
++
 +    async def _spawn_pipe_shell(session_id: str, request: Request) -> dict:
 +        """P166 — repli Android : shell bash via tubes, sans /dev/ptmx.
 +
@@ -128,12 +128,10 @@
 +            "backend": "pipe",
 +            "process": process,
 +        }
-+
-+
+ 
+ 
      @app.post("/api/terminals", dependencies=[Depends(verify_api_key)], include_in_schema=False)
-     async def create_terminal(request: Request):
-         """Create a new terminal session and return its ID."""
-@@ -2221,9 +2341,11 @@
+@@ -2237,9 +2357,11 @@
              )
  
          # Prune dead sessions before checking limit
@@ -147,7 +145,7 @@
              dead = [sid for sid, s in _terminal_sessions.items() if not s["pty_process"].isalive()]
          for sid in dead:
              await _cleanup_session(sid)
-@@ -2239,11 +2361,38 @@
+@@ -2255,11 +2377,53 @@
          if _TERMINAL_BACKEND == "pty":
              try:
                  master_fd, slave_fd = pty.openpty()
@@ -166,6 +164,21 @@
 +                            os.environ.get("OPENWEBUI_ANDROID_PROOT", ""),
 +                            os.environ.get("OPENWEBUI_ANDROID_ROOTFS", ""),
 +                            os.environ.get("OPENWEBUI_ANDROID_WORK", ""))
++                # P190 — le handler du logger open_terminal filtre les WARNING :
++                # l'errno exact de pty.openpty() (donc la cause du repli pipe)
++                # n'atteignait jamais serveur.log. Le journal direct d'Android
++                # l'écrit en ERROR, lisible sur l'appareil dans /fm.
++                try:
++                    from open_webui import android_logs as _allog
++                    _allog.journal(
++                        "open_terminal",
++                        "P190 pty.openpty() indisponible (%s) — repli pipe — "
++                        "/dev/ptmx=%s /dev/pts=%s" % (
++                            exc, os.path.exists("/dev/ptmx"),
++                            os.path.isdir("/dev/pts")),
++                        "ERROR")
++                except Exception:
++                    pass
 +                try:
 +                    _session = await _spawn_pipe_shell(session_id, request)
 +                except Exception as _exc:
@@ -190,7 +203,7 @@
  
              try:
                  fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
-@@ -2288,6 +2437,8 @@
+@@ -2330,6 +2494,8 @@
              flags = fcntl.fcntl(master_fd, fcntl.F_GETFL)
              fcntl.fcntl(master_fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
  
@@ -199,7 +212,7 @@
              _terminal_sessions[session_id] = {
                  "backend": "pty",
                  "master_fd": master_fd,
-@@ -2347,6 +2498,8 @@
+@@ -2389,6 +2555,8 @@
                      await session["output_consumed"].wait()
                  if session["backend"] == "pty":
                      data = await read_pty(session["master_fd"])
@@ -208,7 +221,8 @@
                  else:
                      try:
                          value = await asyncio.to_thread(session["pty_process"].read, 4096)
-@@ -2356,6 +2509,15 @@
+@@ -2397,6 +2565,15 @@
+                         break
                  if not data:
                      break
 +                if session["backend"] == "pipe" and b"bash: " in data:
@@ -223,8 +237,7 @@
                  session["output"].extend(data)
                  session["output_offset"] += len(data)
                  del session["output"][:-1024 * 1024]
-
-@@ -2368,7 +2530,7 @@
+@@ -2410,7 +2587,7 @@
  
      def _session_is_alive(session: dict) -> bool:
          """Check if a terminal session's process is still running."""
@@ -233,7 +246,7 @@
              return session["process"].poll() is None
          else:
              return session["pty_process"].isalive()
-@@ -2421,6 +2583,11 @@
+@@ -2463,6 +2640,11 @@
          async with session["input_lock"]:
              if session["backend"] == "pty":
                  await write_pty(session["master_fd"], data)

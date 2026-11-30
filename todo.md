@@ -497,3 +497,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [~] Validation appareil P187–P189 : `apt update` réel, défilement au doigt,
       terminal natif stable sur session longue — en attente des extraits de
       `serveur.log`
+- [~] P190 : fake root au modèle proot-distro (`--change-id=0:0 --link2symlink
+      --sysvipc -L` au lieu du `-0`), sonde `_probe_rootfs_ecriture()` des
+      écritures kernel dpkg depuis l'invité + réextraction non-root
+      d'autoréparation, diagnostic `pty.openpty()` journalisé en ERROR,
+      patchs 01/05 régénérés par diff — `test_p190.py` à valider, puis build
+      et republié sur la même prerelease `v0.0.82_ot_beta`

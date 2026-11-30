@@ -7194,3 +7194,53 @@ passent.
 terminaux, et stabilité du terminal natif sur une session longue. Utile en cas
 d'échec : les lignes `P187` de `serveur.log` (`P187 apt préparé`, `P187 faisceau
 CA reconstruit`), la sortie d'`apt update`, et le message exact du terminal natif.
+
+## P190 — fake root proot-distro + écritures kernel réelles (remède dpkg EACCES)
+
+*Contexte, 2026-11-30.* Après P187, `apt update` passe mais **dpkg échoue en
+« Permission denied »** sur `rename(status -> status-old)` et sur `link()` de
+ses fichiers de secours (ex. `ANSI_X3.110.so`) : ces chemins vivent dans des
+répertoires possédés `0:0` dans l'archive, et l'écriture réelle est refusée par
+le **noyau**, pas par l'invité.
+
+*Décision (modèle de référence).* La session `proot-distro` qui fait tourner
+`apt` sur le même téléphone a été **capturée** : elle passe
+`--change-id=0:0 --link2symlink --sysvipc -L`. Le legacy `-0` du préfixe
+embarqué (et `--change-id` seul) ne change que l'identité VUE par l'invité :
+le noyau applique ses vrais contrôles avec l'uid RÉEL de l'app. P190 aligne
+`android_proot_prefix()` sur le modèle proot-distro (patch `01-android-proot-runner.patch`) :
+
+- `--change-id=0:0` : l'invité se voit root ;
+- `--link2symlink` : les liens durs de secours de dpkg deviennent des symlinks ;
+- `--sysvipc` et `-L` : compatibilité du couple proot/distro embarqué ;
+- toujours sans `-R`/`-S` : les binds restent explicites (jamais `$HOME`/DATA_DIR
+  ni le stockage lié dans le conteneur).
+
+*Auto-réparation de la propriété (android_main.py).* Une sonde
+`_probe_rootfs_ecriture(exec_home)` reproduit **l'écriture exacte du noyau**
+depuis l'invité (`touch /var/lib/dpkg/.p190-probe` via le même préfixe proot).
+Résultats : `True` = écriture OK ; `False` = refus du noyau → réextraction
+`tarfile` non-root (seule voie qui rend les répertoires possédés par l'uid de
+l'app, l'extraction ne pouvant pas chown) ; `None` = proot/rootfs absents
+(diagnostic distinct, pas de réparation). Appelée sur le chemin rapide du
+conteneur existant ET en contrôle final après extraction ; le CLI
+proot-distro est court-circuité pendant la réparation (il recréerait la même
+propriété fautive).
+
+*Diagnostic openpty remonté (main.py).* Le handler du logger `open_terminal`
+filtre les WARNING : l'errno exact de `pty.openpty()` (cause du repli `pipe`)
+n'atteignait jamais `serveur.log`. P190 le journalise en **ERROR** via
+`android_logs.journal` (`P190 pty.openpty() indisponible … /dev/ptmx=… /dev/pts=…`).
+
+*Régénération des patchs 01 et 05.* L'insertion à la main avait cassé les
+compteurs de hunk (« malformed patch at line 80 »). Les deux patchs ont été
+**régénérés par diff** (régressions écartées par comparaison normalisée hors
+blocs P190), puis `apply_patches.sh` reconstruit `src/` : 45 appliqués /
+10 déjà / **0 échec**, et `runner.py`/`main.py` comparés **octet à octet**
+aux copies de travail contenant P190.
+
+*Tests.* `scripts/test_p190.py` (nouveau) : patch 01 sans `-0`, runner généré
+avec `--change-id=0:0 --link2symlink --sysvipc -L`, sonde et réparation dans
+`android_main.py`, garde-fous `check_apk.py`, journal ; puis cas fonctionnel
+récupérant le proot embarqué (v5.1.107.102, `rc=0` ici) : sonde = `True` sur
+un rootfs extrait proprement et `False` quand l'écriture est rendue impossible.

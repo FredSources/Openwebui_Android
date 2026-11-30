@@ -1,0 +1,94 @@
+--- a/android_fm.py
++++ b/android_fm.py
+@@ -1009,6 +1009,33 @@
+                         '.catch(function(){var e=document.getElementById("svcmsg");'
+                         'if(e)e.textContent="échec du relais de réinitialisation";});}</script>'
+                     )
++                    # P187 — affichage/copie de la clé à la demande : le secret
++                    # n'est jamais présent dans le HTML rendu.
++                    cle_js = (
++                        '<script>var otKeyVal="";'
++                        'function otKey(){var c=document.getElementById("ot-key");'
++                        'var b=document.getElementById("ot-key-show");'
++                        'if(otKeyVal){otKeyVal="";c.textContent="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";'
++                        'if(b)b.textContent="Afficher";return;}'
++                        'fetch("/fm/ot/key",{cache:"no-store"}).then(function(r){return r.text()})'
++                        '.then(function(t){otKeyVal=t.trim();c.textContent=otKeyVal;'
++                        'if(b)b.textContent="Masquer";})'
++                        '.catch(function(){fmErr("clé API inaccessible");});}'
++                        'function otCopy(){'
++                        'var src=otKeyVal?Promise.resolve(otKeyVal)'
++                        ':fetch("/fm/ot/key",{cache:"no-store"}).then(function(r){return r.text()});'
++                        'src.then(function(t){var v=t.trim();var e=document.getElementById("svcmsg");'
++                        'function ok(){if(e)e.textContent="Clé API copiée.";}'
++                        'function legacy(x){var a=document.createElement("textarea");a.value=x;'
++                        'document.body.appendChild(a);a.select();'
++                        'try{document.execCommand("copy");ok();}catch(err){}'
++                        'document.body.removeChild(a);}'
++                        'if(navigator.clipboard&&navigator.clipboard.writeText)'
++                        '{navigator.clipboard.writeText(v).then(ok).catch(function(){legacy(v)})}'
++                        'else{legacy(v)}})'
++                        '.catch(function(){fmErr("clé API inaccessible");});}'
++                        '</script>'
++                    )
+                     if tab == 'ot_service':
+                         page = (
+                             sous_onglets
+@@ -1024,6 +1051,22 @@
+                             + '<code>minidebian/storage</code> (visible dans le '
+                             + 'navigateur via SAF). Les binaires restent dans '
+                             + 'le stockage interne de l’application.</p>'
++                            # P187 — valeurs à reporter dans l'admin Open WebUI,
++                            # comme la carte « À configurer » de SearXNG.
++                            + '<div class="sxcfg">'
++                            + '<p class="sub">Déjà enregistrée automatiquement sous '
++                            + 'le nom <code>Mini Debian (local)</code>. Pour la '
++                            + 'saisir à la main : Open WebUI &rarr; Admin &rarr; '
++                            + 'Paramètres &rarr; Intégrations &rarr; Machines &rarr; '
++                            + 'bouton <b>+</b>.</p>'
++                            + '<p class="sub">URL : <code>http://127.0.0.1:8889</code>'
++                            + ' &mdash; type d’authentification : <code>Bearer</code></p>'
++                            + '<p class="sub">Clé API : <code id="ot-key">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</code> '
++                            + '<button type="button" class="ghost" id="ot-key-show" '
++                            + 'onclick="otKey()">Afficher</button> '
++                            + '<button type="button" class="ghost" id="ot-key-copy" '
++                            + 'onclick="otCopy()">Copier</button></p>'
++                            + '</div>'
+                             + '<div class="svcbar">' + svcbar + '</div></div>'
+                             + '<div class="card"><h2>&#9888; Réinitialisation</h2>'
+                             + '<p class="sub">Deux actions distinctes : préserver ou effacer '
+@@ -1038,7 +1081,7 @@
+                             + '/root/work ?&quot;))otReset(&quot;wipe-work&quot;)">'
+                             + 'Tout effacer (work supprimé)</button>'
+                             + '</div><p id="svcmsg" class="sub svcmsg" role="status" aria-live="polite"></p></div>' + _js
+-                            + reset_js
++                            + reset_js + cle_js
+                         )
+                     else:
+                         # P164 — comme le moteur de recherche SearXNG : l'onglet
+@@ -1457,6 +1500,25 @@
+ })();</script></body></html>""")
+ 
+ 
++    @app.get('/fm/ot/key')
++    async def fm_ot_key(user=Depends(get_verified_user)):
++        """P187 — clé API à reporter dans Open WebUI → Intégrations → Machines.
++
++        La clé protège un shell root sur l'appareil : elle n'est servie qu'à un
++        utilisateur authentifié de cette instance, sur la même origine que /fm,
++        et jamais incluse dans le HTML de la page (pas de fuite par capture
++        d'écran ni par l'historique du navigateur).
++        """
++        from fastapi.responses import PlainTextResponse as _Plain
++        from open_webui.config import DATA_DIR as _DD
++
++        try:
++            cle = (_DD / 'open-terminal-api.key').read_text(encoding='utf-8').strip()
++        except OSError:
++            cle = ''
++        return _Plain(cle, headers={'Cache-Control': 'no-store'})
++
++
+     async def _fm_ot_call(method: str, chemin: str, charge: dict | None = None):
+         """Appel interne à Open Terminal : la clé ne quitte jamais le serveur."""
+         import httpx

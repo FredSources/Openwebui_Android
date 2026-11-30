@@ -773,6 +773,73 @@ def _probe_rootfs_shell(exec_home: Path) -> bool:
     return reussi
 
 
+def _prepare_minidebian_apt(rootfs: Path) -> None:
+    """P187 — rend `apt update` / `apt install` utilisables dans le rootfs.
+
+    Trois défauts de l'image embarquée empêchaient toute installation :
+
+    * ``etc/apt/sources.list`` visait un instantané daté de
+      ``snapshot.debian.org`` : dépôt lent et parfois indisponible. On lui
+      préfère une **release** (trixie / trixie-updates / trixie-security),
+      servie par ``deb.debian.org`` ;
+    * ``etc/ssl/certs/ca-certificates.crt`` n'était pas généré (le paquet est
+      installé mais son post-installation n'a pas tourné) : tout accès HTTPS
+      échouait, donc les dépôts ``https://`` étaient inutilisables ;
+    * apt 3.0 active un bac à sable seccomp pour ses méthodes de téléchargement
+      et abandonne les transferts à l'utilisateur ``_apt`` : ces deux
+      mécanismes sont incompatibles avec proot (le rootfs n'a pas de vrais
+      uid). On les désactive dans un fichier de configuration dédié.
+
+    Idempotent et sans effet si le rootfs est absent : un conteneur déjà
+    installé est corrigé au démarrage suivant, sans réinstallation.
+    """
+    try:
+        if not (rootfs / "etc" / "apt").is_dir():
+            return
+        (rootfs / "etc" / "apt" / "sources.list").write_text(
+            "deb https://deb.debian.org/debian trixie main\n"
+            "deb https://deb.debian.org/debian trixie-updates main\n"
+            "deb https://security.debian.org/debian-security "
+            "trixie-security main\n",
+            encoding="utf-8",
+        )
+        conf = rootfs / "etc" / "apt" / "apt.conf.d"
+        conf.mkdir(parents=True, exist_ok=True)
+        (conf / "99android").write_text(
+            'APT::Sandbox::Seccomp "false";\n'
+            'APT::Sandbox::User "root";\n'
+            'Acquire::ForceIPv4 "true";\n'
+            'Acquire::Languages "none";\n',
+            encoding="utf-8",
+        )
+        # Certains outils (apt, git) échouent sans résolution de « localhost ».
+        hosts = rootfs / "etc" / "hosts"
+        if not hosts.is_file() or hosts.stat().st_size == 0:
+            hosts.write_text("127.0.0.1 localhost\n::1 localhost\n",
+                             encoding="utf-8")
+        # P187 — reconstruit le faisceau racine comme le ferait
+        # `update-ca-certificates` : concaténation des autorités Mozilla.
+        bundle = rootfs / "etc" / "ssl" / "certs" / "ca-certificates.crt"
+        if not bundle.is_file() or bundle.stat().st_size < 100_000:
+            source = rootfs / "usr" / "share" / "ca-certificates" / "mozilla"
+            morceaux = [p.read_bytes().rstrip(b"\n") + b"\n"
+                        for p in sorted(source.glob("*.crt"))]
+            if morceaux:
+                bundle.parent.mkdir(parents=True, exist_ok=True)
+                bundle.write_bytes(b"".join(morceaux))
+                message = "P187 faisceau CA reconstruit (%d autorités, %d octets)" % (
+                    len(morceaux), bundle.stat().st_size)
+                log.info(message)
+                _journal_direct("android_main", message, "INFO")
+        log.info("P187 sources apt en release (deb.debian.org, trixie)")
+        _journal_direct(
+            "android_main",
+            "P187 apt préparé : release trixie, bac à sable seccomp désactivé",
+            "INFO")
+    except Exception as exc:
+        log.warning("P187 préparation apt impossible : %s", exc)
+
+
 def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = None) -> None:
     """P160/P167 — installe le rootfs embarqué dans le conteneur proot-distro.
 
@@ -793,6 +860,8 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
         pass
     etat = _diagnose_rootfs(exec_home)
     if etat["present"] and etat["usr_bin_git"] and etat["usr_bin_bash"]:
+        # P187 — corriger les sources/certificats d'un conteneur déjà installé.
+        _prepare_minidebian_apt(rootfs)
         return
     archive = exec_home / "minidebian" / "rootfs.tar.xz"
     if not archive.is_file():
@@ -842,6 +911,7 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
         log.info("mini-Debian installé via proot-distro : %s", rootfs)
         etat = _diagnose_rootfs(exec_home)
         if etat["usr_bin_bash"]:
+            _prepare_minidebian_apt(rootfs)   # P187
             return
         log.warning("P179 proot-distro a installé un rootfs sans /bin/bash — extraction directe")
     except Exception as exc:
@@ -875,6 +945,8 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
             )
             log.error(message)
             _journal_direct("android_main", message, "ERROR")
+        else:
+            _prepare_minidebian_apt(rootfs)   # P187
     except Exception as exc:
         log.exception("extraction mini-Debian impossible : %s", exc)
 

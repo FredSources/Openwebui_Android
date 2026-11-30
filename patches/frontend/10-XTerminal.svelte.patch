@@ -1,0 +1,84 @@
+diff --git a/lib/components/chat/XTerminal.svelte b/lib/components/chat/XTerminal.svelte
+index a20dc015e..e47799cac 100644
+--- a/lib/components/chat/XTerminal.svelte
++++ b/lib/components/chat/XTerminal.svelte
+@@ -123,6 +123,22 @@
+ 		term.focus();
+ 	}
+ 
++	// P188 — ascenseur tactile : les touches PgUp/PgDn du clavier envoient un
++	// échappement AU SHELL ; sur mobile il faut aussi pouvoir remonter dans
++	// l'historique DÉJÀ affiché. Ces boutons déplacent la vue xterm, sans
++	// aucune frappe envoyée au processus.
++	const scrollActions = [
++		{ label: '⤒', name: "Début de l'historique", run: () => term?.scrollToTop() },
++		{ label: '▲', name: 'Page précédente', run: () => term?.scrollPages(-1) },
++		{ label: '▼', name: 'Page suivante', run: () => term?.scrollPages(1) },
++		{ label: '⤓', name: 'Retour au prompt', run: () => term?.scrollToBottom() }
++	];
++
++	function scrollView(action: (typeof scrollActions)[number]) {
++		action.run();
++		term?.focus();
++	}
++
+ 	function updateTheme() {
+ 		if (!term) return;
+ 		term.options.theme = document.documentElement.classList.contains('dark')
+@@ -291,7 +307,9 @@
+ 			fontFamily:
+ 				"'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, 'Courier New', monospace",
+ 			minimumContrastRatio: 4.5,
+-			scrollback: 5000
++			// P188 — plus d'historique pour compenser l'absence de molette.
++			scrollback: 10000,
++			smoothScrollDuration: 0
+ 		});
+ 		term.onTitleChange((title) => onTitleChange(title.trim() || processName, processName));
+ 		updateTheme();
+@@ -373,6 +391,20 @@
+ 			class="flex shrink-0 items-center gap-1 overflow-x-auto scrollbar-none px-2 py-1"
+ 			class:pointer-events-none={overlay}
+ 		>
++			{#each scrollActions as action (action.name)}
++				<button
++					type="button"
++					class="min-w-8 shrink-0 rounded-md border border-base-200 px-2.5 py-1 font-mono text-xs text-base-500 transition active:bg-base-100 dark:border-base-800 dark:text-base-400 dark:active:bg-base-850"
++					aria-label={action.name}
++					title={action.name}
++					on:mousedown|preventDefault
++					on:click={() => scrollView(action)}>{action.label}</button
++				>
++			{/each}
++			<span
++				class="mx-1 h-4 w-px shrink-0 bg-base-200 dark:bg-base-800"
++				aria-hidden="true"
++			></span>
+ 			{#each keys as key (key.label)}
+ 				<!-- Keeps focus in the terminal, so the keyboard stays open. -->
+ 				<button
+@@ -394,5 +426,24 @@
+ <style>
+ 	.terminal-view :global(.xterm-viewport) {
+ 		background-color: transparent;
++		/* P188 — le doigt doit pouvoir faire défiler l'historique, et la barre
++		   reste visible : la barre native d'Android est trop fine pour être
++		   attrapée dans une WebView. */
++		scrollbar-width: thin;
++		touch-action: pan-y;
++		-webkit-overflow-scrolling: touch;
++	}
++
++	.terminal-view :global(.xterm-viewport)::-webkit-scrollbar {
++		width: 12px;
++	}
++
++	.terminal-view :global(.xterm-viewport)::-webkit-scrollbar-thumb {
++		background: rgb(128 128 128 / 55%);
++		border-radius: 6px;
++	}
++
++	.terminal-view :global(.xterm-viewport)::-webkit-scrollbar-track {
++		background: transparent;
+ 	}
+ </style>

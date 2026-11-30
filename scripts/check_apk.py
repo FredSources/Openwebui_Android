@@ -187,6 +187,11 @@ def check_apk(apk: pathlib.Path) -> None:
         if b"embedded-searxng" not in js_immuable:
             err(f"{apk.name} : embedded-searxng absent du frontend compilé — "
                 f"moteur de recherche web indisponible dans le menu")
+        # P188 — boutons de défilement local du terminal natif : sans eux,
+        # l'historique n'est atteignable qu'à la molette, absente sur mobile.
+        if b"Page pr\xc3\xa9c\xc3\xa9dente" not in js_immuable:
+            err(f"{apk.name} : boutons de défilement du terminal natif absents "
+                f"du frontend compilé (ascenseur P188)")
 
         # P160 — mini-Debian embarqué (proot + bibliothèques bionic + rootfs).
         # Le rootfs est extrait par MainActivity vers filesDir/minidebian ;
@@ -311,6 +316,15 @@ def check_apk(apk: pathlib.Path) -> None:
                                 b"OPENWEBUI_ANDROID_STORAGE" in o for o in am_pyc):
                             err(f"{label} : stockage mini-Debian absent de "
                                 f"android_main.pyc (/root/storage non monté)")
+                        # P189 — relais WebSocket du terminal : sans la
+                        # désactivation du délai de lecture, une session muette
+                        # est fermée au bout de 300 s et le client affiche
+                        # « Connection interrupted ».
+                        mach_pyc = [bundle.read(n) for n in noms_b
+                                    if n.endswith("routers/machines.pyc")]
+                        if mach_pyc and not any(b"heartbeat" in o for o in mach_pyc):
+                            err(f"{label} : relais terminal sans heartbeat dans "
+                                f"routers/machines.pyc (P189)")
                         # P176/P177 — deux régressions observées sur l'appareil :
                         # proot écrivait dans le /tmp de Termux (Permission denied)
                         # et uvicorn ws="none" renvoyait 404/401 au relais /fm.
@@ -331,6 +345,9 @@ def check_apk(apk: pathlib.Path) -> None:
                                          b"P181 chargeur r\xc3\xa9el install\xc3\xa9 dans le rootfs",
                                          b"P181 diagnostic invit\xc3\xa9",
                                          b"P182 PROOT_LOADER=",
+                                         b"P187 apt pr\xc3\xa9par\xc3\xa9",
+                                         b"APT::Sandbox::Seccomp",
+                                         b"deb.debian.org/debian trixie",
                                          b"P177 WebSocket 8889"):
                             if am_pyc and not any(marqueur in o for o in am_pyc):
                                 err(f"{label} : marqueur "
@@ -493,6 +510,23 @@ def check_apk(apk: pathlib.Path) -> None:
                         elif not any(b"P169" in o for o in fm):
                             err(f"{label} : marqueur P169 absent de android_fm.pyc "
                                 f"(bouton Actualiser non embarqué)")
+                        # P187 — la page « Service » d'Open Terminal doit
+                        # afficher la configuration à reporter dans Open WebUI
+                        # (URL + clé API de la machine embarquée), sans écrire
+                        # la clé dans le HTML rendu.
+                        elif not any(b"/fm/ot/key" in o for o in fm):
+                            err(f"{label} : route /fm/ot/key absente de "
+                                f"android_fm.pyc (clé API non consultable)")
+                        elif not any(b'id="ot-key-show"' in o for o in fm):
+                            err(f"{label} : bloc de configuration Open WebUI "
+                                f"absent de android_fm.pyc (page Service)")
+                        # P188 — l'ascenseur du Shell root doit offrir un
+                        # défilement local (début, page précédente/suivante,
+                        # retour au prompt) : le geste seul est inutilisable
+                        # dans la WebView Android.
+                        elif not any(b'id="otnav"' in o for o in fm):
+                            err(f"{label} : boutons de défilement absents de "
+                                f"android_fm.pyc (ascenseur P188)")
                     elif "requirements-common" in bundle_nom:
                         check_modules(bundle, label, MODULES_PIP)
                         # R165 : aiohttp 3.14.5 remplace le 3.10.10 épinglé par

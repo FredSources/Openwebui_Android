@@ -2035,3 +2035,64 @@ s'ouvre.
 le bytecode, le marqueur P184 dans `open_terminal/main.pyc`, l'echo unique, le
 filtrage après EOF, `off` aligné, la route de fermeture et la barre de touches.
 `check_apk.py` exige le marqueur `P184 forcé sous proot` dans le bytecode livré.
+
+= `apt`, ascenseur tactile et relais WebSocket (P187–P189)
+
+La validation appareil de P186 confirme la barre de touches, mais laisse trois
+défauts : `apt update` et `apt install` échouent dans le mini-Debian, le
+défilement de l'historique reste inutilisable au doigt et le terminal natif
+d'Open WebUI affiche « Connection interrupted ». Trois correctifs répondent à
+ces retours.
+
+*P187 — `apt` opérationnel.* Trois défauts de l'image cassaient `apt` :
+un `sources.list` pointé sur un instantané daté (`snapshot.debian.org`), un
+faisceau de certificats racine absent (`/etc/ssl/certs/ca-certificates.crt`,
+paquet installé mais post-installation jamais exécutée), et le bac à sable
+seccomp / utilisateur `_apt` d'apt 3.0, incompatibles avec proot. La fonction
+`_prepare_minidebian_apt(rootfs)` réécrit `sources.list` vers la *release*
+`https://deb.debian.org/debian trixie` (`trixie`, `trixie-updates`,
+`trixie-security`), reconstruit le faisceau en concaténant les autorités de
+`usr/share/ca-certificates/mozilla`, écrit `etc/apt/apt.conf.d/99android`
+(`APT::Sandbox::Seccomp "false"`, `APT::Sandbox::User "root"`,
+`Acquire::ForceIPv4 "true"`, `Acquire::Languages "none"`) et crée `/etc/hosts`.
+Elle est appelée sur les trois chemins d'installation (rootfs déjà présent,
+installé par proot-distro, extrait par `tarfile`) et reste idempotente. La mise
+à jour du `sources.list` est faite en code, sans reconstruire l'archive.
+
+*P188 — ascenseur tactile.* Ni le Shell root ni le terminal natif n'offraient
+de défilement local : la molette est absente sur mobile et la barre xterm est
+trop fine pour être attrapée dans une WebView. Les deux terminaux reçoivent des
+boutons *début de l'historique*, *page précédente*, *page suivante* et *retour
+au prompt* qui déplacent la vue sans envoyer de frappe au shell ; la barre
+xterm passe à 14 px, `touch-action: pan-y` laisse le geste vertical faire
+défiler et le `scrollback` du terminal natif monte à 10 000 lignes. La fonction
+du Shell root est exposée sur `window` : les boutons sont du HTML statique,
+hors du `IIFE` qui déclare `term`.
+
+*P189 — relais WebSocket stable.* Le relais `_proxy_terminal_websocket`
+(`routers/machines.py`) héritait du délai de lecture de 300 s d'aiohttp : une
+session silencieuse (prompt inactif, programme en attente) était fermée et le
+client affichait « Connection interrupted. Reconnecting… ». La connexion
+amont n'a plus de délai de lecture (`sock_read=None`) et entretient la socket
+par des PING (`heartbeat=30`).
+
+`scripts/test_p187.py` vérifie les sources en *release* (plus d'instantané
+daté), le fichier `99android`, le faisceau CA reconstruit, `/etc/hosts`,
+l'idempotence, la tolérance à un rootfs absent et la page Service (URL, clé
+masquée, affichage et copie à la demande via `/fm/ot/key`).
+`scripts/test_p188.py` vérifie le défilement local du Shell root et du terminal
+natif, la barre visible, l'absence de délai de lecture et le PING du relais.
+`check_apk.py` exige `id="otnav"`, `/fm/ot/key`, `APT::Sandbox::Seccomp`,
+`deb.debian.org/debian trixie` et `heartbeat` dans les fichiers compilés.
+
+= Configuration de la machine dans Open WebUI (P187)
+
+La connexion `Mini Debian (local)` est déjà écrite automatiquement par
+`_force_machine_connection` dans `machines.connections`. La page *Open
+Terminal → Service* de `/fm` affiche néanmoins les valeurs à saisir à la main,
+comme la carte « À configurer » de SearXNG : URL `http://127.0.0.1:8889`,
+authentification `Bearer`, et la clé API. La clé n'est jamais incluse dans le
+HTML rendu : la route `GET /fm/ot/key` (utilisateur vérifié) la renvoie à la
+demande (`Cache-Control: no-store`) et les boutons *Afficher* / *Copier* la
+manipulent côté navigateur. Chemin de saisie : *Open WebUI → Admin → Paramètres
+→ Intégrations → Machines → bouton `+`*, nom `Mini Debian (local)`.

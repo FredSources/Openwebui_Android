@@ -1,0 +1,22 @@
+--- a/routers/machines.py
++++ b/routers/machines.py
+@@ -932,10 +932,19 @@
+         base_url, connection.get('instance_user_id', user.id), service=connection.get('service', 'open_terminal')
+     )
+     try:
++        # P189 — un terminal peut rester silencieux longtemps (prompt inactif,
++        # programme en attente). Le délai de lecture par défaut d'aiohttp
++        # (300 s) fermait alors le relais et le navigateur affichait
++        # « Connection interrupted. Reconnecting… ». On supprime le délai de
++        # lecture et on entretient la socket par des PING WebSocket.
+         async with session.ws_connect(
+             upstream_url,
+             headers=upstream_headers,
+             ssl=AIOHTTP_CLIENT_SESSION_SSL,
++            heartbeat=30,
++            timeout=aiohttp.ClientTimeout(
++                total=None, sock_connect=15, sock_read=None
++            ),
+         ) as upstream:
+             import json as _json
+ 

@@ -475,3 +475,21 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       puis `46386179543` (`fitAddon.fit()` renommé en `fit`) corrigés sans
       affaiblir les contrôles ; validation appareil demandée après republication
       de la même prerelease
+- [x] P187 : `apt update` / `apt install` du mini-Debian — `_prepare_minidebian_apt`
+      réécrit `sources.list` en *release* trixie (`deb.debian.org`, `trixie-updates`,
+      `security.debian.org trixie-security`), reconstruit le faisceau CA
+      (`etc/ssl/certs/ca-certificates.crt`) et écrit `99android`
+      (seccomp/`_apt` désactivés, IPv4 forcé) sur les trois chemins d'installation ;
+      page *Service* d'Open Terminal : configuration Open WebUI (URL, `Bearer`) et
+      clé API masquée avec *Afficher*/*Copier* via `GET /fm/ot/key` —
+      `test_p187.py` et garde-fous APK
+- [x] P188 : ascenseur tactile — boutons début/page précédente/page suivante/retour
+      au prompt dans le Shell root et le terminal natif, barre xterm élargie (14 px),
+      `touch-action: pan-y`, `scrollback` natif 10 000 lignes — `test_p188.py`,
+      `10-XTerminal.svelte.patch`, `11-android_fm-ot-scroll.patch`
+- [x] P189 : « Connection interrupted » du terminal natif — relais WebSocket sans
+      délai de lecture (`sock_read=None`) et PING (`heartbeat=30`) —
+      `38-routers__machines-ws-idle.patch`
+- [~] Validation appareil P187–P189 : `apt update` réel, défilement au doigt,
+      terminal natif stable sur session longue — en attente des extraits de
+      `serveur.log`

@@ -7094,3 +7094,76 @@ puis confirmer dans `/fm → Journaux → serveur.log` la ligne
 chaque frappe dans le shell, la présence de la barre de touches au-dessus du
 clavier, l'ascenseur visible et le comportement des boutons *Ouvrir* /
 *Réouvrir* / *Fermer*.
+
+**P187–P189 — `apt`, ascenseur tactile et « connection interrupted » — 2026-11-30.**
+
+La validation appareil de P186 confirme la barre de touches et les boutons,
+mais trois défauts subsistent : `apt update` / `apt install` échouent dans le
+mini-Debian, l'ascenseur du terminal reste inutilisable au doigt et le
+terminal natif d'Open WebUI affiche par intermittence « Connection
+interrupted ».
+
+*Diagnostic `apt`.* Le rootfs n'a ni `etc/ssl/certs/ca-certificates.crt`
+(le paquet `ca-certificates` est installé, mais sa post-installation n'a jamais
+été exécutée dans l'image : tout HTTPS échoue), ni liste de dépôts en
+*release* : `sources.list` pointe sur `snapshot.debian.org/archive/debian/
+20261027T000000Z`, un instantané daté. S'y ajoute apt 3.0, qui active le bac
+à sable seccomp et abandonne à l'utilisateur `_apt` — deux mécanismes
+incompatibles avec proot. La validation réseau a été faite avec l'apt de
+l'hôte (3.0.3) sur les mêmes sources (`Dir::State::lists` et
+`Dir::Etc::sourcelist` pointés sur un dossier temporaire) : `apt-get update`
+réussit en ~2 s, en HTTP comme en HTTPS (10,2 Mo de listes).
+
+*P187 — `_prepare_minidebian_apt`.* La correction est faite en code, sans
+reconstruire l'archive (aucun script de build du `rootfs.tar.xz` dans le
+dépôt). La fonction réécrit `etc/apt/sources.list` vers la *release*
+`https://deb.debian.org/debian trixie` (`trixie`, `trixie-updates`) et
+`https://security.debian.org/debian-security trixie-security`, reconstruit le
+faisceau CA par concaténation des 150 autorités de
+`usr/share/ca-certificates/mozilla` (~224 Ko, cohérent avec le fichier Debian
+natif de 222 073 octets), écrit `etc/apt/apt.conf.d/99android`
+(`APT::Sandbox::Seccomp "false"`, `APT::Sandbox::User "root"`,
+`Acquire::ForceIPv4 "true"`, `Acquire::Languages "none"`) et crée
+`/etc/hosts`. Elle est branchée sur les trois chemins d'installation :
+conteneur déjà présent (chemin rapide), `proot-distro install` réussi et
+extraction `tarfile` directe. Idempotente : un redémarrage ne duplique rien.
+
+*P187 — configuration dans `/fm`.* Le sous-onglet *Service* d'Open Terminal
+affiche désormais, comme la carte « À configurer » de SearXNG, les valeurs à
+saisir dans l'admin : URL `http://127.0.0.1:8889`, authentification `Bearer`,
+et la clé API masquée avec les boutons *Afficher* / *Copier* (presse-papiers
+moderne puis repli `execCommand`). La clé n'est jamais écrite dans le HTML
+rendu : la route `GET /fm/ot/key` (utilisateur vérifié, `Cache-Control:
+no-store`) la renvoie à la demande. La connexion `Mini Debian (local)` reste
+écrite automatiquement par `_force_machine_connection` ; le bloc ne sert qu'à
+la saisie manuelle de secours. Chemin : *Open WebUI → Admin → Paramètres →
+Intégrations → Machines → `+`*.
+
+*P188 — ascenseur tactile.* La molette est absente sur mobile et la barre
+xterm est trop fine pour être attrapée dans une WebView. Le Shell root reçoit
+quatre boutons (début de l'historique, page précédente, page suivante, retour
+au prompt) qui appellent `term.scrollToTop()` / `scrollPages()` /
+`scrollToBottom()` — la vue bouge, aucune frappe n'est envoyée au shell.
+Comme le HTML de la barre est statique et hors du `IIFE` qui détient `term`,
+la fonction est exposée sur `window`. La barre xterm passe à 14 px,
+`touch-action: pan-y` laisse le geste vertical faire défiler. Même traitement
+pour le terminal natif (`XTerminal.svelte`) avec un séparateur visuel, la
+barre visible et `scrollback: 10000`. Un premier jet déclarait `otScroll` dans
+le `IIFE` : les boutons n'auraient rien fait, corrigé avant test.
+
+*P189 — « connection interrupted ».* Le message vient du relais
+`_proxy_terminal_websocket` (`routers/machines.py`, `RelayInterrupted`) : la
+connexion amont aiohttp conservait `sock_read=300 s`. Une session silencieuse
+(prompt inactif, programme en attente) était donc fermée au bout de cinq
+minutes et le client affichait « Connection interrupted. Reconnecting… ». La
+connexion passe à `sock_read=None` (`total=None, sock_connect=15`) et
+entretient la socket par des PING (`heartbeat=30`).
+
+*Sources de vérité.* Les modifications de `/fm` ont été éditées dans les
+sources, puis régénérées en patchs (`10-android_fm-ot-config.patch`,
+`11-android_fm-ot-scroll.patch`, `38-routers__machines-ws-idle.patch`,
+`10-XTerminal.svelte.patch`) et `apply_patches.sh` reproduit exactement les
+sources (`cmp` identique). Tests `test_p187.py` et `test_p188.py` verts ;
+`check_apk.py` vérifie `/fm/ot/key`, `id="otnav"`, `id="ot-key-show"`,
+`APT::Sandbox::Seccomp`, `deb.debian.org/debian trixie`, `heartbeat` et les
+boutons de défilement du frontend compilé.

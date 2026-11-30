@@ -261,6 +261,19 @@ du rootfs. Aucun
 serveur de test ne doit écouter sur `8080` : seule la fenêtre `8090` est
 autorisée pour les tests locaux.
 
+*`apt` dans le conteneur (P187).* L'image livrée n'avait ni faisceau de
+certificats racine, ni liste de dépôts en *release* : `apt update` échouait en
+HTTPS et la liste pointait sur un instantané daté. `_prepare_minidebian_apt`
+réécrit `etc/apt/sources.list` vers `https://deb.debian.org/debian trixie`,
+`trixie-updates` et `https://security.debian.org/debian-security
+trixie-security`, reconstruit `etc/ssl/certs/ca-certificates.crt` à partir des
+autorités de `usr/share/ca-certificates/mozilla` et écrit
+`etc/apt/apt.conf.d/99android` (seccomp et utilisateur `_apt` désactivés,
+IPv4 forcé). La préparation s'exécute à chaque démarrage, sur les trois chemins
+d'installation, sans reconstruire l'archive. `apt update` et `apt install`
+fonctionnent alors comme sur une Debian trixie ordinaire, sous réserve que
+`ptrace` reste autorisé par l'appareil.
+
 *Limite non levée* : l'utilisateur a confirmé installer la *release* P167 et
 le chemin `/data/data/.../files/minidebian/proot` observé prouve que le volume
 interne est bien utilisé ; le `noexec` externe est donc levé. Il reste à

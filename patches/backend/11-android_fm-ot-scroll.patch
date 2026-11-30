@@ -1,0 +1,50 @@
+--- a/android_fm.py
++++ b/android_fm.py
+@@ -1368,10 +1368,15 @@
+ #otbar button[disabled]{opacity:.45;cursor:default}
+ #ot-term{height:calc(100vh - 78px);padding:6px;box-sizing:border-box}
+ /* P185 — ascenseur visible et touches larges, comme Termux */
++/* P188 — la barre reste attrapable au doigt et le geste vertical fait
++défiler l'historique au lieu d'être capté par la page. */
+ #ot-term .xterm-viewport{overflow-y:auto !important;scrollbar-width:thin;
+-scrollbar-color:#666 #111}
+-#ot-term .xterm-viewport::-webkit-scrollbar{width:10px}
+-#ot-term .xterm-viewport::-webkit-scrollbar-thumb{background:#555;border-radius:5px}
++scrollbar-color:#888 #111;touch-action:pan-y;-webkit-overflow-scrolling:touch}
++#ot-term .xterm-viewport::-webkit-scrollbar{width:14px}
++#ot-term .xterm-viewport::-webkit-scrollbar-thumb{background:#777;border-radius:7px}
++#ot-term .xterm-viewport::-webkit-scrollbar-track{background:#111}
++#otnav{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}
++#otnav button{min-height:26px;min-width:34px;font-size:13px;padding:2px 6px}
+ #otkeys{position:fixed;left:0;right:0;bottom:0;display:flex;gap:3px;padding:4px 6px;
+ background:#151515;border-top:1px solid #333;overflow-x:auto;z-index:5}
+ #otkeys button{flex:0 0 auto;min-width:40px;min-height:34px;font-size:12px}
+@@ -1379,7 +1384,13 @@
+ </style></head><body>
+ <div id="otbar"><span id="ot-state">connexion…</span>
+ <button type="button" id="ot-open" onclick="otSession()">Ouvrir</button>
+-<button type="button" id="ot-close" onclick="otClose()" disabled>Fermer</button></div>
++<button type="button" id="ot-close" onclick="otClose()" disabled>Fermer</button>
++<span id="otnav" role="group" aria-label="Défilement de l’historique">
++<button type="button" onclick="otScroll('top')" title="Début de l’historique" aria-label="Début de l’historique">&#10514;</button>
++<button type="button" onclick="otScroll('up')" title="Page précédente" aria-label="Page précédente">&#9650;</button>
++<button type="button" onclick="otScroll('down')" title="Page suivante" aria-label="Page suivante">&#9660;</button>
++<button type="button" onclick="otScroll('end')" title="Retour au prompt" aria-label="Retour au prompt">&#10515;</button>
++</span></div>
+ <div id="ot-term"></div>
+ <div id="otkeys">
+ <button type="button" data-k="ESC">ESC</button>
+@@ -1416,6 +1427,13 @@
+ if(c)c.className=modCtrl?"on":"";
+ if(a)a.className=modAlt?"on":"";}
+ function ajuste(){if(fitAddon){try{fitAddon.fit();}catch(e){}}}
++/* P188 — défilement de la VUE, sans envoyer de frappe au shell.
++window.otScroll : la barre de boutons est du HTML statique, hors du IIFE. */
++window.otScroll=function(k){if(!term)return;
++if(k==="top"){term.scrollToTop();}
++else if(k==="end"){term.scrollToBottom();}
++else{term.scrollPages(k==="up"?-1:1);}
++try{term.focus();}catch(e){}};
+ function init(){if(term)return;
+ var TT=ctor(window.Terminal,"Terminal"),FA=ctor(window.FitAddon,"FitAddon"),
+ WL=ctor(window.WebLinksAddon,"WebLinksAddon");

@@ -7057,3 +7057,40 @@ présents dans `android_fm.pyc`. `apply_patches.sh --check` reste à
 *Leçon conservée :* les contrôles `check_apk.py` portent sur des sous-chaînes
 de bytecode ; tout libellé ou nom de variable historique doit être traité
 comme une interface stable, vérifiée par un test local avant publication.
+
+**Livraison P183–P186 — 2026-11-30 09:29 UTC — même prerelease publiée.**
+Après deux incidents de garde-fou bytecode (docstring P164 puis nom de
+variable `fitAddon`), le run CI `46389523925` est **vert en 8m07s** : tous les
+jobs, y compris « Vérification de la chaîne APK », « Nettoyage des releases
+fantômes » et « Release GitHub ». Le tag `v0.0.82_ot_beta` a été supprimé puis
+recréé en tag annoté sur `0437ea3` (jamais `push --tags`). La release est
+publiée le `2026-11-30T09:27:57Z` avec `prerelease: true` et
+`make_latest: false` (demande explicite de l'utilisateur : « une fois terminé
+regénère la même version en prerelease ») : `v0.0.81` reste *Latest* et
+`v0.0.82_beta` est inchangée (même date `2026-11-27T22:52:22Z`, mêmes assets).
+
+Assets téléchargés puis vérifiés :
+
+- debug `324255566` octets, SHA-256
+  `e5de22779d535804984a6100d07dd56bce15ecc793c9a3e436d8ef1e0e8397c8` ;
+- release `313186621` octets, SHA-256
+  `dc11001cc3c317eb0f7e8ec789648fc3c5e56423f9ae384a6655fd6ad5c40321`.
+
+`scripts/check_apk.py` valide les deux APK téléchargés (`OK : chaîne APK
+conforme`) : les marqueurs P164, `fitAddon.fit();`, P176/P184, P178, P179–P182
+et P177 sont bien dans le bytecode livré. `apksigner v2` valide la release,
+DN `CN=OpenWebUI Android, O=FredSources`, empreinte
+`7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`
+(inchangée). Les 28 tests `scripts/test_p*.py` sont verts avec
+`.venv313/bin/python3` sur le commit final, `apply_patches.sh --check` reste à
+`0 appliqué(s), 50 déjà, 0 échec(s)`, la documentation Typst et son PDF sont
+recompilés et le contrôle grammatical ne relève aucune faute de français.
+
+Validation appareil demandée : réinstaller l'APK de cette même prerelease,
+puis confirmer dans `/fm → Journaux → serveur.log` la ligne
+`P176 PATH Debian (P184 forcé sous proot) : /usr/local/sbin:/usr/local/bin:
+/usr/sbin:/usr/bin:/sbin:/bin`, l'absence de
+`Maximum number of terminal sessions (1) reached`, une seule occurrence de
+chaque frappe dans le shell, la présence de la barre de touches au-dessus du
+clavier, l'ascenseur visible et le comportement des boutons *Ouvrir* /
+*Réouvrir* / *Fermer*.

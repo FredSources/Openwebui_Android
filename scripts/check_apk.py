@@ -307,6 +307,8 @@ def check_apk(apk: pathlib.Path) -> None:
                                          b"P179 shell Debian retenu",
                                          b"P180 preflight bash Debian",
                                          b"P180 chmod loader et ELF du rootfs",
+                                         b"P181 chargeur r\xc3\xa9el install\xc3\xa9 dans le rootfs",
+                                         b"P181 diagnostic invit\xe9",
                                          b"P177 WebSocket 8889"):
                             if am_pyc and not any(marqueur in o for o in am_pyc):
                                 err(f"{label} : marqueur {marqueur.decode()} absent de "

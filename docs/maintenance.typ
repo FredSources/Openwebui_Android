@@ -1924,3 +1924,25 @@ dans `serveur.log` sous `P180 preflight bash Debian`, et le marqueur
 `P180 chmod loader et ELF du rootfs` est exigé dans le bytecode de l'APK.
 `scripts/test_p180.py` reproduit l'erreur, valide la réparation, le pré-vol et
 l'idempotence sans appareil.
+
+= Shell root : chargeur réel et diagnostic invité (P181)
+
+La validation appareil de P180 montre que le chargeur est en `0o755(X=True)`
+et qu'aucun ELF n'avait de bit à corriger, mais que l'`execve` échoue encore.
+Le champ `PT_INTERP` de `bash` vaut `/lib/ld-linux-aarch64.so.1` : dans le
+rootfs usrmerge, `/lib` est un lien vers `usr/lib` *et* le chargeur est
+lui-même un lien relatif. Sur l'appareil, cette résolution en deux étapes
+mène à un chemin que le noyau refuse d'exécuter, alors que le fichier cible
+est valide vu de l'hôte.
+
+`_materialiser_chargeurs()` remplace le lien (visible sous `/lib` et
+`/usr/lib`, même inode) par une copie réelle du fichier ELF en 0755 ; le
+balayage P180 est étendu à tout `ld-linux*.so*` et
+appliqué au démarrage avant le pré-vol. Le diagnostic affiche désormais
+`P181 /lib/ld=lien->…` ou `fichier`. Si le shell échoue encore,
+`_diagnose_invite()` emprunte `toybox`/`ls` depuis `/system` pour lire le lien
+depuis le conteneur, exécute le chargeur directement et journalise
+`LD_LIBRARY_PATH`, `LD_PRELOAD` et `PATH` sous `P181 diagnostic invité`. Les
+marqueurs associés sont exigés dans le bytecode de l'APK et
+`scripts/test_p181.py` couvre la matérialisation, l'idempotence, le pré-vol et
+le diagnostic sans appareil.

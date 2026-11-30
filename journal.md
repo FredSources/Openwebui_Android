@@ -6803,3 +6803,33 @@ verts et `apply_patches.sh --check` reste à `0 appliqué(s), 49 déjà,
 0 échec(s)`. Validation appareil attendue : la ligne
 `P180 preflight bash Debian : OK` dans `serveur.log`, puis un Shell root qui
 s'ouvre sans `execve("/usr/bin/bash"): Permission denied`.
+
+P181 — 2026-11-30 (UTC) — double lien du chargeur : matérialisation et diagnostic depuis le conteneur
+
+La validation appareil de P180 montre que le chargeur est désormais bien en
+`0o755(X=True)` et qu'aucun ELF n'avait de bit à corriger, mais que l'execve
+échoue toujours. Le champ `PT_INTERP` de `bash` vaut
+`/lib/ld-linux-aarch64.so.1` ; dans le rootfs usrmerge, `/lib` est un lien
+vers `usr/lib` **et** `ld-linux-aarch64.so.1` est lui-même un lien relatif.
+Sur l'appareil, cette résolution en deux étapes aboutit à un chemin que le
+noyau refuse d'exécuter (EACCES), alors que le fichier cible vu depuis
+l'hôte est exécutable. Le contrôle `os.access(..., X_OK)` ne peut donc pas
+voir le problème.
+
+P181 remplace le lien du chargeur (visible sous `/lib` et `/usr/lib`, même
+inode) par une **copie réelle** du fichier
+ELF en 0755 (`_materialiser_chargeurs()`), applique cette réparation au
+démarrage avant le pré-vol, et étend le balayage à tout `ld-linux*.so*` du
+rootfs. Le diagnostic `P179 diagnostic rootfs` indique désormais
+`P181 /lib/ld=lien->…` ou `fichier`. Si le second essai du pré-vol échoue
+encore, `_diagnose_invite()` emprunte `toybox`/`ls` depuis `/system` (binaire
+bionic accepté par proot) pour lire le lien **depuis le conteneur**, exécute
+le chargeur directement (`--version`) et journalise `LD_LIBRARY_PATH`,
+`LD_PRELOAD` et `PATH` sous `P181 diagnostic invité`. Ces informations
+permettront de trancher sans nouvel aller-retour si un autre mécanisme
+Android est en cause.
+
+`scripts/test_p181.py` vérifie la matérialisation des deux liens,
+l'idempotence, le pré-vol et le diagnostic invité ; les garde-fous
+`P181 chargeur réel installé dans le rootfs` et `P181 diagnostic invité`
+sont exigés dans le bytecode de l'APK.

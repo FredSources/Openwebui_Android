@@ -523,6 +523,7 @@ def _diagnose_rootfs(exec_home: Path) -> dict:
         "chargeur": str(chargeur),
         "chargeur_mode": "absent",
         "chargeur_x": False,
+        "lien_ld": "(absent)",
     }
     try:
         etat["entrees"] = len(list(rootfs.iterdir()))
@@ -542,30 +543,67 @@ def _diagnose_rootfs(exec_home: Path) -> dict:
         etat["chargeur_x"] = os.access(chargeur, os.X_OK)
     except OSError:
         pass
+    lien_ld = rootfs / "lib" / "ld-linux-aarch64.so.1"
+    try:
+        etat["lien_ld"] = ("lien->" + os.readlink(lien_ld)) if lien_ld.is_symlink() else (
+            "fichier" if lien_ld.is_file() else "(absent)")
+    except OSError:
+        pass
     message = (
         "P179 diagnostic rootfs : present=%s entrees=%s bin->%s "
         "/bin/bash=%s /usr/bin/bash=%s /usr/bin/git=%s archive=%s(%s) racine=%s "
-        "| P180 bash=%s(X=%s) chargeur=%s(X=%s)"
+        "| P180 bash=%s(X=%s) chargeur=%s(X=%s) | P181 /lib/ld=%s"
         % (etat["present"], etat["entrees"], etat["lien_bin"],
            etat["bin_bash"], etat["usr_bin_bash"], etat["usr_bin_git"],
            etat["archive_presente"], etat["archive"], etat["racine"],
            etat["bash_mode"], etat["bash_x"],
-           etat["chargeur_mode"], etat["chargeur_x"])
+           etat["chargeur_mode"], etat["chargeur_x"], etat["lien_ld"])
     )
     log.info(message)
     _journal_direct("android_main", message)
     return etat
 
 
+def _materialiser_chargeurs(rootfs: Path) -> list[str]:
+    """P181 — remplace les liens du chargeur par de vrais fichiers exécutables.
+
+    Le champ PT_INTERP de bash vaut `/lib/ld-linux-aarch64.so.1` et `/lib`
+    est un lien `usrmerge`. Sur l'appareil, proot résout ce double lien vers
+    un chemin que le noyau refuse d'exécuter (EACCES), alors que le fichier
+    réel est bien en 0755. Remplacer le lien par une copie du chargeur rend
+    l'interpréteur directement exécutable, sans changer les binds ni le PATH.
+    """
+    modifiees: list[str] = []
+    for rel in ("lib/ld-linux-aarch64.so.1", "usr/lib/ld-linux-aarch64.so.1"):
+        lien = rootfs / rel
+        try:
+            if not lien.is_symlink():
+                continue
+            cible = (lien.parent / os.readlink(lien)).resolve()
+            if not cible.is_file():
+                log.warning("P181 cible chargeur absente : %s -> %s", lien, cible)
+                continue
+            donnees = cible.read_bytes()
+            lien.unlink()
+            lien.write_bytes(donnees)
+            os.chmod(lien, 0o755)
+            modifiees.append(rel)
+        except OSError as exc:
+            log.warning("P181 matérialisation chargeur impossible : %s (%s)", lien, exc)
+    return modifiees
+
+
 def _repair_rootfs_executables(rootfs: Path) -> list[str]:
-    """P180 — remet le bit exécutable des ELF du conteneur.
+    """P180/P181 — remet le bit exécutable des ELF du conteneur.
 
     L'extraction par proot-distro a laissé le chargeur glibc en 0644 sur
     l'appareil, alors que bash était bien en 0755. Le noyau refusait alors
     l'execve de bash avec EACCES, sans que le contenu du rootfs soit en cause.
     Seuls les fichiers ELF réels (pas les liens) sont corrigés.
     """
-    reparations: list[str] = []
+    reparations: list[str] = _materialiser_chargeurs(rootfs)
+    if reparations:
+        log.warning("P181 chargeur réel installé dans le rootfs : %s", reparations)
     prioritaires = (
         "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
         "lib/ld-linux-aarch64.so.1",
@@ -581,6 +619,10 @@ def _repair_rootfs_executables(rootfs: Path) -> list[str]:
         dossier = rootfs / rel
         if dossier.is_dir():
             points.extend(p for p in dossier.rglob("*") if p.is_file())
+    # P181 — tout chargeur, même déplacé par une extraction précédente.
+    for fichier in rootfs.rglob("ld-linux*.so*"):
+        if fichier.is_file():
+            points.append(fichier)
     vus: set[str] = set()
     for fichier in points:
         try:
@@ -602,8 +644,54 @@ def _repair_rootfs_executables(rootfs: Path) -> list[str]:
     return reparations
 
 
+def _diagnose_invite(exec_home: Path) -> str:
+    """P181 — état du rootfs vu DEPUIS le conteneur, avec un binaire Android.
+
+    Quand proot refuse l'execve, le diagnostic côté hôte (`os.access`) peut
+    être vrai alors que le chemin résolu dans le conteneur est différent. On
+    emprunte `toybox`/`ls` de /system (binaire bionic, lié par proot) pour
+    lire les liens et tenter le chargeur directement, sans dépendre d'un ELF
+    glibc qui précisément ne démarre pas.
+    """
+    rootfs = exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
+    proot = exec_home / "minidebian" / "proot"
+    environ = os.environ.copy()
+    environ["LD_LIBRARY_PATH"] = str(exec_home / "minidebian")
+    environ["PROOT_TMP_DIR"] = str(exec_home / "tmp")
+    resultats: list[str] = []
+    for outil, commande in (("/system/bin/ls", ["-l", "/lib/ld-linux-aarch64.so.1"]),
+                            ("/system/bin/toybox", ["ls", "-l",
+                                                    "/lib/ld-linux-aarch64.so.1"])):
+        argv = [str(proot), "-0", "-r", str(rootfs),
+                "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/system:/system",
+                "-w", "/", outil] + commande
+        try:
+            res = subprocess.run(argv, env=environ, capture_output=True,
+                                 text=True, timeout=15)
+            sortie = (res.stdout or "") + (res.stderr or "")
+            if res.returncode == 0 and sortie.strip():
+                resultats.append("%s: %s" % (outil, sortie.strip()[-400:]))
+                break
+        except (OSError, subprocess.SubprocessError):
+            continue
+    # Le chargeur est statique : l'exécuter directement teste le fichier lui-
+    # même, indépendamment de la résolution de PT_INTERP depuis bash.
+    argv_ld = [str(proot), "-0", "-r", str(rootfs),
+               "-b", "/dev", "-b", "/proc", "-b", "/sys",
+               "-w", "/", "/lib/ld-linux-aarch64.so.1", "--version"]
+    try:
+        res = subprocess.run(argv_ld, env=environ, capture_output=True,
+                             text=True, timeout=15)
+        sortie = (res.stdout or "") + (res.stderr or "")
+        resultats.append("chargeur direct: code=%s %s" % (
+            res.returncode, sortie.strip()[-300:]))
+    except (OSError, subprocess.SubprocessError) as exc:
+        resultats.append("chargeur direct: %s" % exc)
+    return " | ".join(resultats) or "(aucun outil invité disponible)"
+
+
 def _probe_rootfs_shell(exec_home: Path) -> bool:
-    """P180 — lance réellement bash dans le conteneur avant d'ouvrir l'iframe.
+    """P180/P181 — lance réellement bash dans le conteneur avant l'iframe.
 
     Un diagnostic de présence ne prouve pas qu'un ELF est exécutable. Ce test
     rejoue exactement l'argv du shell (proot, binds, PATH, LD_LIBRARY_PATH,
@@ -646,6 +734,15 @@ def _probe_rootfs_shell(exec_home: Path) -> bool:
         log.warning(message)
         _journal_direct("android_main", message, "WARNING")
         reussi, detail = tentative()
+    if not reussi:
+        env_detail = "LD_LIBRARY_PATH=%s LD_PRELOAD=%s PATH=%s" % (
+            os.environ.get("LD_LIBRARY_PATH", "(vide)"),
+            os.environ.get("LD_PRELOAD", "(vide)"),
+            os.environ.get("PATH", "(vide)"))
+        invite = _diagnose_invite(exec_home)
+        message = "P181 diagnostic invité : %s — %s" % (env_detail, invite)
+        log.error(message)
+        _journal_direct("android_main", message, "ERROR")
     message = "P180 preflight bash Debian : %s — %s" % (
         "OK" if reussi else "ECHEC", detail)
     (log.info if reussi else log.error)(message)
@@ -838,10 +935,11 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     # proot-distro peut avoir un chargeur glibc non exécutable (0644) : le test
     # réel ci-dessous corrige ce cas avant que l'iframe n'ouvre un shell.
     etat_shell = _diagnose_rootfs(exec_home)
-    if etat_shell["usr_bin_bash"] and not etat_shell["chargeur_x"]:
+    if etat_shell["present"]:
         corriges = _repair_rootfs_executables(
             exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs")
-        log.warning("P180 chmod loader après installation : %s", corriges)
+        if corriges:
+            log.warning("P181 réparation rootfs au démarrage : %s", corriges)
     _probe_rootfs_shell(exec_home)
     etat_shell = _diagnose_rootfs(exec_home)
     shell = "/usr/bin/bash" if etat_shell["usr_bin_bash"] else "/bin/bash"

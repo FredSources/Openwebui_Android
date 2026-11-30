@@ -443,3 +443,9 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       republiée le `2026-11-30T00:07:45Z`, `v0.0.81` toujours *Latest*,
       `v0.0.82_beta` inchangée, hashes et signature vérifiés ; validation
       appareil du pré-vol et du shell à confirmer
+- [ ] P181 : remplacer les deux liens `usrmerge` du chargeur glibc par des
+      fichiers ELF réels en 0755, balayage de tout `ld-linux*.so*`, diagnostic
+      depuis le conteneur (`toybox`/`ls` de `/system`, chargeur direct,
+      variables LD) — correctif de l'EACCES persistant malgré un chargeur
+      déjà exécutable côté hôte ; tests, garde-fou APK et publication à
+      valider

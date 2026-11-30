@@ -61,6 +61,8 @@ assert main.index('if not data:\n                    break') < main.index(
     'if session["backend"] == "pipe" and b"bash: " in data'), (
     'le filtrage doit être APRÈS le test d EOF')
 fm = (PROJ / 'src/open_webui/android_fm.py').read_text(encoding='utf-8')
+assert 'P164 : Shell root isol' in fm, (
+    'marqueur bytecode P164 exigé par check_apk.py : ne pas remplacer la docstring')
 assert "@app.post('/fm/ot/close')" in fm
 assert "'/api/terminals/' + sid" in fm
 assert "'DELETE'" in fm

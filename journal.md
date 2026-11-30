@@ -7011,3 +7011,27 @@ verts avec `.venv313/bin/python3`, `apply_patches.sh --check` reste à
 `0 appliqué(s), 50 déjà, 0 échec(s)` et `py_compile` passe sur tous les fichiers
 modifiés. Le contrôle grammatical du livrable Typst ne relève aucune faute de
 français dans la nouvelle section (seuls des termes techniques sont signalés).
+
+**Incident CI P183–P186 — 2026-11-30 08:53 UTC — marqueur bytecode P164 écrasé.**
+Le run CI `46383013299` a échoué en 6m20s au seul job « Vérification de la
+chaîne APK », sur les deux APK :
+`marqueur P164 absent de android_fm.pyc (correctif iframe/UMD non embarqué)`.
+La cause est une régression de notre documentation dans le code : la docstring
+de `fm_ot_terminal` était passée de `P164 : Shell root isolé dans une iframe ;
+ctor UMD pour xterm 6.` à `P164/P185 : Shell root en iframe, barre de touches
+façon Termux.`, ce qui supprimait la sous-chaîne exacte `P164 : Shell root isol`
+exigée par `check_apk.py`. Le contrôle a donc joué son rôle : il a détecté qu'un
+correctif historique n'était plus prouvable dans le bytecode livré, avant toute
+publication de release.
+
+Le libellé est restauré dans la source **et** dans
+`09-android_fm-shell-controls.patch` sous la forme
+`P164 : Shell root isolé dans une iframe ; P185 : barre Termux.` : le marqueur
+P164 est conservé à l'identique et la nouvelle finalité est documentée.
+`scripts/test_p183.py` exige désormais explicitement `P164 : Shell root isol`
+dans `android_fm.py`, et une compilation locale confirme que
+`P164 : Shell root isol`, `src="/fm/ot/terminal"` et
+`ctor(window.FitAddon,"FitAddon")` sont bien dans `android_fm.pyc`. Aucun
+contrôle n'est affaibli (règle utilisateur du 2026-11-08). La publication sera
+relancée sur un nouveau commit, avec le même tag `v0.0.82_ot_beta` recréé en
+prerelease.

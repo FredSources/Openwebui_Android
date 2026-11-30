@@ -5,7 +5,7 @@
      @app.get('/fm/ot/terminal')
      async def fm_ot_terminal(user=Depends(get_verified_user)):
 -        """P164 : Shell root isolé dans une iframe ; ctor UMD pour xterm 6."""
-+        """P164/P185 : Shell root en iframe, barre de touches façon Termux."""
++        """P164 : Shell root isolé dans une iframe ; P185 : barre Termux."""
          return _HTMLResponse("""<!doctype html><html lang="fr"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>Shell root</title><link rel="stylesheet" href="/static/xterm/xterm.css">

@@ -470,5 +470,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       réutilisation, route `/fm/ot/close`, barre de touches façon Termux
       (Esc/Ctrl/Alt/Tab/flèches/Home/End/PgUp/PgDn/Suppr/BS/|/~), boutons
       Ouvrir/Réouvrir/Fermer, *Effacer* retiré, ascenseur xterm visible et
-      anti-double-tap — `test_p183.py` et garde-fou APK P184 ; validation
-      appareil demandée après republication de la même prerelease
+      anti-double-tap — `test_p183.py` et garde-fou APK P184 ; incident CI
+      `46383013299` (marqueur bytecode P164 écrasé par la nouvelle docstring)
+      corrigé sans affaiblir le contrôle ; validation appareil demandée après
+      republication de la même prerelease

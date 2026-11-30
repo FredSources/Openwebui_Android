@@ -7167,3 +7167,30 @@ sources (`cmp` identique). Tests `test_p187.py` et `test_p188.py` verts ;
 `check_apk.py` vérifie `/fm/ot/key`, `id="otnav"`, `id="ot-key-show"`,
 `APT::Sandbox::Seccomp`, `deb.debian.org/debian trixie`, `heartbeat` et les
 boutons de défilement du frontend compilé.
+
+**Livraison P187–P189 — 2026-11-30 20:54 UTC — même prerelease republiée.**
+Le run CI `46509829021` est **vert** (≈ 6 min 30 s) : build frontend, APK debug +
+release, « Vérification de la chaîne APK » et « Release GitHub » compris. Le tag
+`v0.0.82_ot_beta` a été supprimé (`gh release delete --yes --cleanup-tag`) puis
+recréé en tag annoté sur `f1366a4` et poussé seul (`git push origin master
+v0.0.82_ot_beta` — jamais `--tags`). La release est publiée en `prerelease: true`
+le `2026-11-30T20:54:30Z` : `v0.0.81` reste *Latest* et `v0.0.82_beta` est
+inchangée (même date `2026-11-27T22:52:22Z`, mêmes assets).
+
+Assets téléchargés puis vérifiés :
+
+- debug `324261134` octets, SHA-256
+  `c993af497d7f5d6026ae3f15807328c2aac4b4b6b4ad89636f62c450901ec4e5` ;
+- release `313196161` octets, SHA-256
+  `57427762fa055ac7de630164460b05bc34fb5ddc9e850744956edf0e4bf184a2`.
+
+`scripts/check_apk.py` valide les deux APK (dont `id="otnav"`, `/fm/ot/key`,
+`APT::Sandbox::Seccomp`, `deb.debian.org/debian trixie` et `heartbeat`) ;
+`apksigner verify` confirme `CN=OpenWebUI Android, O=FredSources`. Les 30 tests
+`scripts/test_p*.py` et `apply_patches.sh --check` (54 déjà appliqués, 0 échec)
+passent.
+
+*À confirmer sur appareil* : `apt update` réel, défilement au doigt des deux
+terminaux, et stabilité du terminal natif sur une session longue. Utile en cas
+d'échec : les lignes `P187` de `serveur.log` (`P187 apt préparé`, `P187 faisceau
+CA reconstruit`), la sortie d'`apt update`, et le message exact du terminal natif.

@@ -490,6 +490,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] P189 : « Connection interrupted » du terminal natif — relais WebSocket sans
       délai de lecture (`sock_read=None`) et PING (`heartbeat=30`) —
       `38-routers__machines-ws-idle.patch`
+- [x] Livraison P187–P189 : même prerelease `v0.0.82_ot_beta` republiée le
+      `2026-11-30T20:54:30Z` (CI `46509829021` verte, tag annoté sur `f1366a4`),
+      `v0.0.81` toujours *Latest*, `v0.0.82_beta` inchangée ; debug `324261134`
+      octets, release `313196161` octets, `check_apk.py` et `apksigner` OK
 - [~] Validation appareil P187–P189 : `apt update` réel, défilement au doigt,
       terminal natif stable sur session longue — en attente des extraits de
       `serveur.log`

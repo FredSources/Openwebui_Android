@@ -37,7 +37,7 @@ sur `8889` ; les tests locaux utilisent exclusivement le port `8090`.
     P -->|"Authorization: Bearer + clé"| T["Open Terminal :8889"]
     T -->|"pty.openpty()"| R["proot"]
     R --> D["Debian trixie"]
-    D --> Wk["/root/work ↔ data/work"]
+    D --> Wk["/root/work et /root/storage (dans le rootfs)"]
   ```
 )
 
@@ -100,10 +100,12 @@ supprimée au premier démarrage.
 
 Le service désactive browser, desktop, agents et notebooks. Le shell est
 `/bin/bash -l` dans le rootfs ; les commandes passent par le même préfixe
-proot. Les seuls binds sont `/dev`, `/proc`, `/sys`, `resolv.conf` (quand il
-existe) et `data/work` vers `/root/work`. Les options `-R` et `-S` sont
-interdites : elles lieraient `$HOME`, donc tout `DATA_DIR`, exposant la base
-de données et les secrets dans le conteneur.
+proot. Depuis P194, les seuls binds sont `/dev`, `/proc` et `/sys` : les
+espaces de travail du conteneur (`/root/work`, `/root/storage`,
+`/workspace`, `/mnt/uploads`) vivent DANS le rootfs et ne sont plus bindés, et
+`resolv.conf` est copié dans le rootfs lors de l'installation. Les options `-R`
+et `-S` sont interdites : elles lieraient `$HOME`, donc tout `DATA_DIR`,
+exposant la base de données et les secrets dans le conteneur.
 
 = Interface et relais HTTP
 
@@ -148,7 +150,7 @@ lit dans `data/open-terminal-api.key`, ainsi que des en-têtes de session fixés
     inset: 6pt,
     table.header([*Action*], [*Contenu du marqueur*], [*Données utilisateur*]),
     [Réinitialiser l'environnement], [`environment`], [Conservé],
-    [Tout effacer], [`wipe-work`], [Supprimé avec `data/work`],
+    [Tout effacer], [`wipe-work`], [Supprimé avec `rootfs/root/work`],
   )
 )
 
@@ -162,15 +164,15 @@ confirmation explicite.
 = Volume exécutable et désinstallation (P167)
 
 #figure(
-  caption: [Deux racines distinctes : données persistantes et volume exécutable.],
+  caption: [Trois espaces distincts depuis P194 : configuration applicative, volume exécutable, données du conteneur.],
   table(
     columns: (27fr, 39fr, 34fr),
     inset: 6pt,
     table.header([*Racine*], [*Contenu*], [*Cycle de vie*]),
-    [`getExternalFilesDir()`], [Base, configuration, `data/work`],
-      [Conservé aux mises à jour],
-    [`getFilesDir()`], [`proot`, libs, rootfs, état proot-distro],
+    [`getFilesDir()/minidebian`], [`proot`, libs, loader, assets],
       [Exécutable, effacé à la désinstallation],
+    [`getFilesDir()/…/minidebian/rootfs`], [Rootfs, état proot-distro, `/root/work`, `/root/storage`],
+      [DONNÉES du conteneur (P194) ; `work` conservé par `environment`, effacé par `wipe-work`],
   )
 )
 
@@ -184,13 +186,11 @@ ce volume soit *effacé lors de la désinstallation* : Android nettoie
 automatiquement `getFilesDir()` du paquet, sans script ni permission
 supplémentaire.
 
-`android_main.py` reçoit les deux chemins via `start_server(dataHome,
-getFilesDir())`. `XDG_DATA_HOME` pointe sur le volume interne afin que le
-rootfs extrait par proot-distro y réside également — sans quoi les
-`/bin/bash` du conteneur resteraient sous un montage `noexec`. Les deux
-réinitialisations conservent leur sémantique : `environment` reconstruit le
-conteneur interne en gardant `data/work`, `wipe-work` supprime aussi
-`data/work`.
+Depuis P194 (confinement), le WORK et le STORAGE vivent DANS le rootfs
+(`rootfs/root/work`, `rootfs/root/storage`) : plus aucun dossier externe
+(`getExternalFilesDir`, `$HOME`, `DATA_DIR`) n'est lié dans le conteneur. La
+purge `environment` reconstruit le rootfs en conservant `rootfs/root/work`,
+alors que `wipe-work` supprime le rootfs entier, y compris `/root/work`.
 
 = Exécutabilité et retour d'action (P168)
 
@@ -215,7 +215,15 @@ avant l'extinction.
 
 = Stockage visible et rafraîchissement (P169)
 
-Un dossier `storage` est créé sous `Android/data/org.openwebui.android/files/minidebian/storage` : il est visible dans le gestionnaire de fichiers et monté dans le conteneur en `/root/storage` par un bind explicite. Les fichiers que l'utilisateur y dépose persistent et sont accessibles depuis le shell root. Les binaires restent dans `getFilesDir()` (interne, exécutable) : le stockage visible n'est jamais utilisé pour exécuter `proot`, qui échouerait sous `noexec`.
+Depuis P194 (confinement), le stockage de données vit DANS le rootfs
+mini-Debian :
+`getFilesDir()/proot-distro/containers/minidebian/rootfs/root/storage`.
+C'est le `/root/storage` vu nativement par le shell root — aucun dossier
+externe n'est monté dans le conteneur. Le dossier est exposé au navigateur de
+fichiers via un `DocumentsProvider` SAF et les fichiers déposés persistent et
+sont accessibles depuis le shell root. Les binaires restent dans
+`getFilesDir()/minidebian` (interne, exécutable) : le stockage de données
+n'est jamais utilisé pour exécuter `proot`, qui échouerait sous `noexec`.
 
 L'onglet « Moteur de recherche » a un bouton *Actualiser* qui recharge l'iframe SearXNG avec un cache-buster, et « Redémarrer l'application » restaure la dernière page `/fm` visitée. L'état des services est désormais déduit du port réellement à l'écoute (8888/8889), ce qui évite l'affichage « service arrêté — démarrez-le dans l'onglet Service » alors que le service répond. Le marqueur `P167/P168/P169 exécution refusée` est écrit directement dans `serveur.log`, même sans handler fichier sur le logger `open_terminal`.
 
@@ -233,9 +241,11 @@ exigerait 33+ et ferait échouer la release GitHub (P174). Placer seulement
 toujours exécutés depuis l'espace de l'application.
 
 Comme Termux, l'application n'écrit pas dans un dossier public : elle expose
-`getExternalFilesDir(null)/minidebian/storage` au navigateur de fichiers via un
-`DocumentsProvider` SAF intitulé « openwebui » (commentaire « stockage sheel »). Le service Python
-utilise le même chemin et le monte dans le conteneur en `/root/storage`. Les
+le storage du rootfs (`getFilesDir()/proot-distro/containers/minidebian/rootfs/root/storage`)
+au navigateur de fichiers via un `DocumentsProvider` SAF intitulé
+« openwebui » (commentaire « stockage sheel »). Depuis P194, il n'y a plus
+aucun bind externe : le service Python utilise le même chemin et c'est le
+`/root/storage` natif du conteneur. Les
 fichiers déposés là sont visibles dans le navigateur et depuis le shell. Le
 service Open Terminal démarre avant Open WebUI et la connexion machine locale
 reste désactivée jusqu'à l'ouverture effective du port 8889 : la ligne
@@ -257,7 +267,11 @@ P164/P165/P166/P167/P168/P169 dans `android_fm.pyc` et les marqueurs
 P166/P167/P168/P169 dans `open_terminal/main.pyc`. Il exige aussi
 `OPENWEBUI_ANDROID_EXEC_HOME` et `OPENWEBUI_ANDROID_STORAGE` dans
 `android_main.pyc`, `getFilesDir` dans les `classes.dex` et la taille maximale
-du rootfs. Aucun
+du rootfs. Depuis P194, `test_p194.py` contrôle le confinement API du Open
+Terminal (404 hors rootfs, `..` bloqués, symlinks, écritures réelles dans le
+rootfs) ; la suite complète `test_p124.py`… `test_p194.py` + `test_fm.py`
+passe (36 scripts) et `check_apk.py` n'exige aucun chemin de bind extérieur.
+Aucun
 serveur de test ne doit écouter sur `8080` : seule la fenêtre `8090` est
 autorisée pour les tests locaux.
 

@@ -1476,8 +1476,10 @@ Le service tourne sur `127.0.0.1:8889`, lancé en thread daemon après la
 disponibilité d'Open WebUI, comme SearXNG sur `8888`. La clé API est générée
 une seule fois dans `data/open-terminal-api.key` (mode `0600`) et la connexion
 machine `embedded-open-terminal` est forcée dans `machines.connections`. Les
-commandes et le shell interactif passent par des binds explicites vers
-`/root/work` ; les options `-R`/`-S` sont proscrites car elles lieraient
+commandes et le shell interactif : depuis P194, les espaces du conteneur
+(`/root/work`, `/root/storage`) vivent DANS le rootfs ; le préfixe proot ne
+porte que les binds système `/dev`, `/proc`, `/sys`. Les options `-R`/`-S`
+sont proscrites car elles lieraient
 `$HOME`, donc le répertoire de données et ses secrets. Trois patchs de
 compatibilité Chaquopy évitent les imports indisponibles (`grp`, `pwd`,
 `watchfiles`) et l'absence de `dist-info` du paquet Open Terminal.
@@ -1719,15 +1721,17 @@ l'application. `service_control("restart")` attend la libération du port puis
 son ouverture effective avant d'afficher le résultat, et `_ot_actif` est remis
 à `False` dans un `finally` pour ne pas figer l'état après une erreur.
 
-Un dossier `minidebian/storage` est créé côté Java sous le répertoire externe
-de l'application (`getExternalFilesDir()`), puis monté dans le conteneur en
-`/root/storage` par un bind explicite. Il est exposé au navigateur de fichiers
-par le fournisseur SAF ajouté en P173. Les binaires restent dans `getFilesDir()`
-(interne, exécutable) : le stockage de données ne doit jamais être confondu
-avec le volume d'exécution, sinon `proot` retomberait sous `noexec`. Suivant
-Termux (`TermuxInstaller.java`), les droits des binaires extraits sont posés
-avec `Os.chmod(..., 0700)` — et non plus seulement
-`setExecutable(true, false)` — au premier démarrage et à chaque redémarrage.
+Depuis P194 (confinement), plus aucun dossier externe n'est lié au conteneur :
+le « storage » de données vit DANS le rootfs mini-Debian
+(`getFilesDir()/proot-distro/containers/minidebian/rootfs/root/storage`), le
+même `/root/storage` vu nativement par le shell root. Il est exposé au
+navigateur de fichiers par le fournisseur SAF ajouté en P173. Les binaires
+restent dans `getFilesDir()/minidebian` (interne, exécutable) : le stockage de
+données ne doit jamais être confondu avec le volume d'exécution, sinon `proot`
+retomberait sous `noexec`. Suivant Termux (`TermuxInstaller.java`), les droits
+des binaires extraits sont posés avec `Os.chmod(..., 0700)` — et non plus
+seulement `setExecutable(true, false)` — au premier démarrage et à chaque
+redémarrage.
 
 Depuis P168, le logger `open_terminal` n'a pas de handler fichier : le refus
 d'exécution est journalisé directement dans `serveur.log` via
@@ -1764,11 +1768,12 @@ exécutable interne.
 À la demande de l'utilisateur, qui voit apparaître un dossier visible quand il
 lance Termux ou Acode, le storage est exposé exactement comme Termux : un
 `DocumentsProvider` SAF (`MiniDebianDocumentsProvider`, authority
-`org.openwebui.android.minidebian.documents`) publie
-`getExternalFilesDir(null)/minidebian/storage` dans le navigateur de fichiers.
+`org.openwebui.android.minidebian.documents`) publie, dans le navigateur de
+fichiers, le storage DANS le rootfs :
+`getFilesDir()/proot-distro/containers/minidebian/rootfs/root/storage` (P194).
 Aucun dossier public legacy n'est créé et aucun marqueur de chemin n'est
-nécessaire : Java et Python utilisent le même emplacement. Le conteneur monte
-toujours ce dossier en `/root/storage` par un bind explicite.
+nécessaire : Java et Python utilisent le même emplacement, qui EST
+`/root/storage` vu nativement par le conteneur — plus aucun bind externe.
 
 Enfin, Open WebUI préchargeait les specs des tool servers (`machines.connections`
 → `127.0.0.1:8889/openapi.json`) avant que le service Open Terminal ne soit
@@ -1826,7 +1831,7 @@ confirmer le redémarrage.
 
 Le root SAF est affiché sous le nom « openwebui » avec le commentaire
 « stockage sheel », comme demandé ; seul le libellé change, pas le chemin
-physique `minidebian/storage`.
+physique `rootfs/root/storage` (P194).
 
 = Shell pipe : temporaire proot et WebSocket du relais (P176/P177)
 
@@ -1887,8 +1892,9 @@ laisse un conteneur vide. L'archive étant embarquée, l'extraction utilise
 son nombre d'entrées, la cible de `/bin`, `/bin/bash`, `/usr/bin/bash`,
 `/usr/bin/git` et l'archive. Un conteneur sans bash est reconstruit depuis
 `rootfs.tar.xz`, et le shell emploie `/usr/bin/bash` (chemin réel du Debian
-trixie glibc) quand il existe. Les binds restent explicites
-(`-b <work>:/root/work`, `-w /root/work`, jamais `-R`/`-S`).
+trixie glibc) quand il existe. Depuis P194, les binds restent uniquement
+systèmes (`-b /dev`, `-b /proc`, `-b /sys`) et l'espace de travail est natif
+(`-w /root/work` dans le rootfs, jamais `-R`/`-S`).
 
 Enfin, proot sortait avec le code 1 dès la fin de la première commande, ce qui
 faisait croire au relais que le shell était mort. L'option `--kill-on-exit` est
@@ -2245,3 +2251,41 @@ HTML rendu : la route `GET /fm/ot/key` (utilisateur vérifié) la renvoie à la
 demande (`Cache-Control: no-store`) et les boutons *Afficher* / *Copier* la
 manipulent côté navigateur. Chemin de saisie : *Open WebUI → Admin → Paramètres
 → Intégrations → Machines → bouton `+`*, nom `Mini Debian (local)`.
+
+= Confinement du terminal dans le rootfs (P194)
+
+Le « Open Terminal » Lambda (canal `POST /execute` + `GET /files/list`) doit
+rester à l'intérieur du filesystem du mini-Debian : impossible d'en sortir via
+l'API (un dossier hôte répond 404, la racine est la racine du rootfs). Avant
+P194, `/root/work` et `/root/storage` étaient bindés depuis l'extérieur
+(respectivement `data/work` et le stockage SAF sous `/storage/emulated/0`) :
+le conteneur pointait donc vers des données de l'hôte, hors de son rootfs.
+
+Depuis P194, *work et storage vivent DANS le rootfs* :
+
+- `getFilesDir()/proot-distro/containers/minidebian/rootfs/root/work` — le
+  WORK, conservé par « Réinitialiser l'environnement », effacé par « Tout
+  effacer » (avec le rootfs entier) ;
+- `getFilesDir()/proot-distro/containers/minidebian/rootfs/root/storage` — le
+  storage SAF, vu nativement `/root/storage` par le shell root ;
+- espaces supplémentaires du conteneur : `/workspace` et `/mnt/uploads`
+  (1777) dans le rootfs ; `resolv.conf` copié dans
+  `rootfs/etc/resolv.conf` après installation ;
+- le proot ne reçoit *aucun bind extérieur* : uniquement `/dev`, `/proc`,
+  `/sys` (les binds `work`/`resolv`/`storage` ne sont posés *que* si le chemin
+  est déjà dans le rootfs, garde-fou `_dans_rootfs` du runner) ;
+- l'API fichiers est ancrée sur `OPENWEBUI_ANDROID_FS_HOME` (racine du rootfs) :
+  `resolve_path` est le goulot unique de confinement, `_android_confiné`
+  distingue la forme hôte (symlinks rejetés hors racine) de la forme invitée
+  (`/data` → racine → 404) ;
+- Java (`MiniDebianStorage`, provider SAF et fallback `MainActivity`) pointe le
+  même chemin rootfs : cohérence Python/Java maintenue, plus aucun
+  `getExternalFilesDir`.
+
+Côté tests, `test_p194.py` (24 cas) couvre le confinement API : dossiers hôte
+inexistants (404), positions de `..`, symlinks bloqués, workspace 1777, écritures
+réelles dans le rootfs, filesystem mono-racine. La suite complète
+`test_p124.py`… `test_p194.py` + `test_fm.py` passe (36 scripts), `check_apk.py`
+exige `OPENWEBUI_ANDROID_STORAGE` dans `android_main.pyc`, et
+`apply_patches.sh --check` reconstruit `src/open_webui` à l'identique depuis
+les patchs (mécanisme P193 étendu au texte d'onglet Service).

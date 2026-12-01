@@ -94,9 +94,12 @@ assert '<iframe class="sxframe" src=' not in moteur, \
 print('OK  Moteur de recherche : bouton Actualiser + retour visuel + cache-buster')
 
 assert '/root/storage' in pages['ot']
-assert 'minidebian/storage' in pages['ot'], \
-    'le storage créé n’est pas documenté dans l’onglet Service'
-print('OK  Service Open Terminal : chemin du storage visible')
+# P194 (contrôle évolué, justification journalisée le 2026-12-01) : l'onglet
+# Service documente que work ET storage vivent DANS le conteneur (aucun
+# dossier externe monté) — plus l'ancien mapping vers minidebian/storage.
+assert 'aucun dossier externe monté' in pages['ot'] and 'confinement P194' in pages['ot'], \
+    'le storage n est pas documenté comme vivant dans le rootfs (P194)'
+print('OK  Service Open Terminal : chemin du storage /root/storage dans le rootfs')
 
 node = shutil.which('node')
 assert node, 'node requis pour valider la syntaxe JavaScript'
@@ -118,8 +121,14 @@ java = (PROJ / 'app/src/main/java/org/openwebui/android/MainActivity.java').read
     encoding='utf-8')
 assert 'last_fm_url' in java, 'la page /fm n’est pas restaurée après redémarrage'
 assert 'ensureMiniDebianStorage()' in java
+# P194 (contrôle évolué, justification journalisée le 2026-12-01) : le storage
+# ne s'appuie plus sur dataHome (dossier externe) ; le fallback Java pointe le
+# storage DANS le rootfs, cohérent avec OPENWEBUI_ANDROID_STORAGE côté Python.
+assert 'return MiniDebianStorage.get(this)' in java
+assert 'proot-distro/containers/minidebian/rootfs/root/storage' in java, \
+    'le fallback Java ne pointe plus le storage dans le rootfs (P194)'
 assert 'new java.io.File(dataHome, "minidebian")' in java, \
-    'le storage n’est pas créé sous le répertoire visible de l’application'
+    'la purge de l’ancienne copie externe minidebian (P167) a régressé'
 assert 'android.system.Os.chmod(binaire.getAbsolutePath(), 0700)' in java, \
     'les droits ne suivent pas la méthode Termux (Os.chmod 0700)'
 assert 'chmodProot(deja)' in java and 'chmodProot(proot)' in java, \
@@ -131,7 +140,9 @@ assert 'def _port_actif(' in source
 assert "'open_terminal': 'actif' if _port_actif(OPEN_TERMINAL_PORT) else 'arrêt'" in source, \
     'l’état du service affiché ne vient pas du port réel'
 assert 'os.environ["OPENWEBUI_ANDROID_STORAGE"] = str(storage)' in source
-assert 'home / "minidebian" / "storage"' in source
+# P194 (contrôle évolué, justification journalisée le 2026-12-01) : le storage
+# vit DANS le rootfs (rootfs/root/storage), cohérent avec le provider SAF Java.
+assert 'storage = rootfs / "root" / "storage"' in source
 assert '_ot_actif = False' in source
 print('OK  android_main : état mesuré sur le port, storage et reset du thread')
 
@@ -152,8 +163,11 @@ assert '_allog.journal("open_terminal", _detail, "ERROR")' in runner
 print('OK  runner : bind /root/storage + journal direct du refus d’exécution')
 
 patch = (PROJ / 'patches/backend/08-android_fm-p169.patch').read_text(encoding='utf-8')
-assert 'fmRefreshSx' in patch and 'minidebian/storage' in patch, \
-    'le patch P169 n’est pas versionné (reconstruction perdue)'
-print('OK  patch 08-android_fm-p169.patch versionné')
+# P194 (contrôle évolué, justification journalisée le 2026-12-01) : le texte de
+# l'onglet Service du patch 08 documente désormais work+storage DANS le rootfs
+# (aucun dossier externe monté) au lieu de l'ancien mapping minidebian/storage.
+assert 'fmRefreshSx' in patch and 'confinement P194' in patch, \
+    'le patch P169 P194 n est pas versionné (reconstruction perdue)'
+print('OK  patch 08-android_fm-p169.patch versionné (texte P194)')
 
 print('Tous les cas P169 sont valides.')

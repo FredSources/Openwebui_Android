@@ -37,18 +37,25 @@ assert 'minidebian-storage.path' not in java, \
     'le marqueur de chemin P171 doit être supprimé'
 
 util = (java_dir / 'MiniDebianStorage.java').read_text(encoding='utf-8')
-assert 'context.getExternalFilesDir(null)' in util
-assert 'new File(new File(home, "minidebian"), "storage")' in util
+# P194 (contrôle évolué, justification journalisée le 2026-12-01) : le storage
+# ne vit PLUS sous le dossier externe (getExternalFilesDir) — il est posé DANS
+# le rootfs du conteneur (getFilesDir()/proot-distro/.../rootfs/root/storage),
+# le même chemin que celui que Python sert via OPENWEBUI_ANDROID_STORAGE.
+assert 'getExternalFilesDir(' not in util, \
+    'retour au dossier externe : le confinement P194 est cassé'
+assert '"proot-distro/containers/minidebian/rootfs"' in util, \
+    'l utilitaire SAF ne pointe plus la racine du rootfs (P194)'
+assert 'new File(new File(rootfs, "root"), "storage")' in util
 provider = (java_dir / 'MiniDebianDocumentsProvider.java').read_text(encoding='utf-8')
 assert 'extends DocumentsProvider' in provider
 assert 'MiniDebianStorage.get(getContext())' in provider
 assert 'Root.FLAG_SUPPORTS_CREATE' in provider
 assert 'isInside(file, base)' in provider, \
     'le fournisseur doit refuser les doc ids hors du storage'
-print('OK  Java : utilitaire SAF + provider + chmod 0700 conservé')
+print('OK  Java : utilitaire SAF (storage dans le rootfs P194) + provider + chmod 0700 conservé')
 
 source = (PROJ / 'app/src/main/python/android_main.py').read_text(encoding='utf-8')
-assert 'storage = home / "minidebian" / "storage"' in source, \
+assert 'storage = rootfs / "root" / "storage"' in source, \
     'le Python n utilise pas le même chemin que le provider SAF'
 assert 'minidebian-storage.path' not in source
 assert 'os.environ["OPENWEBUI_ANDROID_STORAGE"] = str(storage)' in source

@@ -21,10 +21,13 @@ import java.util.LinkedList;
  * P173 — fournisseur SAF exposant le storage du mini-Debian aux navigateurs
  * de fichiers, comme TermuxDocumentsProvider expose $HOME pour Termux.
  *
- * Le root est `getExternalFilesDir(null)/minidebian/storage`, le même dossier
- * que celui monté en /root/storage dans le conteneur. Il n'y a donc aucun
- * chemin à traduire depuis une URI SAF : le fournisseur sert directement des
- * fichiers réels, et Python utilise le même chemin via OPENWEBUI_ANDROID_STORAGE.
+ * P194 (confinement) — le root est
+ * `getFilesDir()/proot-distro/containers/minidebian/rootfs/root/storage`,
+ * c'est-à-dire le `/root/storage` NATIF du conteneur : aucun dossier externe
+ * n'est monté (ni $HOME ni DATA_DIR) et rien ne peut sortir du rootfs. Il n'y
+ * a donc aucun chemin à traduire depuis une URI SAF : le fournisseur sert
+ * directement des fichiers réels, et Python utilise le même chemin via
+ * OPENWEBUI_ANDROID_STORAGE.
  */
 public class MiniDebianDocumentsProvider extends DocumentsProvider {
 

@@ -6,14 +6,17 @@ import java.io.File;
 import java.io.FileWriter;
 
 /**
- * P173 — emplacement unique du « storage » du mini-Debian.
+ * P173/P194 — emplacement unique du « storage » du mini-Debian.
  *
- * Les binaires et le rootfs restent dans getFilesDir() (volume interne, seul
- * utilisable pour l'exécution). Les DONNÉES restent ici, dans
- * getExternalFilesDir(null)/minidebian/storage : ce chemin est à la fois
- * monté dans le conteneur en /root/storage et exposé au navigateur de
- * fichiers via {@link MiniDebianDocumentsProvider} (Storage Access Framework),
- * exactement comme Termux expose son $HOME.
+ * P194 (confinement) : les BINAIRES (proot, loader) et le ROOTFS restent dans
+ * getFilesDir() (volume interne, seul utilisable pour l'exécution), mais le
+ * stockage de DONNÉES vit lui aussi DANS le rootfs du conteneur :
+ * getFilesDir()/proot-distro/containers/minidebian/rootfs/root/storage.
+ * C'est le fichier `/root/storage` vu NATIVEMENT par le shell root : aucun
+ * dossier externe (`getExternalFilesDir`, $HOME, DATA_DIR) n'est monté dans
+ * le conteneur. Le même dossier est exposé au navigateur de fichiers via
+ * {@link MiniDebianDocumentsProvider} (Storage Access Framework), exactement
+ * comme Termux expose son $HOME.
  */
 public final class MiniDebianStorage {
 
@@ -21,16 +24,15 @@ public final class MiniDebianStorage {
     }
 
     public static File get(Context context) {
-        File externe = null;
+        // P194 — racine du rootfs posé par Python sous getFilesDir().
+        File rootfs = new File(context.getFilesDir(),
+                "proot-distro/containers/minidebian/rootfs");
+        File storage = new File(new File(rootfs, "root"), "storage");
         try {
-            externe = context.getExternalFilesDir(null);
+            storage.mkdirs();
         } catch (Exception ignore) {
-            // repli sur la mémoire interne si le volume externe est indisponible
+            // le storage reste utilisable si un parent ne peut pas être créé
         }
-        File home = (externe != null) ? externe : context.getFilesDir();
-        File storage = new File(new File(home, "minidebian"), "storage");
-        storage.mkdirs();
-        new File(storage, "work").mkdirs();
 
         File notice = new File(storage, "LISEZ-MOI.txt");
         if (!notice.exists()) {
@@ -39,7 +41,8 @@ public final class MiniDebianStorage {
                         + "\n"
                         + "Ce dossier est exposé dans le navigateur de fichiers via\n"
                         + "OpenWebUI Android > Mini Debian (Storage Access Framework).\n"
-                        + "Dans le shell root, il est monté en /root/storage.\n"
+                        + "Dans le shell root, il EST /root/storage (natif dans le\n"
+                        + "conteneur mini-Debian, aucun dossier externe monté).\n"
                         + "Les fichiers déposés ici sont visibles des deux côtés.\n"
                         + "\n"
                         + "Binaires et rootfs (non modifiables ici) :\n"

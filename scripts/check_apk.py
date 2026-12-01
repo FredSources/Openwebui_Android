@@ -281,8 +281,9 @@ def check_apk(apk: pathlib.Path) -> None:
                                 f"open_terminal/main.pyc (diagnostic errno non embarqué)")
                         # P169 — Errno 13 sans ligne de diagnostic sur l'appareil :
                         # le logger open_terminal n'a pas de handler fichier.
-                        # Le journal direct et le bind /root/storage doivent
-                        # être compilés dans l'APK, pas seulement dans les patchs.
+                        # Le journal direct et le storage /root/storage (natif
+                        # dans le rootfs depuis P194) doivent être compilés dans
+                        # l'APK, pas seulement dans les patchs.
                         if ot_pyc and not any(b"P169" in o for o in ot_pyc):
                             err(f"{label} : marqueur P169 absent de "
                                 f"open_terminal/main.pyc (diagnostic direct absent)")
@@ -367,7 +368,7 @@ def check_apk(apk: pathlib.Path) -> None:
                         if am_pyc and not any(
                                 b"OPENWEBUI_ANDROID_STORAGE" in o for o in am_pyc):
                             err(f"{label} : stockage mini-Debian absent de "
-                                f"android_main.pyc (/root/storage non monté)")
+                                f"android_main.pyc (storage rootfs/root absent)")
                         # P189 — relais WebSocket du terminal : sans la
                         # désactivation du délai de lecture, une session muette
                         # est fermée au bout de 300 s et le client affiche

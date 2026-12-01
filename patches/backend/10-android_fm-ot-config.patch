@@ -35,7 +35,7 @@
                          page = (
                              sous_onglets
 @@ -1024,6 +1051,22 @@
-                             + '<code>minidebian/storage</code> (visible dans le '
+                             + 'monté — confinement P194). <code>/root/storage</code> est visible '
                              + 'navigateur via SAF). Les binaires restent dans '
                              + 'le stockage interne de l’application.</p>'
 +                            # P187 — valeurs à reporter dans l'admin Open WebUI,

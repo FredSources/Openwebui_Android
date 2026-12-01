@@ -1,0 +1,217 @@
+diff -ruN b/open_terminal/dependencies.py a/open_terminal/dependencies.py
+--- b/open_terminal/dependencies.py	2026-11-27 23:32:40.475286781 +0000
++++ a/open_terminal/dependencies.py	2026-12-01 16:57:06.903611783 +0000
+@@ -1,4 +1,5 @@
+ import hmac
++import os
+ from typing import Optional
+ 
+ from fastapi import Depends, HTTPException, Request
+@@ -36,9 +37,15 @@
+ 
+     Multi-user mode requires ``X-User-Id`` to select the user's workspace.
+     Otherwise returns a plain ``UserFS`` using stdlib.
++
++    Android (P194) : la « home » est ancrée DANS le rootfs minidebian
++    (``OPENWEBUI_ANDROID_FS_HOME`` = racine de l'invité côté hôte). L'API
++    fichiers (directory/read/write/…), la session cwd et le navigateur de
++    fichiers résolvent alors exclusivement sous le rootfs : impossible de
++    sortir de minidebian vers le FS hôte.
+     """
+     if not MULTI_USER:
+-        return UserFS()
++        return UserFS(home=os.environ.get("OPENWEBUI_ANDROID_FS_HOME"))
+     user_id = request.headers.get("x-user-id")
+     if not user_id:
+         raise HTTPException(status_code=400, detail="X-User-Id is required in multi-user mode")
+Binary files b/open_terminal/utils/__pycache__/fs.cpython-313.pyc and a/open_terminal/utils/__pycache__/fs.cpython-313.pyc differ
+diff -ruN b/open_terminal/utils/fs.py a/open_terminal/utils/fs.py
+--- b/open_terminal/utils/fs.py	2026-11-27 23:32:40.491286781 +0000
++++ a/open_terminal/utils/fs.py	2026-12-01 17:02:53.726317385 +0000
+@@ -158,6 +158,81 @@
+     def __init__(self, username: str | None = None, home: str | None = None):
+         self.username = username
+         self.home = home or os.getcwd()
++        # P194 — confinement Android : l'API fichiers ne doit JAMAIS sortir
++        # du rootfs minidebian. Actif uniquement quand l'app a ancré la home
++        # DANS le rootfs (OPENWEBUI_ANDROID_FS_HOME sous
++        # OPENWEBUI_ANDROID_ROOTFS) ; hors Android, comportement amont.
++        self._android_root = ""
++        try:
++            _racine = (os.environ.get("OPENWEBUI_ANDROID_ROOTFS") or "").rstrip(os.sep)
++            if _racine and os.environ.get("OPENWEBUI_ANDROID_FS_HOME"):
++                _rr = os.path.realpath(_racine)
++                if os.path.commonpath([os.path.realpath(self.home), _rr]) == _rr:
++                    self._android_root = _rr
++        except (OSError, ValueError):
++            self._android_root = ""
++
++    def _android_confiné(self, chemin_vu: str) -> str:
++        """P194 — résout *chemin_vu* en chemin hôte sous le rootfs minidebian.
++
++        Deux formes en entrée, une seule garantie (jamais de sortie) :
++
++        * forme HÔTE (déjà sous ``<rootfs>``, cas de la home, des cwd de
++          session, des chemins relatifs) : conservée telle quelle, rejetée si
++          un lien symbolique ABSOLU la ramènerait hors du rootfs ;
++        * forme INVITÉE (``/root/work``, ``/data``…) : ancrée dans le rootfs —
++          ``/data`` → ``<rootfs>/data`` (inexistant → 404 côté API, jamais la
++          racine réelle de l'appareil). Les liens symboliques de l'invité sont
++          suivis DANS la racine (un lien ``/…`` absolu d'un rootfs pointe sur
++          sa propre racine, pas sur l'hôte).
++
++        Hors Android (``_android_root`` vide) : comportement amont inchangé.
++        """
++        if not self._android_root:
++            return chemin_vu
++        racine = os.path.realpath(self._android_root).rstrip(os.sep)
++        chemin = os.path.normpath(chemin_vu or "/")
++
++        def _sous_racine(p: str) -> bool:
++            return p == racine or p.startswith(racine + os.sep)
++
++        # Forme HÔTE : déjà dans le rootfs → retour sans re-mapper.
++        if _sous_racine(chemin):
++            reel = os.path.realpath(chemin)
++            if not _sous_racine(reel):
++                raise PermissionError(
++                    f"Access denied: {os.path.abspath(chemin_vu)} leaves the mini-Debian rootfs"
++                )
++            return chemin
++
++        # Forme INVITÉE (racine logique = / du conteneur) : ancrage sous rootfs.
++        courante = racine
++        for part in chemin.split(os.sep):
++            if part in ("", "."):
++                continue
++            if part == "..":
++                courante = os.path.dirname(courante)
++                if not _sous_racine(courante):
++                    raise PermissionError(
++                        f"Access denied: {os.path.abspath(chemin_vu)} is outside the mini-Debian rootfs"
++                    )
++                continue
++            courante = os.path.join(courante, part)
++            try:
++                if os.path.islink(courante):
++                    cible = os.readlink(courante)
++                    if cible.startswith(os.sep):
++                        courante = os.path.join(racine, cible.lstrip(os.sep))
++                    else:
++                        courante = os.path.join(os.path.dirname(courante), cible)
++            except OSError:
++                pass
++        cible = os.path.abspath(courante)
++        if not _sous_racine(cible):
++            raise PermissionError(
++                f"Access denied: {os.path.abspath(chemin_vu)} is outside the mini-Debian rootfs"
++            )
++        return cible
+ 
+     # ------------------------------------------------------------------
+     # Path resolution
+@@ -174,6 +249,9 @@
+         In multi-user mode, paths under ``/home/user`` (the server process's
+         default home) are automatically rewritten to the provisioned user's
+         home directory, since LLMs often hardcode that path.
++
++        Android (P194) : le résultat est ancré DANS le rootfs minidebian —
++        jamais de sortie vers le filesystem hôte.
+         """
+         if os.path.isabs(path):
+             # Swap /home/user (and /home/usr, a common LLM hallucination)
+@@ -186,15 +264,24 @@
+                     elif path.startswith(prefix + "/"):
+                         path = self.home + path[len(prefix):]
+                         break
+-            return os.path.normpath(path)
+-        return os.path.normpath(os.path.join(cwd or self.home, path))
++            return self._android_confiné(os.path.normpath(path))
++        return self._android_confiné(os.path.normpath(os.path.join(cwd or self.home, path)))
+ 
+     # ------------------------------------------------------------------
+     # Path validation
+     # ------------------------------------------------------------------
+ 
+     def is_path_allowed(self, path: str) -> bool:
+-        """Return *False* if *path* is inside another user's home directory."""
++        """Return *False* if *path* is inside another user's home directory.
++
++        Android (P194) : filet de sécurité du confinement minidebian — le
++        chemin ne doit jamais sortir du rootfs quand l'API est ancrée dedans.
++        """
++        if self._android_root:
++            try:
++                self._android_confiné(str(path))
++            except PermissionError:
++                return False
+         if not self.username:
+             return True
+         resolved = os.path.abspath(path)
+diff -ruN b/open_terminal/utils/runner.py a/open_terminal/utils/runner.py
+--- b/open_terminal/utils/runner.py	2026-12-01 16:56:19.771611780 +0000
++++ a/open_terminal/utils/runner.py	2026-12-01 16:57:06.915611783 +0000
+@@ -19,11 +19,31 @@
+ _ANDROID_STORAGE = os.environ.get("OPENWEBUI_ANDROID_STORAGE", "")
+ 
+ 
++def _dans_rootfs(chemin: str) -> bool:
++    """P194 — *chemin* (source d'un bind proposé) vit-il DANS le rootfs ?
++
++    Si oui, aucun bind n'est ajouté : l'invité voit le contenu nativement
++    (rootfs/root/work → /root/work, rootfs/etc/resolv.conf → /etc/resolv.conf,
++    rootfs/root/storage → /root/storage). Un self-bind créerait de toute
++    façon un point d'entrée depuis l'extérieur du conteneur.
++    """
++    try:
++        reel = os.path.realpath(chemin or "")
++        racine = os.path.realpath(_ANDROID_ROOTFS).rstrip(os.sep)
++    except OSError:
++        return False
++    return reel == racine or reel.startswith(racine + os.sep)
++
++
+ def android_proot_prefix() -> list[str]:
+     """Argv proot à préfixer, ou [] hors Android.
+ 
+     Uniquement des binds explicites : jamais -R/-S, qui lieraient $HOME et
+     donc tout DATA_DIR (base de données, secrets, clé API) dans le conteneur.
++
++    P194 — confinement : quand le work, le storage et resolv.conf vivent DANS
++    le rootfs (racine de l'invité), le proot ne lie AUCUN chemin hôte
++    ($HOME ni DATA_DIR) ; bastion /dev /proc /sys uniquement.
+     """
+     if not (_ANDROID_PROOT and _ANDROID_ROOTFS and _ANDROID_WORK):
+         return []
+@@ -73,19 +93,27 @@
+         _ANDROID_PROOT, "--change-id=0:0", "--link2symlink", "--sysvipc", "-L",
+         "-r", _ANDROID_ROOTFS,
+         "-b", "/dev", "-b", "/proc", "-b", "/sys",
+-        "-b", f"{_ANDROID_WORK}:/root/work",
+         "-w", "/root/work",
+     ]
++    # P194 — confinement minidebian : quand le work vit DANS le rootfs
++    # (rootfs/root/work), aucun bind extérieur n'est nécessaire (chemin natif
++    # de l'invité) et l'app ne lie jamais $HOME ni DATA_DIR. Ce bind
++    # historique ne sert qu'aux work EXTERNES (tests/dev) — toujours
++    # explicite, jamais -R/-S.
++    if not _dans_rootfs(_ANDROID_WORK):
++        prefix[4:4] = ["-b", f"{_ANDROID_WORK}:/root/work"]
+     resolv = os.path.join(os.path.dirname(_ANDROID_WORK), "resolv.conf")
+-    if os.path.isfile(resolv):
++    if os.path.isfile(resolv) and not _dans_rootfs(resolv):
+         prefix[4:4] = ["-b", f"{resolv}:/etc/resolv.conf"]
+     if _ANDROID_STORAGE:
+-        # P169 — stockage dédié du mini-Debian, monté en /root/storage.
++        # P169 — stockage dédié du mini-Debian, monté en /root/storage
++        # (natif quand il vit dans le rootfs — P194).
+         try:
+             os.makedirs(_ANDROID_STORAGE, exist_ok=True)
+         except OSError:
+             pass
+-        prefix[4:4] = ["-b", f"{_ANDROID_STORAGE}:/root/storage"]
++        if not _dans_rootfs(_ANDROID_STORAGE):
++            prefix[4:4] = ["-b", f"{_ANDROID_STORAGE}:/root/storage"]
+     return prefix
+ 
+ 

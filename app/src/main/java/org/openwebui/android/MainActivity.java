@@ -296,10 +296,11 @@ public class MainActivity extends Activity {
      * lieu qu'une fois par version d'APK. Le bit exécutable de proot est
      * restauré (les assets Android ne le conservent pas).
      *
-     * P169/P173 — crée en plus un « storage » de données sous
-     * getExternalFilesDir(null)/minidebian : exposé au navigateur de fichiers
-     * par un DocumentsProvider SAF et monté dans le conteneur sous
-     * /root/storage. Les binaires restent seuls dans getFilesDir().
+     * P169/P173/P194 — crée en plus un « storage » de données DANS le rootfs
+     * du mini-Debian (getFilesDir()/proot-distro/.../rootfs/root/storage) :
+     * exposé au navigateur de fichiers par un DocumentsProvider SAF et vu
+     * NATIVEMENT par le conteneur en /root/storage (aucun dossier externe
+     * monté, confinement P194). Les binaires restent seuls dans getFilesDir().
      *
      * P169 — mêmes droits que Termux pour les binaires extraits des assets :
      * `Os.chmod(..., 0700)` (TermuxInstaller.java applique 0700 aux entrées
@@ -316,14 +317,17 @@ public class MainActivity extends Activity {
     }
 
     private java.io.File ensureMiniDebianStorage() {
-        // P173 — même logique que Termux : le dossier n'est pas copié dans un
-        // répertoire public legacy, il est exposé par MiniDebianDocumentsProvider
-        // (SAF). Binaires et rootfs restent dans getFilesDir().
+        // P173/P194 — même logique que Termux : le dossier n'est pas copié dans
+        // un répertoire public legacy, il est exposé par MiniDebianDocumentsProvider
+        // (SAF). Binaires, rootfs et storage restent dans getFilesDir() : le
+        // stockage vit DANS le rootfs (rootfs/root/storage), jamais à
+        // l'extérieur du conteneur.
         try {
             return MiniDebianStorage.get(this);
         } catch (Exception e) {
             writeStatus(100, "stockage mini-Debian : " + e);
-            return new java.io.File(dataHome, "minidebian/storage");
+            return new java.io.File(getFilesDir(),
+                    "proot-distro/containers/minidebian/rootfs/root/storage");
         }
     }
 

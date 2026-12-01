@@ -7487,3 +7487,80 @@ verte (versionCode **26335063**, debug 324,2 Mo / release 313,2 Mo,
 re-téléchargés et **vérifiés** : `check_apk.py` 0 erreur + `apksigner`
 (`CN=OpenWebUI Android, O=FredSources` sur la release). `v0.0.82_beta`
 jamais touchée ; `v0.0.81` reste *Latest*.
+
+## P194 — confinement du Open Terminal dans le rootfs mini-Debian — 2026-12-01 19:51 UTC
+
+### Problème et décision
+
+Le fb « Open Terminal » (canal `POST /execute` + `GET /files/list`) devait
+rester confiné au filesystem du mini-Debian (proot `-r` rootfs, binds système
+`/dev` `/proc` `/sys` uniquement, jamais `$HOME`/`DATA_DIR`, jamais
+`-R`/`-S`). Avant P194, `/root/work` et `/root/storage` étaient bindés depuis
+l'extérieur du rootfs : l'espace de travail et le storage du conteneur
+pointaient vers des dossiers HÔTE (`data/work`, stockage SAF sous
+`/storage/emulated/0`).
+
+**Décision** : work et storage vivent DANS le rootfs
+(`rootfs/root/work`, `rootfs/root/storage`, 777), espaces `/workspace` et
+`/mnt/uploads` (1777) dans le rootfs, `resolv.conf` copié dans
+`rootfs/etc/resolv.conf` (post-install). Le proot ne reçoit plus aucun bind
+extérieur ; l'API fichiers est ancrée sur `OPENWEBUI_ANDROID_FS_HOME` (racine
+rootfs) et `resolve_path` est le goulot unique de confinement. Java SAF
+(`MiniDebianStorage`, provider, fallback `MainActivity`) aligné sur le même
+chemin rootfs (plus de `getExternalFilesDir`).
+
+### Exécution
+
+- `runner.py` : `_dans_rootfs()` ; binds work/storage/resolv posés **seulement
+  si le chemin est déjà dans le rootfs** (garde-fou) ; chaîne littérale
+  `["-b", f"{_ANDROID_STORAGE}:/root/storage"]` conservée pour la cohérence
+  test/APK.
+- `fs.py` : `_android_confiné` (forme hôte : symlinks rejetés hors racine ;
+  forme invitée : `/data` → racine → 404), `resolve_path`, `is_path_allowed`.
+- `dependencies.py` : `get_filesystem` mono-user → `UserFS(home=FS_HOME)`.
+- `android_main.py` : `_purge_rootfs_sauf_work` (purge `environment`
+  conservant `rootfs/root/work` ; `wipe-work` efface le rootfs entier),
+  reset sélectif, `_ensure_open_terminal` ancré (work/storage/workspace/
+  uploads/resolv dans le rootfs, env vars `WORK`/`STORAGE`/`FS_HOME`).
+- Patch `patches/open-terminal/09-android-p194-confinement.patch`
+  (incrémental, non commité), `apply_patches.sh --check` = 0 échec,
+  reconstruction identique (mécanisme P193), py_compile OK.
+- **Java** (P194) : `MiniDebianStorage.get()` → storage racine rootfs
+  (`getFilesDir()/proot-distro/containers/minidebian/rootfs/root/storage`),
+  `MainActivity.ensureMiniDebianStorage()` fallback même chemin,
+  `MiniDebianDocumentsProvider` javadoc mis à jour.
+- **Onglet Service** (`src/open_webui/android_fm.py` + patches backend
+  08/10) : le texte documente désormais work+storage DANS le conteneur
+  (aucun dossier externe monté) ; reconstruction backend vérifiée à
+  l'identique (compare la copie reconstruite depuis les patchs à la source
+  éditée).
+
+### Changements de contrôle (justification écrite, règle 2026-11-08)
+
+- `test_p171.py` : Java n'utilise plus `getExternalFilesDir(null)` ; le
+  contrôle vérifie désormais l'absence d'appel externe et la présence du
+  chemin rootfs dans l'utilitaire SAF ; Python vise `storage = rootfs /
+  "root" / "storage"`. Contrôle **évolué, pas affaibli** (même propriété —
+  cohérence Python/Java — sur le nouveau chemin P194).
+- `test_p169.py` : onglet Service testé sur « aucun dossier externe monté »
+  + « confinement P194 » (au lieu de l'ancien mapping `minidebian/storage`) ;
+  fallback Java testé sur le chemin rootfs ; patch 08 testé sur
+  « confinement P194 ». Contrôle **évolué, pas affaibli** (même propriété — le
+  storage documenté et versionné — sur le design P194).
+- `check_apk.py` : messages/commentaires « bind /root/storage » →
+  « storage natif dans le rootfs » ; contrôles bytecode inchangés.
+
+### Validation
+
+- Preuve d'intégration réelle (serveur racine rootfs, port 8894,
+  `fm-test-runcommand.py`) : prefix proot `-r rootfs -b /dev -b /proc -b /sys
+  -w /root/work`, pwd=/root/work, uid=0, `/data`/`/sdcard`/`/system`
+  inexistants, workspace/mnt 1777, écritures physiques dans le rootfs,
+  `/files/list` 200 pour rootfs, 404 pour `/data`. Rootfs de test supprimé
+  après usage.
+- Suite complète **36 scripts verts** : `test_p124.py`…`test_p194.py` +
+  `test_fm.py` (dont 24/24 `test_p194.py`). `apply_patches.sh --check` :
+  0 échec, reconstruction identique. Process de test purgés après chaque
+  test, aucun artefact `fm-*` résiduel dans `/tmp/opencode`.
+- `v0.0.82_beta` intacte, `v0.0.81` reste *Latest* (aucune publication
+  effectuée pendant le fix).

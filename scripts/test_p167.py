@@ -24,10 +24,13 @@ TMP = Path(tempfile.mkdtemp(prefix='p167-', dir='/tmp/opencode'))
 HOME = TMP / 'home'
 EXEC = TMP / 'internal-files'   # simule getFilesDir()
 DATA = HOME / 'data'
-WORK = DATA / 'work'
 ROOTFS = EXEC / 'proot-distro/containers/minidebian/rootfs'
-for p in (HOME, EXEC, DATA, WORK, ROOTFS, TMP / 'tmp'):
+# P194 — le WORK vit DANS le rootfs (rootfs/root/work) : plus aucun bind
+# extérieur ($HOME ni DATA_DIR) dans le proot de l'invité.
+WORK = ROOTFS / 'root' / 'work'
+for p in (HOME, EXEC, DATA, ROOTFS, TMP / 'tmp'):
     p.mkdir(parents=True, exist_ok=True)
+WORK.mkdir(parents=True, exist_ok=True)
 key = DATA / 'open-terminal-api.key'
 key.write_text('p167-key', encoding='utf-8')
 key.chmod(0o600)
@@ -60,10 +63,17 @@ assert os.environ['XDG_DATA_HOME'] == str(EXEC), 'proot-distro resterait dans An
 assert os.environ['OPENWEBUI_ANDROID_PROOT'] == str(EXEC / 'minidebian/proot')
 assert os.environ['OPENWEBUI_ANDROID_ROOTFS'] == str(ROOTFS)
 assert os.environ['OPENWEBUI_ANDROID_WORK'] == str(WORK)
+assert os.environ['OPENWEBUI_ANDROID_FS_HOME'] == str(ROOTFS), \
+    'P194 : l API fichiers doit être ancrée DANS le rootfs'
+assert (ROOTFS / 'workspace').is_dir(), 'P194 : workspace absent du rootfs'
+assert (ROOTFS / 'mnt' / 'uploads').is_dir(), 'P194 : mnt/uploads absent du rootfs'
+assert os.environ['OPEN_TERMINAL_START_DIR'] == str(WORK), \
+    'P194 : session cwd hors du rootfs'
 assert os.environ['DATA_DIR'] == str(DATA), 'données utilisateur déplacées à tort'
-print('OK  Python : proot/rootfs dans le volume interne, données inchangées')
+print('OK  Python : proot/rootfs dans le volume interne, espaces P194 confinés')
 
-# 2 — reset : le conteneur interne est reconstruit, /root/work obéit au mode.
+# 2 — reset : travail dans le rootfs ; « environment » reconstruit le
+# conteneur en PRÉSERVANT /root/work, « wipe-work » efface tout.
 def preparer(mode):
     ROOTFS.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
@@ -75,15 +85,15 @@ def preparer(mode):
 
 preparer('environment')
 am._apply_open_terminal_reset(HOME, DATA, EXEC)
-assert not ROOTFS.exists(), 'conteneur interne non reconstruit'
+assert not (ROOTFS / 'marqueur-rootfs').exists(), 'conteneur interne non purgé'
 assert (WORK / 'conservez-moi.txt').is_file(), '/root/work perdu en mode environment'
 assert not (DATA / 'open-terminal-api.key').exists(), 'clé non régénérée'
-print('OK  reset environment : rootfs interne effacé, /root/work conservé')
+print('OK  reset environment : rootfs purgé, /root/work (dans le conteneur) conservé')
 
 preparer('wipe-work')
 am._apply_open_terminal_reset(HOME, DATA, EXEC)
 assert not ROOTFS.exists() and not WORK.exists(), 'wipe-work incomplet'
-print('OK  reset wipe-work : rootfs interne et /root/work effacés')
+print('OK  reset wipe-work : rootfs et /root/work effacés')
 
 key.write_text('p167-key', encoding='utf-8')
 

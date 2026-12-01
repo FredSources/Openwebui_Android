@@ -386,6 +386,46 @@ def searxng_settings_save(formats, limiter: bool, rekey: bool = False) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _purge_rootfs_sauf_work(rootfs: Path, work: Path) -> None:
+    """P194 — efface un rootfs de conteneur en conservant ``work`` (rootfs/root/work).
+
+    Depuis P194, le WORK vit DANS le rootfs : un simple ``rmtree`` du conteneur
+    détruirait l'espace de travail utilisateur en mode « environment ». La purge
+    supprime tout le rootfs hormis ``root/`` et ``root/work/`` — un proot ne peut
+    de toute façon pas fonctionner avec un espace résiduel.
+    """
+    import shutil as _sh
+
+    root_dir = rootfs / "root"
+    try:
+        for enfant in list(rootfs.iterdir()):
+            if enfant == root_dir:
+                if not root_dir.is_dir():
+                    continue
+                for sub in list(root_dir.iterdir()):
+                    if sub == work:
+                        continue
+                    try:
+                        if sub.is_dir() and not sub.is_symlink():
+                            _sh.rmtree(sub)
+                        else:
+                            sub.unlink()
+                    except Exception as exc:
+                        log.warning(
+                            "P194 purge root/work %s impossible : %s", sub.name, exc)
+            else:
+                try:
+                    if enfant.is_dir() and not enfant.is_symlink():
+                        _sh.rmtree(enfant)
+                    else:
+                        enfant.unlink()
+                except Exception as exc:
+                    log.warning("P194 purge rootfs %s impossible : %s",
+                                enfant.name, exc)
+    except Exception as exc:
+        log.warning("P194 purge rootfs impossible : %s", exc)
+
+
 def _apply_open_terminal_reset(home: Path, data_dir: Path, exec_home: Path | None = None) -> None:
     """P163/P167 — consomme le marqueur écrit depuis /fm puis reconstruit l'environnement.
 
@@ -412,7 +452,6 @@ def _apply_open_terminal_reset(home: Path, data_dir: Path, exec_home: Path | Non
         data_dir / "proot-distro" / "cache",
         data_dir / "proot-distro" / "locks",
         data_dir / "proot-distro" / "sessions",
-        exec_home / "proot-distro" / "containers" / "minidebian",
         exec_home / "proot-distro" / "cache",
         exec_home / "proot-distro" / "locks",
         exec_home / "proot-distro" / "sessions",
@@ -429,6 +468,20 @@ def _apply_open_terminal_reset(home: Path, data_dir: Path, exec_home: Path | Non
                 cible.unlink()
         except Exception as exc:
             log.warning("P163 effacement impossible %s : %s", cible.name, exc)
+
+    # P194 — le WORK vit DANS le rootfs (rootfs/root/work) : « environment »
+    # reconstruit le conteneur en préservant l'espace de travail ; seul
+    # « wipe-work » efface rootfs ET /root/work.
+    rootfs = exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
+    if rootfs.is_dir():
+        if mode == "wipe-work":
+            try:
+                _sh.rmtree(rootfs)
+            except Exception as exc:
+                log.warning("P194 effacement rootfs impossible : %s", exc)
+        else:
+            _purge_rootfs_sauf_work(rootfs, rootfs / "root" / "work")
+
     try:
         marqueur.unlink()
     except Exception:
@@ -1067,8 +1120,16 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
 
     exec_home = exec_home or Path(os.environ.get("OPENWEBUI_ANDROID_EXEC_HOME", str(home)))
     mini = exec_home / "minidebian"
-    work = data_dir / "work"
-    work.mkdir(parents=True, exist_ok=True)
+    # P194 — confinement : le WORK vit DANS le rootfs minidebian
+    # (rootfs/root/work). Le proot n'a plus AUCUN bind extérieur (ni $HOME ni
+    # DATA_DIR liés) et l'API fichiers ne peut pas sortir du conteneur.
+    rootfs = exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
+    work = rootfs / "root" / "work"
+    try:
+        work.mkdir(parents=True, exist_ok=True, mode=0o777)
+        os.chmod(work, 0o777)
+    except OSError as exc:
+        log.warning("P194 création %s impossible : %s", work, exc)
     # P176/P179 — le binaire proot embarqué est une build Termux : il n'honore
     # que PROOT_TMP_DIR (messages exacts observés dans serveur.log). La première
     # correction pointait vers TMPDIR, qui est sous Android/data (FUSE
@@ -1098,21 +1159,13 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
                   proot_loader)
     log.info("P179 PROOT_TMP_DIR=%s (TMPDIR applicatif=%s)",
              proot_tmp, os.environ.get("TMPDIR"))
-    # P169/P173 — stockage de DONNÉES du mini-Debian, sous $HOME (le même
-    # chemin que celui exposé par MiniDebianDocumentsProvider au navigateur
-    # de fichiers via SAF). Les binaires restent dans exec_home (getFilesDir(),
-    # seul volume exécutable). Le conteneur voit ce dossier sous /root/storage
-    # via un bind explicite.
-    storage = home / "minidebian" / "storage"
-    storage.mkdir(parents=True, exist_ok=True)
-    (storage / "work").mkdir(parents=True, exist_ok=True)
-    os.environ["OPENWEBUI_ANDROID_STORAGE"] = str(storage)
-    os.environ["OPEN_TERMINAL_FILE_BROWSER_ROOT"] = str(work)
-    os.environ["OPEN_TERMINAL_START_DIR"] = str(work)
+    # P194 — le stockage de DONNÉES du mini-Debian et les racines du
+    # navigateur de fichiers sont posés EN FIN de fonction, DANS le rootfs
+    # (rootfs/root/storage, rootfs/root/work) : aucune donnée ni bind ne vit
+    # plus sous $HOME ni DATA_DIR. Le navigateur de fichiers expose le même
+    # répertoire que l'invité via OPEN_TERMINAL_FILE_BROWSER_ROOT.
     os.environ["OPENWEBUI_ANDROID_PROOT"] = str(mini / "proot")
-    os.environ["OPENWEBUI_ANDROID_ROOTFS"] = str(
-        exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
-    )
+    os.environ["OPENWEBUI_ANDROID_ROOTFS"] = str(rootfs)
     # P179 — état du conteneur au moment où l'iframe ouvre un shell : cette
     # ligne dans serveur.log permet de distinguer rootfs absent, vide ou valide
     # sans attendre le message opaque de proot.
@@ -1123,17 +1176,8 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     shell = "/usr/bin/bash" if etat_shell["usr_bin_bash"] else "/bin/bash"
     os.environ["OPENWEBUI_ANDROID_SHELL"] = shell
     log.info("P179 shell Debian retenu : %s", shell)
-    os.environ["OPENWEBUI_ANDROID_WORK"] = str(work)
     os.environ["OPENWEBUI_ANDROID_PROOT_LIB"] = str(mini)
     os.environ["OPENWEBUI_ANDROID_EXEC_HOME"] = str(exec_home)
-    try:
-        import shutil as _sh
-
-        resolv = Path("/etc/resolv.conf")
-        if resolv.is_file():
-            _sh.copyfile(resolv, data_dir / "resolv.conf")
-    except Exception:
-        pass
 
     _install_minidebian(data_dir, home, exec_home)
     # P180 — le rootfs est désormais complet, mais un conteneur installé par
@@ -1150,6 +1194,46 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     shell = "/usr/bin/bash" if etat_shell["usr_bin_bash"] else "/bin/bash"
     os.environ["OPENWEBUI_ANDROID_SHELL"] = shell
     log.info("P179 shell Debian retenu après vérification : %s", shell)
+
+    # P194 — confinement minidebian : espaces du conteneur DANS le rootfs.
+    # L'invité (uid 0 via proot) écrit avec l'uid applicatif hôte : les
+    # dossiers sont donc mondialement accessibles. Personne ne peut sortir
+    # vers $HOME ni DATA_DIR : le proot ne reçoit aucun bind extérieur et
+    # l'API fichiers est ancrée sur OPENWEBUI_ANDROID_FS_HOME (racine rootfs).
+    storage = rootfs / "root" / "storage"
+    try:
+        work.mkdir(parents=True, exist_ok=True, mode=0o777)
+        os.chmod(work, 0o777)
+        (rootfs / "workspace").mkdir(parents=True, exist_ok=True, mode=0o1777)
+        os.chmod(rootfs / "workspace", 0o1777)
+        (rootfs / "mnt").mkdir(parents=True, exist_ok=True)
+        (rootfs / "mnt" / "uploads").mkdir(
+            parents=True, exist_ok=True, mode=0o1777)
+        os.chmod(rootfs / "mnt" / "uploads", 0o1777)
+        storage.mkdir(parents=True, exist_ok=True, mode=0o777)
+        os.chmod(storage, 0o777)
+        (storage / "work").mkdir(parents=True, exist_ok=True)
+        # resolv.conf de l'invité : DANS le rootfs (bind natif), plus jamais
+        # sous DATA_DIR (qui n'est plus lié).
+        try:
+            import shutil as _sh
+
+            resolv_hote = Path("/etc/resolv.conf")
+            if resolv_hote.is_file():
+                _sh.copyfile(resolv_hote, rootfs / "etc" / "resolv.conf")
+        except Exception as exc:
+            log.warning("P194 resolv.conf non copié : %s", exc)
+    except OSError as exc:
+        log.warning("P194 espaces minidebian incomplets : %s", exc)
+    os.environ["OPENWEBUI_ANDROID_WORK"] = str(work)
+    os.environ["OPENWEBUI_ANDROID_STORAGE"] = str(storage)
+    os.environ["OPEN_TERMINAL_FILE_BROWSER_ROOT"] = str(work)
+    os.environ["OPEN_TERMINAL_START_DIR"] = str(work)
+    # P194 — l'API fichiers (get_filesystem) est ancrée DANS le rootfs : la
+    # « home » du serveur Open Terminal est la racine de l'invité côté hôte.
+    os.environ["OPENWEBUI_ANDROID_FS_HOME"] = str(rootfs)
+    log.info("P194 espaces confinés : work=%s workspace=%s mnt/uploads=%s fs_home=%s",
+             work, rootfs / "workspace", rootfs / "mnt" / "uploads", rootfs)
     # P172 — désactivée au départ, réactivée par _activer_machine_locale()
     # dès que le port 8889 répond (voir _start_open_terminal()).
     os.environ["OPENWEBUI_ANDROID_MACHINE_ENABLED"] = "0"

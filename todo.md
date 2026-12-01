@@ -524,7 +524,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [~] Validation appareil P191/P192 : `dpkg --configure ca-certificates`
       après réinstallation, terminal natif du chat et /fm avec PTY
       indisponible — en attente des extraits de `serveur.log`
-- [~] Republier `v0.0.82_ot_beta` avec P191+P192 : tag annoté recréé
-      (delete-tag `--yes --cleanup-tag`), push `origin master v0.0.82_ot_beta`,
-      CI, `check_apk` + `apksigner` sur les assets — reste à faire après
-      build local (debug+release) et `apply_patches.sh --check` final
+- [x] Republier `v0.0.82_ot_beta` avec P191+P192 : tag annoté recréé sur
+      `66d7830` (delete-tag `--yes --cleanup-tag`), push
+      `origin master v0.0.82_ot_beta`, CI `46605196341` verte,
+      `check_apk` **0 erreur** + `apksigner` (`CN=OpenWebUI Android,
+      O=FredSources`) sur les assets publiés — fait le 2026-12-01 08:24 UTC

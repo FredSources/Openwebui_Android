@@ -7371,5 +7371,35 @@ ca-certificates) reste sur appareil.
   mourront avec lui, sorties propres jusqu'aux enfants.
 - Docs recompilées **sans warning** (`maintenance.pdf`, `minidebian-android.pdf`)
   après suppression du gras Markdown `**sans proot imbriqué**` (→ italique).
-- **Build local `assembleDebug assembleRelease` lancé** (versionCode 19→20) —
-  résultat à confirmer avant republication de `v0.0.82_ot_beta`.
+- **Build local `assembleDebug assembleRelease` réussi** (31 min 50 s ;
+  versionCode final **21** — le premier essai a été interrompu par le timeout
+  de 600 s après l'incrément 19→20, le relancement a porté à 21) ;
+  `check_apk.py` local : 13 erreurs frontend par APK uniquement (**attendu**,
+  bundle reconstruit par la CI via `npm run build`), aucun échec backend ;
+  batterie complète `test_p*.py` : **33/33 verts avec `.venv313/bin/python3`**.
+
+## Livraison P191/P192 — 2026-12-01 08:24 UTC — prerelease `v0.0.82_ot_beta` republiée
+
+Commit `66d7830`, tag annoté recréé sur celui-ci (ancien tag supprimé par
+`gh release delete v0.0.82_ot_beta --yes --cleanup-tag` ; push `origin master
+v0.0.82_ot_beta`, jamais `--tags`). Run CI `46605196341` **vert** sur le push
+du tag (8:14→8:21 UTC). `v0.0.81` reste *Latest*, `v0.0.82_beta` inchangée
+(même date 2026-11-27T22:52:22Z).
+
+Assets téléchargés puis vérifiés (`/tmp/opencode/p192-release`) :
+
+- debug `324234606` octets, SHA-256
+  `acbca32c2eeb32f3720efa8e9d88bac93a2979ede324988d049b6dc1e6f52e30` ;
+- release `313173361` octets, SHA-256
+  `86d7d2de8003f40f60083714f58a3614d94c83dfa1ee9c3503af4d67d338b7d8`.
+
+`scripts/check_apk.py` valide les deux APK (**0 erreur**,
+« chaîne APK conforme ») ; `apksigner verify --print-certs` confirme la
+release signée `CN=OpenWebUI Android, O=FredSources` (SHA-256
+`7fa25845…e34e4`, identique à P190). 33/33 tests verts,
+`apply_patches.sh --check` 0 échec, reconstruction vendor+patchs identique.
+
+*À confirmer sur appareil* : XTerminal et /fm avec `pty.openpty()`
+indisponible (le websocket ne doit plus être tué par le KeyError winpty), et
+`dpkg --configure ca-certificates` après réinstallation (postinst `mktemp`
+dans `/tmp` du rootfs, géré par `sanitized_environ`).

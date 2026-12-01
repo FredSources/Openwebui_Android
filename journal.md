@@ -7277,3 +7277,99 @@ La release est publiée en `prerelease: true` le `2026-11-30T23:38:15Z` :
 dans `status`, `status-old` et les liens de secours), et le comportement de la
 sonde en cas de refus (`P190 sonde écriture dpkg REFUSÉE…` puis réextraction
 dans `serveur.log`).
+
+## P192 — terminal du chat : branche `pipe` dans ws_terminal (KeyError winpty)
+
+*Contexte, 2026-12-01.* Le terminal natif du chat (`XTerminal.svelte`) affiche
+« ne peut pas ouvrir de terminal » alors que le shell `/fm` fonctionne. La
+sonde `_probe_rootfs_ecriture` et les journaux P190 montrent que sur l'appareil
+`pty.openpty()` échoue (« out of pty devices », épuisement réel du pool hôte) :
+le shell `/fm` fonctionne en repli `pipe` (P166). Preuve serveur.log (07:27) :
+« P190 pty.openpty() indisponible … — repli pipe », session `b3420dba` backend
+`pipe` pid 22090, puis « P104 disconnect sid=vLAAAB reason=transport close »
+07:27:21. L'erreur openpty de 07:27:12 sans sondage préalable = POST
+`/api/terminals` du terminal natif.
+
+*Cause racine.* `ws_terminal` (`main.py` l.2747) ne gérait le *resize* que pour
+`pty`/`winpty` ; le backend `pipe` tombait dans `else:  # winpty`, qui lit
+`session["pty_process"]` → **KeyError immédiate** à la connexion websocket du
+terminal natif (le client envoie un resize à l'ouverture), tuant la session. Le
+repli HTTP `/fm` (polling) restait sain ; `bash -i` sans tty émet bien le prompt.
+
+*Correctif.* Branche `elif backend == "pipe":` dans le bloc `_do_resize` :
+resize = **no-op journalisé** `log.warning("P192 resize websocket ignoré
+(backend pipe) : %sx%s", rows, cols)`. `process_info` est déjà gardé par
+`backend == "pty"` ; `_read_terminal_output`/`_write_terminal`/
+`_cleanup_session` gèrent `pipe` depuis P166. Patch
+`06-android-ws-pipe.patch` (main.py).
+
+*Tests.* `scripts/test_p192.py` (nouveau, modèle `test_p166.py` ; port **8893**) :
+`pty.openpty()` simulé en échec, serveur open_terminal réel, websocket
+`websockets.connect(..., additional_headers={'x-user-id':'embedded',
+'x-session-id':'fm'})`, auth `{"type":"auth","token":KEY}`, puis resize 40x120
+et `echo P192_WS_OK\n` → sortie reçue, connexion stable
+(log « P192 resize websocket ignoré (backend pipe) : 40x120 »). **Mutant vérifié** :
+branche winpty restaurée → échec attendu `ConnectionClosedError: no close frame
+received or sent` → le test détecte bien la régression ; correctif réappliqué.
+`check_apk.py` exige `P192 resize websocket ignoré` dans `open_terminal/main.pyc`
+et `test_p192.py` exige la branche `elif backend == "pipe":` **sans**
+`session["pty_process"]` dans les 400 caractères suivants.
+
+*Reste à finaliser* : validation appareil (ouvrir XTerminal et /fm avec un
+PTY indisponible), puis republication `v0.0.82_ot_beta` avec P191.
+
+## P191 — postinst ca-certificates : TMPDIR de l'invité (mktemp No such file)
+
+*Contexte, 2026-12-01.* Les écritures dpkg passent (P190) mais
+`dpkg --configure ca-certificates` échoue reproductiblement :
+`mktemp: cannot create directory …/files/tmp/ca-certificates.tmp.XXXXXX:
+No such file or directory`. Le postinst fait `mktemp` dans `$TMPDIR` : l'invité
+proot hérite du `TMPDIR` applicatif (`files/tmp`, sous Android/data) — chemin
+HÔTE jamais bindé dans le rootfs → inexistant dans le conteneur au moment où
+mktemp y écrit.
+
+*Correctif (deux volets).* `open_terminal/env.py::sanitized_environ()` rabat
+`TMPDIR`/`TMP` de *toutes* les commandes et shells proot sur `/tmp` du rootfs
+(passage unique des process invités ; gated par `OPENWEBUI_ANDROID_PROOT`,
+aucun effet hors Android où la variable n'existe pas) — constantes
+`_P191_GUEST_TMPDIR` (marqueur bytecode) ; `android_main._prepare_minidebian_apt()`
+garantit l'existence de `/tmp` avec le bit collant 1777, idempotent, sur tout
+conteneur (existant comme extrait). Patch `07-android-sanitized-tmpdir.patch`
+(env.py). Garde-fous `check_apk.py` : `_P191_GUEST_TMPDIR` dans `env.pyc` et
+`P191 /tmp du rootfs non garanti` dans `android_main.pyc`.
+
+*Premier jet du test : écart « proot imbriqué ».* Le premier `test_p191.py`
+reproduisait l'échec en lançant un **proot réel** depuis ce conteneur (déjà un
+proot) : le process s'est figé en `t (tracing stop)` (ptrace du proot parent),
+a résisté à `kill -9` et a gelé le test à l'étape « correctif » (proots
+résiduels `7344`/`26279` observés en `ptrace_stop`). C'est l'écueil déjà
+documenté par P190 (« le proot imbriqué est invalide dans les conteneurs
+proot — waitpid non implémenté »). Le test final **ne lance aucun proot** :
+(1) marqueurs sources, (2) présence de `/tmp` collant 1777 dans l'archive
+embarquée via `tarfile.getmembers()`, (3) sémantique de `mktemp` reproduite au
+niveau hôte (TMPDIR inexistant → « No such file or directory », message exact
+du postinst ; `TMPDIR=/tmp` → réussite dans `/tmp`), (4) toggle réel de
+`sanitized_environ()` (rabat sous proot, TMPDIR hôte conservé hors proot) —
+sémantique de `$TMPDIR` portée par glibc/coreutils partagés. **Vert** avec
+`/opt/opencode-venv/bin/python3`. La validation définitive (dpkg --configure
+ca-certificates) reste sur appareil.
+
+## Suivi P191/P192 — chaîne de validation complète (2026-12-01 07:12 UTC)
+
+- **Reconstruction de contrôle (patchs)** : les 7 patchs `open-terminal/01→07`
+  appliqués dans l'ordre sur une copie propre de `vendor/open-terminal` (dans
+  `/tmp/opencode/ot-rebuild`) donnent un arbre **identique** à
+  `src/open_terminal` (seuls `__pycache__` diffèrent, purgés par
+  `apply_patches.sh`). Preuve que les patchs 06/07 reflètent exactement les
+  versions finales de `main.py` (P192) et `env.py` (P191) — y compris la
+  ré-édition `_P191_GUEST_TMPDIR`.
+- `scripts/apply_patches.sh --check` : **0 appliqué(s), 56 déjà, 0 échec(s)**.
+- `pgrep -f 'venv313/bin/pyth[o]n'` post-tests : **aucun processus survivant**
+  (règle d'hygiène respectée). Les deux proots figés en `t (ptrace_stop)`
+  (`7344` résidu P190, `26279` premier jet P191) sont des artefacts de
+  l'écueil « proot imbriqué » tracés par le proot parent du conteneur — ils
+  mourront avec lui, sorties propres jusqu'aux enfants.
+- Docs recompilées **sans warning** (`maintenance.pdf`, `minidebian-android.pdf`)
+  après suppression du gras Markdown `**sans proot imbriqué**` (→ italique).
+- **Build local `assembleDebug assembleRelease` lancé** (versionCode 19→20) —
+  résultat à confirmer avant republication de `v0.0.82_ot_beta`.

@@ -302,6 +302,28 @@ def check_apk(apk: pathlib.Path) -> None:
                         if ot_pyc and not any(b"P178 --kill-on-exit" in o for o in ot_pyc):
                             err(f"{label} : marqueur P178 absent de "
                                 f"open_terminal/main.pyc (shell prématurément fermé)")
+                        # P192 — le websocket `/api/terminals/{id}` ne gérait que
+                        # pty/winpty : une session backend `pipe` (repli sans
+                        # pty.openpty sur l'appareil) retombait dans la branche
+                        # winpty et lisait session["pty_process"] → KeyError à la
+                        # connexion → « ne peut pas ouvrir de terminal ». La
+                        # branche pipe du resize doit être compilée dans l'APK.
+                        if ot_pyc and not any(b"P192 resize websocket ignor\xc3\xa9" in o
+                                              for o in ot_pyc):
+                            err(f"{label} : branche pipe du websocket absente de "
+                                f"open_terminal/main.pyc (KeyError winpty P192)")
+                        # P191 — le postinst ca-certificates fait mktemp dans
+                        # $TMPDIR : l'héritage du TMPDIR applicatif (files/tmp,
+                        # Android/data, non bindé dans l'invité) faisait échouer
+                        # dpkg --configure en « No such file or directory ».
+                        # sanitized_environ rabat TMPDIR/TMP sur /tmp du rootfs :
+                        # la constante nommée doit être compilée dans env.pyc.
+                        env_pyc = [bundle.read(n) for n in noms_b
+                                   if n.endswith("open_terminal/env.pyc")]
+                        if env_pyc and not any(
+                                b"_P191_GUEST_TMPDIR" in o for o in env_pyc):
+                            err(f"{label} : rebat TMPDIR absent de "
+                                f"open_terminal/env.pyc (mktemp postinst en erreur P191)")
                         # P190 — le handler du logger open_terminal filtre les
                         # WARNING : l'errno exact de pty.openpty() (cause du
                         # repli pipe) n'atteignait jamais serveur.log. Le journal
@@ -369,6 +391,7 @@ def check_apk(apk: pathlib.Path) -> None:
                                          b"deb.debian.org/debian trixie",
                                          b"P190 sonde \xc3\xa9criture dpkg REFUS\xc3\x89E",
                                          b"P190 r\xc3\xa9paration",
+                                         b"P191 /tmp du rootfs non garanti",
                                          b"P177 WebSocket 8889"):
                             if am_pyc and not any(marqueur in o for o in am_pyc):
                                 err(f"{label} : marqueur "

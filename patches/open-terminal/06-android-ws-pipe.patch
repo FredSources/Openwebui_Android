@@ -1,0 +1,20 @@
+--- a/open_terminal/main.py
++++ b/open_terminal/main.py
+@@ -2817,6 +2817,17 @@
+                     struct.pack("HHHH", rows, cols, 0, 0),
+                 )
+ 
++        elif backend == "pipe":
++            # P192 — le même websocket sert le terminal natif du chat
++            # (XTerminal) et le shell /fm. Sans cette branche, le backend
++            # « pipe » (repli Android sans PTY) tombait dans le cas winpty et
++            # lisait session["pty_process"] → KeyError immédiat à la
++            # connexion : « Terminal is not connected » / « ne peut pas ouvrir
++            # de terminal ». Pas de PTY à redimensionner : on note et on
++            # ignore, l'affichage et la saisie passent déjà par les tubes.
++            def _do_resize(rows: int, cols: int):
++                log.warning("P192 resize websocket ignoré (backend pipe) : %sx%s", rows, cols)
++
+         else:  # winpty
+             pty_proc = session["pty_process"]
+ 

@@ -803,6 +803,16 @@ def _prepare_minidebian_apt(rootfs: Path) -> None:
             "trixie-security main\n",
             encoding="utf-8",
         )
+        # P191 — les postinst (ex. ca-certificates) font mktemp dans $TMPDIR,
+        # rabattu sur /tmp de l'invité (voir open_terminal/env.py). Le
+        # répertoire doit exister et rester collant (1777) quelle que soit
+        # l'extraction. Idempotent : sans effet sur un conteneur déjà sain.
+        try:
+            _tmp = rootfs / "tmp"
+            _tmp.mkdir(parents=True, exist_ok=True)
+            _tmp.chmod(0o1777)
+        except OSError as exc:
+            log.warning("P191 /tmp du rootfs non garanti : %s", exc)
         conf = rootfs / "etc" / "apt" / "apt.conf.d"
         conf.mkdir(parents=True, exist_ok=True)
         (conf / "99android").write_text(

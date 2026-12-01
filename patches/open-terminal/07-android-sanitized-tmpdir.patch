@@ -1,0 +1,27 @@
+--- a/open_terminal/env.py
++++ b/open_terminal/env.py
+@@ -4,12 +4,24 @@
+ from open_terminal import config
+ 
+ 
++# P191 — Android : TMPDIR hérité pointe vers files/tmp (Android/data, FUSE),
++# un chemin HÔTE que proot ne bind jamais dans le rootfs. mktemp des postinst
++# (ca-certificates) échoue alors en « No such file or directory ». On rabat
++# TMPDIR/TMP de l'invité sur /tmp du rootfs (réel, 1777). Marqueur de
++# livraison APK : la constante porte l'identifiant et est embarquée dans
++# env.pyc.
++_P191_GUEST_TMPDIR = "/tmp"
++
++
+ def sanitized_environ(extra: dict[str, str] | None = None) -> dict[str, str]:
+     """Exclude inherited server settings; explicit command overrides still win."""
+     env = {key: value for key, value in os.environ.items() if not key.startswith("OPEN_TERMINAL_")}
+     if BROWSER_NO_SANDBOX:
+         # The Docker image's Chromium launcher reads this to add --no-sandbox.
+         env["OPEN_TERMINAL_BROWSER_NO_SANDBOX"] = "true"
++    if os.environ.get("OPENWEBUI_ANDROID_PROOT"):
++        env["TMPDIR"] = _P191_GUEST_TMPDIR
++        env["TMP"] = _P191_GUEST_TMPDIR
+     if extra:
+         env.update(extra)
+     return env

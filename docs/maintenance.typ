@@ -2121,6 +2121,63 @@ impossible. `check_apk.py` exige le fake root `--change-id=0:0` dans
 `main.pyc` et les marqueurs `P190 sonde écriture dpkg REFUSÉE` /
 `P190 réparation` dans `android_main.pyc`.
 
+= Terminal du chat : session backend `pipe` sur le websocket (P192)
+
+Après P190, un `pty.openpty()` disparaît de la session `/fm` (le shell passe en
+`pipe` : affichage et saisie par tubes), mais le *terminal natif* du chat
+(`XTerminal.svelte`) reste inutilisable : « ne peut pas ouvrir de terminal ».
+Le relais `ws_terminal` (`main.py`) ne connaissait que deux backends au moment
+du *resize* : `pty` et `winpty`. Une session `pipe` tombait dans
+`else:  # winpty`, qui lit `session["pty_process"]` : sur une session `pipe`
+cette clé n'existe pas, d'où une `KeyError` immédiate à la connexion du
+websocket `/api/terminals/{id}` — le résize envoyé à l'ouverture par le client
+tuait la session avant le premier échange. P192 ajoute une branche dédiée
+(`elif backend == "pipe":`) : le résize y est un simple no-op journalisé
+(`log.warning("P192 resize websocket ignoré (backend pipe)…")`), l'affichage
+et la saisie passant déjà par les tubes. `_do_resize` reste le chemin `pty`,
+`process_info` est déjà gardé par `backend == "pty"`, et la lecture/écriture
+/fermeture de session gèrent `pipe` depuis P166.
+
+`scripts/test_p192.py` reproduit l'appareil (`pty.openpty()` forcé en échec),
+ouvre une session en backend `pipe` sur le port 8893, s'y attache par
+websocket (headers `x-user-id`/`x-session-id`, premier message
+`{"type":"auth"}`), envoie un résize puis une frappe, et vérifie que la sortie
+de la commande arrive — la connexion n'est plus tuée par la `KeyError` winpty.
+Le mutant (branche winpty restaurée) fait échouer le test en
+`ConnectionClosedError`, preuve qu'il détecte bien la régression.
+`check_apk.py` exige `P192 resize websocket ignoré` dans `open_terminal/main.pyc`.
+
+= postinst ca-certificates : TMPDIR de l'invité (P191)
+
+Le symptôme « `dpkg --configure ca-certificates` échoue » survient après la
+réparation P190 des écritures : `mktemp: cannot create directory
+…/files/tmp/ca-certificates.tmp.XXXXXX: No such file or directory`. Le
+postinst fait `mktemp` dans `$TMPDIR`, et l'invité proot hérite du `TMPDIR`
+applicatif (`files/tmp`, sous Android/data) : un chemin HÔTE qui n'est jamais
+bindé dans le rootfs — il n'existe donc pas dans le conteneur au moment où
+`mktemp` y écrit. P191 rabat `TMPDIR`/`TMP` de *toutes* les commandes et
+shells proot sur `/tmp` du rootfs dans `open_terminal/env.py::sanitized_environ()`
+(passage unique des process invités, gated par `OPENWEBUI_ANDROID_PROOT`,
+aucun effet hors Android où la variable n'existe pas), et garantit côté
+`android_main._prepare_minidebian_apt()` que `/tmp` existe avec le bit collant
+(1777, idempotent) sur tout conteneur, existant comme fraîchement extrait.
+
+`scripts/test_p191.py` vérifie (a) les marqueurs sources (env.py,
+`android_main.py`, patch 07) et la présence de `/tmp` collant 1777 dans
+l'archive embarquée (membres du tar, sans déballage), puis (b) *reproduit la
+sémantique exacte du postinst* au niveau hôte : avec un `$TMPDIR` inexistant
+— ce que l'invité reçoit tant que le rebat ne s'applique pas — `mktemp`
+échoue en « No such file or directory », et `TMPDIR=/tmp` le corrige (fichier
+créé dans `/tmp`), et (c) contrôle le toggle de `sanitized_environ()`
+(rabat sous proot, TMPDIR hôte conservé hors proot). Comme pour P190, la
+validation s'opère *sans proot imbriqué* : lancer un proot réel depuis ce
+conteneur proot est invalide (waitpid non implémenté, le process pend en
+*tracing stop* et résiste à SIGKILL — écart observé au premier jet du test),
+la sémantique de `$TMPDIR` étant celle de glibc/coreutils partagés.
+`check_apk.py` exige la constante `_P191_GUEST_TMPDIR` dans
+`open_terminal/env.pyc` et le marqueur `P191 /tmp du rootfs non garanti` dans
+`android_main.pyc`.
+
 = Configuration de la machine dans Open WebUI (P187)
 
 La connexion `Mini Debian (local)` est déjà écrite automatiquement par

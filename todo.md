@@ -505,3 +505,26 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       marqueurs P190 vérifiés dans le bytecode, CI `46537078529` vert et
       prerelease `v0.0.82_ot_beta` republiée le 2026-11-30 23:38 UTC
       (check_apk 0 erreur, `CN=OpenWebUI Android`)
+- [x] P192 : terminal du chat inutilisable (« ne peut pas ouvrir de
+      terminal ») — `ws_terminal` ne gérait le resize que pour pty/winpty ;
+      une session backend `pipe` (repli sans `pty.openpty()` sur l'appareil)
+      tombait dans la branche winpty et lisait `session["pty_process"]` →
+      KeyError immédiate à la connexion websocket. Branche
+      `elif backend == "pipe":` (resize = no-op journalisé),
+      patch `06-android-ws-pipe.patch` ; `test_p192.py` (websocket pipe sur
+      8893, mutant winpty détecté), garde-fou `check_apk.py`
+- [x] P191 : postinst ca-certificates — `mktemp` dans $TMPDIR hérité
+      (files/tmp, Android/data, chemin hôte non bindé) échoue en « No such
+      file or directory » dans l'invité ; `sanitized_environ()` rabat
+      TMPDIR/TMP sur `/tmp` du rootfs (gated proot) + `_prepare_minidebian_apt`
+      garantit `/tmp` 1777 ; patch `07-android-sanitized-tmpdir.patch`,
+      `test_p191.py` vert (marqueurs sources, /tmp 1777 dans l'archive,
+      sémantique mktemp hôte, toggle sanitized_environ, sans proot imbriqué
+      — écart ptrace_stop documenté), garde-fous `check_apk.py`
+- [~] Validation appareil P191/P192 : `dpkg --configure ca-certificates`
+      après réinstallation, terminal natif du chat et /fm avec PTY
+      indisponible — en attente des extraits de `serveur.log`
+- [~] Republier `v0.0.82_ot_beta` avec P191+P192 : tag annoté recréé
+      (delete-tag `--yes --cleanup-tag`), push `origin master v0.0.82_ot_beta`,
+      CI, `check_apk` + `apksigner` sur les assets — reste à faire après
+      build local (debug+release) et `apply_patches.sh --check` final

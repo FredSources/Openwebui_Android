@@ -285,6 +285,15 @@ refuse, le rootfs est réextrait par `tarfile` non-root, seule voie qui rend les
 répertoires possédés par l'uid de l'app. La cause exacte du refus est
 journalisée (`P190 sonde écriture dpkg REFUSÉE…`).
 
+*TMPDIR de l'invité (P191).* Les écritures passent mais `dpkg --configure
+ca-certificates` échoue : le postinst fait `mktemp` dans `$TMPDIR` hérité de
+l'app (files/tmp, sous Android/data), un chemin HÔTE jamais bindé dans le
+rootfs. `sanitized_environ()` rabat `TMPDIR`/`TMP` de toutes les commandes et
+shells proot sur `/tmp` du rootfs (gated par `OPENWEBUI_ANDROID_PROOT`), et
+`_prepare_minidebian_apt()` garantit l'existence de `/tmp` avec le bit collant
+(1777). Les postinst (dont ca-certificates) peuvent alors créer leurs fichiers
+temporaires dans le conteneur.
+
 *Limite non levée* : l'utilisateur a confirmé installer la *release* P167 et
 le chemin `/data/data/.../files/minidebian/proot` observé prouve que le volume
 interne est bien utilisé ; le `noexec` externe est donc levé. Il reste à

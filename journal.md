@@ -7403,3 +7403,76 @@ release signée `CN=OpenWebUI Android, O=FredSources` (SHA-256
 indisponible (le websocket ne doit plus être tué par le KeyError winpty), et
 `dpkg --configure ca-certificates` après réinstallation (postinst `mktemp`
 dans `/tmp` du rootfs, géré par `sanitized_environ`).
+
+## P193 (+ analyse /fm) — 2026-12-01 13:30 UTC — émulation ONLCR/ICRNL du repli pipe
+
+Symptômes appareil (post P191/P192) : en backend `pipe` (pty indisponible), la
+sortie affiche un *escalier* (`\n` nu sans `\r`) et la touche Entrée n'agit
+pas (« je ne peux pas valider », y compris les prompts `[Y/n]` d'apt).
+
+Cause : sans PTY il n'y a plus de discipline de terminal. Le client xterm.js
+envoie `\r` sur Entrée — sans ICRNL (`\r` -> `\n`) bash/apt (lecture ligne à
+ligne sur le tube) ne valident rien ; et la sortie du tube garde des `\n`
+nus — sans ONLCR (`\n` -> `\r\n`) chaque ligne repart de la colonne courante.
+
+Correctif `src/open_terminal/main.py` (patch
+`patches/open-terminal/08-android-pipe-eol.patch`, 54 lignes) :
+
+- **ONLCR en lecture** : `_PIPE_ONLCR = re.compile(rb"(?<!\r)\n")`,
+  `_PIPE_ONLCR.sub(b"\r\n", data)` — ne double pas les `\r\n` déjà présents,
+  préserve les `\r` de progression (barres apt/wget).
+- **ICRNL en écriture** :
+  `data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")` avant écriture sur le
+  tube (normalise tous les retours à la ligne en `\n`).
+- Marqueur journalisé au spawn : `P193 repli pipe : émulation ONLCR/ICRNL
+  active (pas de PTY)` — visible dans serveur.log de l'appareil.
+
+### Changements de contrôle (justification écrite) — `scripts/apply_patches.sh`
+
+L'oracle `--check` vérifiait open-terminal/proot-distro par **reconstruction
+complète** : vendor vierge + patchs séquentiels puis `diff -r` vs `src/`
+(hors `__pycache__`). Un échec de *dry-run* était compté faux négatif quand
+la reconstruction identique passait → retiré du bilan (la reconstruction EST
+la vérité, le dry-run n'apporte rien). Mode réel rejoué : **48 appliqués, 0
+échec**.
+
+### Test /fm — analyse réelle de l'environnement du shell root
+
+`scripts/test_fm.py` (analyse ponctuelle, pas un test de batterie) reproduit
+l'appareil (pty en échec → backend pipe) puis vérifie par requêtes réelles à
+la fois les **droits** (sonde proot non interactif) et les **logs générés** :
+
+- `id`: uid=0 (root), $HOME=/root ;
+- `/tmp` = **1777** après l'étape `_prepare_minidebian_apt` (P191) — le
+  filtre `tar` de Python réduit le sticky bit de l'archive (1777 -> 755) ;
+  l'appareil le rétablit déjà à 1777 (comportement reproduit et confirmé) ;
+- bash/apt/dpkg présents et exécutables, écriture/lecture réelle dans /tmp ;
+- session POST /api/terminals -> backend `pipe` ; websocket authentifié :
+  resize accepté (P192), frappe exécutée **E2E** (`HFM_WS_OK` reçu, **0 \n
+  nu** dans la sortie -> ONLCR prouvée de bout en bout, plus d'escalier) ;
+- logs `open_terminal` relus : P166 repli pipe, P193 marqueur, P192 resize.
+
+### Incident de test (cause racine)
+
+Le premier jet de `test_fm.py` restait bloqué ~1 h 48 : `asyncio.wait_for(
+ws.recv(), ...)` **sans `await`** (le message n'était jamais lu, `tampon=b''`
+puis AssertionError) et session non fermée (exit+DELETE absents) → l'exécuteur
+uvicorn ne joignait pas ses threads (« executor did not finish joining »).
+Corrigé : `await`, fermeture propre exit+DELETE, sonde proot en `-c` (le
+`bash -i` embarqué pend en ptrace_stop derrière un hôte proot — artefact
+P190/P191, `timeout`/`SIGKILL` sans effet ; la preuve E2E des échanges
+`\r`/`\n` reste portée par `test_p193.py` sur le bash natif, même contrat).
+
+### Validation
+
+- Batterie : **34/34 `test_p*.py` verts** (`test_p124`->`test_p193`, dont le
+  nouveau `test_p193.py`) **+ `scripts/test_fm.py` vert** (analyse /fm
+  ponctuelle, avec rootfs réel) ; `py_compile` OK ;
+  `pgrep -f 'venv313/bin/pyth[o]n'` post-tests : **aucun survivant** ;
+- oracle `--check` : **0 échec** ; mode réel : **48 appliqués, 0 échec** ;
+- `check_apk.py` : garde-fou P193 ajouté (exige `b"P193 repli pipe"` dans
+  `open_terminal/main.pyc`), `py_compile` OK ;
+- docs `maintenance.typ` : section P193 insérée après P192, compile sans
+  warning, `maintenance.pdf` + `maintenance.txt` régénérés ;
+- artefacts `*.orig` nettoyés dans `vendor/open-webui` ; pointeur submodule
+  inchangé (926f826e).

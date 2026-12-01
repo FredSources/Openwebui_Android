@@ -2147,6 +2147,62 @@ Le mutant (branche winpty restaurée) fait échouer le test en
 `ConnectionClosedError`, preuve qu'il détecte bien la régression.
 `check_apk.py` exige `P192 resize websocket ignoré` dans `open_terminal/main.pyc`.
 
+= Terminal /fm en backend `pipe` : retour de ligne et Entrée (P193)
+
+Sur l'appareil, toute session passe en backend `pipe` (P166) quand
+`pty.openpty()` échoue (P190), et le websocket la porte désormais sans
+`KeyError` (P192). Deux symptômes subsistaient *spécifiquement en `pipe`*,
+liés à l'absence de tty réel :
+
+- *Sortie en escalier* : le relais repasse la sortie du shell telle quelle ;
+  le tube n'applique pas ONLCR, donc chaque `\n` arrive nu au client
+  (le terminal de l'appareil utilise `\r\n` comme fin de ligne et l'affiche
+  alors comme un simple saut horizontal → les lignes s'empilent en escalier,
+  *« même pour les autres lignes de sortie »*).
+- *Entrée injoignable* : la touche Entrée du client (xterm.js envoie un
+  `\r`) n'est pas un terminateur de ligne pour bash/apt qui lisent le tube
+  *ligne à ligne* (mode non canonique du noyau). La frappe n'exécute rien et
+  les prompts `[Y/n]` des `apt upgrade`/`install` ne peuvent plus être validés
+  (*« je ne peux pas valider »*).
+
+P193 émule les deux transformations de ligne du driver tty au niveau du
+relais `pipe` de `open_terminal/main.py` (`_pipe_translate`), sans pty :
+
+- *ONLCR à la lecture* du shell : `_PIPE_ONLCR = re.compile(rb"(?<!\r)\n")`
+  remplace chaque `\n` *non précédé* de `\r` par `\r\n` — les `\r\n` déjà
+  corrects (lignes de progression ASCII) et les `\r` seuls de progression
+  (\r de retour chariot) sont préservés : plus d'escalier, tout ce qui
+  nécessitait un retour de ligne affiché correctement.
+- *ICRNL à l'écriture* vers le shell : `\r\n` puis `\r` sont convertis en
+  `\n` (touches Entrée, complétions, collages multi-lignes), ce qui rétablit
+  la *lecture ligne à ligne* de bash/read/apt : la touche Entrée exécute à
+  nouveau les commandes et valide les prompts.
+
+La constante `_PIPE_ICRNL_MARK` (« P193 repli pipe : émulation ONLCR/ICRNL
+active (pas de PTY) ») est journalisée en `warning` à l'ouverture de chaque
+session `pipe`, comme P166/P190 : le serveur.log de l'appareil permet de
+confirmer que l'émulation est active pour la session qui affiche en escalier.
+
+`scripts/test_p193.py` vérifie les marqueurs sources, le contenu exact du
+patch 08, la sémantique ONLCR (queue `\n` nu → `\r\n`, `\r\n` préservés, `\r`
+seul préservé) et ICRNL (toute `\r` → `\n`), puis le cas intégration sur le
+vrai proot + rootfs minidebian : par tubes natifs, un `\r` exécute la
+commande (`echo P193_OK`) et un prompt `read 'P? [Y/n]'` se valide par `y\r`
+(`REP=y`) — précisément le scénario `apt upgrade` — sans aucun `\n` nu dans
+la sortie reçue. `check_apk.py` exige le marqueur `P193 repli pipe` dans
+`open_terminal/main.pyc`.
+
+Comme pour P190/P191, le patch 08 s'ajoute à une zone déjà modifiée par le
+patch 05 (repli pipe) : `patch --forward --dry-run` ne peut plus confirmer
+« déjà appliqué » pour ces deux patchs *même quand `src/` est parfait* (le
+contexte exact des hunks a changé dans les deux sens). L'oracle
+`scripts/apply_patches.sh --check` substitue donc, pour les familles
+embarquées open-terminal et proot-distro, une *reconstruction complète* :
+vendor vierge + patchs en séquence dans un répertoire temporaire, comparés à
+`src/` hors `__pycache__` — exactement ce que produit le mode réel. Un échec
+de dry-run couvert par une reconstruction identique est un faux négatif et
+est retiré du bilan (l'oracle reste à 0 échec, comme exigé).
+
 = postinst ca-certificates : TMPDIR de l'invité (P191)
 
 Le symptôme « `dpkg --configure ca-certificates` échoue » survient après la

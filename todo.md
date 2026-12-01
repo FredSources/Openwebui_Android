@@ -521,11 +521,26 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       `test_p191.py` vert (marqueurs sources, /tmp 1777 dans l'archive,
       sémantique mktemp hôte, toggle sanitized_environ, sans proot imbriqué
       — écart ptrace_stop documenté), garde-fous `check_apk.py`
-- [~] Validation appareil P191/P192 : `dpkg --configure ca-certificates`
-      après réinstallation, terminal natif du chat et /fm avec PTY
-      indisponible — en attente des extraits de `serveur.log`
 - [x] Republier `v0.0.82_ot_beta` avec P191+P192 : tag annoté recréé sur
       `66d7830` (delete-tag `--yes --cleanup-tag`), push
       `origin master v0.0.82_ot_beta`, CI `46605196341` verte,
       `check_apk` **0 erreur** + `apksigner` (`CN=OpenWebUI Android,
       O=FredSources`) sur les assets publiés — fait le 2026-12-01 08:24 UTC
+- [x] P193 : terminal sans PTY — *escalier* (`\n` nu sans `\r`) + Entrée
+      inopérante (prompts `[Y/n]` invaliables) en backend `pipe` ; émulation
+      ONLCR en lecture (`re.sub(rb"(?<!\r)\n", b"\r\n")`, préserve `\r\n`/
+      `\r`) et ICRNL en écriture (`\r\n`/`\r` → `\n`), marqueur journalisé au
+      spawn ; patch `08-android-pipe-eol.patch`, `test_p193.py` vert
+      (sémantique unitaire + intégration bash natif : `\r` exécute, `read`
+      valide `y\r`, 0 `\n` nu), garde-fou `check_apk.py` (bytecode P193)
+- [x] Analyse `/fm` réelle (`scripts/test_fm.py`, ponctuelle) : rootfs + proot
+      embarqués, pty en échec → backend `pipe` ; droits shell vérifiés (uid=0,
+      /tmp **1777** après `_prepare_minidebian_apt` P191, bash/apt/dpkg,
+      écriture/lecture /tmp), websocket E2E (resize P192, frappe exécutée,
+      **0 `\n` nu** → ONLCR prouvée), logs `open_terminal` relus (P166+P193+
+      P192) — fait le 2026-12-01 13:30 UTC
+- [~] Valider P191/P192/P193 sur appareil : `dpkg --configure
+      ca-certificates` après réinstallation, XTerminal et /fm avec PTY
+      indisponible (plus d'escalier, Entrée valide, prompts `[Y/n]` d'apt
+      répondables) — demande d'extraits de `serveur.log` (marqueur
+      « P193 repli pipe : émulation ONLCR/ICRNL active »)

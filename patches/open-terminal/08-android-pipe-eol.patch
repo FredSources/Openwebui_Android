@@ -1,0 +1,54 @@
+--- a/open_terminal/main.py
++++ b/open_terminal/main.py
+@@ -2244,6 +2244,17 @@
+                 pty_proc.terminate()
+ 
+ 
++    # P193 — le repli pipe (sans PTY) n'a pas de discipline de terminal :
++    # un vrai pty appliquerait ONLCR (nl -> cr+nl) à la sortie et ICRNL
++    # (cr -> nl) à l'entrée. Sans ces deux traitements, la sortie de bash
++    # affiche un escalier (nl sans cr) et la touche Entrée du client
++    # (xterm.js envoie cr) n'est pas un terminateur de ligne pour bash/apt
++    # (lecture ligne à ligne sur le tube) : l'utilisateur ne peut pas
++    # valider les prompts ([Y/n]) des apt upgrade/install.
++    _PIPE_ONLCR = re.compile(rb"(?<!\r)\n")   # \n nu -> \r\n sur la sortie
++    _PIPE_ICRNL_MARK = ("P193 repli pipe : émulation ONLCR/ICRNL active "
++                        "(pas de PTY)")
++
+     async def _spawn_pipe_shell(session_id: str, request: Request) -> dict:
+         """P166 — repli Android : shell bash via tubes, sans /dev/ptmx.
+ 
+@@ -2284,6 +2295,7 @@
+             log.info("P178 --kill-on-exit force pour le shell proot")
+             log.warning("P166 repli pipe : cmd=%s cwd=%s LD_LIBRARY_PATH=%s",
+                         cmd, cwd, spawn_lib)
++            log.warning("%s", _PIPE_ICRNL_MARK)
+             process = subprocess.Popen(
+                 cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                 stderr=subprocess.STDOUT, bufsize=0, cwd=cwd, env=spawn_env,
+@@ -2574,6 +2586,12 @@
+                         if b"cannot set terminal process group" not in ligne
+                         and b"no job control in this shell" not in ligne
+                     )
++                if session["backend"] == "pipe":
++                    # P193 — ONLCR émulée : un PTY traduit \n en \r\n à la
++                    # sortie ; sans PTY, la sortie du tube garde des \n nus
++                    # (escalier : chaque ligne repart de la colonne courante).
++                    # Les \r\n déjà présents et les \r de progression restent.
++                    data = _PIPE_ONLCR.sub(b"\r\n", data)
+                 session["output"].extend(data)
+                 session["output_offset"] += len(data)
+                 del session["output"][:-1024 * 1024]
+@@ -2641,6 +2659,12 @@
+             if session["backend"] == "pty":
+                 await write_pty(session["master_fd"], data)
+             elif session["backend"] == "pipe":
++                # P193 — ICRNL émulée : sans PTY, le \r de la touche Entrée
++                # (xterm.js) n'est pas un terminateur de ligne pour bash/apt
++                # (lecture ligne à ligne sur le tube, pas de discipline de
++                # terminal) : impossible de valider les prompts ([Y/n]).
++                # On normalise les retours à la ligne en \n.
++                data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+                 await asyncio.to_thread(session["process"].stdin.write, data)
+                 await asyncio.to_thread(session["process"].stdin.flush)
+                 # P185 — bash -i/readline échoe déjà la saisie sur stdout :

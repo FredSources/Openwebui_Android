@@ -312,6 +312,17 @@ def check_apk(apk: pathlib.Path) -> None:
                                               for o in ot_pyc):
                             err(f"{label} : branche pipe du websocket absente de "
                                 f"open_terminal/main.pyc (KeyError winpty P192)")
+                        # P193 — en backend `pipe` sans tty, la ligne de sortie du
+                        # shell arrive en `\n` nu (escalier) et la touche Entrée du
+                        # client (`\r`) n'est pas un terminateur de ligne pour
+                        # bash/apt (échec de validation des prompts [Y/n]). La
+                        # constante de repli P193 (émulation ONLCR sur la sortie,
+                        # ICRNL sur l'entrée) doit être compilée dans l'APK,
+                        # pas seulement présente dans les patchs du dépôt.
+                        if ot_pyc and not any(b"P193 repli pipe" in o
+                                              for o in ot_pyc):
+                            err(f"{label} : marqueur P193 absent de "
+                                f"open_terminal/main.pyc (ONLCR/ICRNL pipe non embarqué)")
                         # P191 — le postinst ca-certificates fait mktemp dans
                         # $TMPDIR : l'héritage du TMPDIR applicatif (files/tmp,
                         # Android/data, non bindé dans l'invité) faisait échouer

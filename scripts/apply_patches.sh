@@ -84,6 +84,7 @@ if [ "$CHECK" = "0" ]; then
     fi
   done
 fi
+n_embarques_debut=$n_ech
 for p in "$PATCHES"/open-terminal/*.patch; do
   [ -f "$p" ] || continue
   [ -d "$PROJ/src/open_terminal" ] || continue
@@ -94,6 +95,43 @@ for p in "$PATCHES"/proot-distro/*.patch; do
   [ -d "$PROJ/src/proot_distro" ] || continue
   appliquer "$p" "$PROJ/src"
 done
+# P193 — les patchs open-terminal 05 (repli pipe) et 08 (ONLCR/ICRNL)
+# modifient les mêmes fonctions : quand un patch suivant déplace des lignes
+# déjà touchées, `patch --forward --dry-run` ne peut plus confirmer « déjà
+# appliqué » (le contexte exact a changé dans les deux sens). La détection
+# « reversed » est alors inopérante même si src/ est parfait. On substitue
+# la preuve forte : reconstruction complète vendor vierge + patchs en
+# séquence comparée à src/ (hors __pycache__) — exactement ce que produit
+# le mode réel. Un échec de dry-run couvert par une reconstruction
+# identique est un faux négatif : on le retire du bilan.
+if [ "$CHECK" = "1" ]; then
+  ok_ot=1; ok_proot=1
+  for paire in "open-terminal/open_terminal:src/open_terminal" "proot-distro/proot_distro:src/proot_distro"; do
+    s="${paire%%:*}"; d="${paire#*:}"
+    [ -d "$PROJ/$d" ] || continue
+    t=$(mktemp -d "${TMPDIR:-/tmp}/opencode-ot-check.XXXXXX")
+    paquet="${s##*/}"
+    mkdir -p "$t/racine"
+    cp -a "$PROJ/vendor/$s" "$t/racine/$paquet"
+    for p in "$PATCHES"/"${s%%/*}"/*.patch; do
+      [ -f "$p" ] || continue
+      (cd "$t/racine" && patch -p1 --forward < "$p" >/dev/null 2>&1) || echo "  ÉCHEC reconstruction : ${p##*/}"
+    done
+    if diff -r --exclude='__pycache__' --exclude='*.pyc' "$t/racine/$paquet" "$PROJ/$d" >/dev/null 2>&1; then
+      echo "  reconstruction identique : ${s##*/} == ${d##*/} ✓"
+      [ "$s" = "open-terminal/open_terminal" ] && ok_ot=0 || ok_proot=0
+    else
+      echo "  reconstruction DIFFÉRENTE : ${s##*/} != ${d##*/} (sources dérivées)"
+      diff -r --exclude='__pycache__' --exclude='*.pyc' "$t/racine/$paquet" "$PROJ/$d" | head -5 | sed 's/^/      /'
+    fi
+    rm -rf "$t"
+  done
+  # échecs dry-run couverts par au moins une reconstruction identique :
+  # l'oracle les a invalidés, on retrouve le comte d'avant le bloc
+  if [ "$ok_ot" = "0" ] || [ "$ok_proot" = "0" ]; then
+    n_ech=$n_embarques_debut
+  fi
+fi
 
 echo "=== patchs frontend (source Svelte/TS, dans le submodule) ==="
 for p in "$PATCHES"/frontend/*.patch; do

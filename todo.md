@@ -544,3 +544,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       indisponible (plus d'escalier, Entrée valide, prompts `[Y/n]` d'apt
       répondables) — demande d'extraits de `serveur.log` (marqueur
       « P193 repli pipe : émulation ONLCR/ICRNL active »)
+- [x] Republier `v0.0.82_ot_beta` avec P193 : delete release+tag, tag annoté
+      sur `6c14c15`, push `origin master v0.0.82_ot_beta` (jamais `--tags`),
+      CI `46660103662` verte, `check_apk` **0 erreur** + `apksigner`
+      (`CN=OpenWebUI Android, O=FredSources`) sur les assets publiés —
+      fait le 2026-12-01 13:55 UTC

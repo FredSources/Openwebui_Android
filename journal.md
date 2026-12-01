@@ -7476,3 +7476,14 @@ P190/P191, `timeout`/`SIGKILL` sans effet ; la preuve E2E des échanges
   warning, `maintenance.pdf` + `maintenance.txt` régénérés ;
 - artefacts `*.orig` nettoyés dans `vendor/open-webui` ; pointeur submodule
   inchangé (926f826e).
+
+## Livraison P193 — 2026-12-01 13:55 UTC — prerelease `v0.0.82_ot_beta` republiée
+
+Commit `6c14c15`, tag annoté recréé sur celui-ci (ancien tag+release supprimés
+par `gh release delete v0.0.82_ot_beta --yes --cleanup-tag`, push
+`origin master v0.0.82_ot_beta` sans `--tags`), CI push-tag `46660103662`
+verte (versionCode **26335063**, debug 324,2 Mo / release 313,2 Mo,
+`check_apk` « chaîne APK conforme ✓ » avec le garde-fou P193). Assets
+re-téléchargés et **vérifiés** : `check_apk.py` 0 erreur + `apksigner`
+(`CN=OpenWebUI Android, O=FredSources` sur la release). `v0.0.82_beta`
+jamais touchée ; `v0.0.81` reste *Latest*.

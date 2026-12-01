@@ -7564,3 +7564,15 @@ chemin rootfs (plus de `getExternalFilesDir`).
   test, aucun artefact `fm-*` résiduel dans `/tmp/opencode`.
 - `v0.0.82_beta` intacte, `v0.0.81` reste *Latest* (aucune publication
   effectuée pendant le fix).
+
+### Livraison P194 — 2026-12-01 20:12 UTC — prerelease `v0.0.82_ot_beta` republiée
+
+Commit `5933fb2`, tag annoté recréé sur celui-ci (ancien tag+release
+supprimés par `gh release delete v0.0.82_ot_beta --yes --cleanup-tag`, push
+`origin master v0.0.82_ot_beta` sans `--tags`), CI push-tag `46733387610`
+verte (debug 324,3 Mo / release 313,2 Mo, `check_apk` « chaîne APK conforme ✓
+» avec le garde-fou P193). Assets re-téléchargés et **vérifiés** :
+`check_apk.py` 0 erreur sur les deux APK + `apksigner`
+(`CN=OpenWebUI Android, O=FredSources`, SHA-256
+`7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`).
+`v0.0.82_beta` jamais touchée ; `v0.0.81` reste *Latest*.

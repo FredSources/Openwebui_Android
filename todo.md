@@ -549,3 +549,20 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       CI `46660103662` verte, `check_apk` **0 erreur** + `apksigner`
       (`CN=OpenWebUI Android, O=FredSources`) sur les assets publiés —
       fait le 2026-12-01 13:55 UTC
+- [x] P194 : confinement du Open Terminal dans le rootfs mini-Debian —
+      work/storage déplacés DANS le rootfs (`rootfs/root/work`,
+      `rootfs/root/storage`), espaces `/workspace` + `/mnt/uploads` (1777),
+      `resolv.conf` copié, plus AUCUN bind externe (seuls `/dev` `/proc`
+      `/sys`, garde-fou `_dans_rootfs`), API fichiers ancrée sur
+      `OPENWEBUI_ANDROID_FS_HOME` (racine rootfs) avec `resolve_path` en
+      goulot unique (`_android_confiné` hôte/invité, `/data` → 404), Java SAF
+      aligné sur le chemin rootfs (plus de `getExternalFilesDir`), purge
+      `environment` conservant `rootfs/root/work`, onglet Service + patchs
+      backend 08/10 mis à jour (reconstruction identique prouvée) —
+      `test_p194.py` (24 cas), suite complète **36/36**, docs Typst PDF à
+      jour — fait le 2026-12-01 19:51 UTC
+- [x] Republier `v0.0.82_ot_beta` avec P194 : delete release+tag, tag annoté
+      sur `5933fb2`, push `origin master v0.0.82_ot_beta` (jamais `--tags`),
+      CI `46733387610` verte, `check_apk` **0 erreur** + `apksigner`
+      (`CN=OpenWebUI Android, O=FredSources`) sur les assets publiés
+      (debug 324,3 Mo / release 313,2 Mo) — fait le 2026-12-01 20:12 UTC

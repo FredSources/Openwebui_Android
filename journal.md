@@ -7753,3 +7753,74 @@ vérifiés, corps de release sans ligne Typst). Décision utilisateur
 (Latest), assets `check_apk` sans typst + `apksigner`
 CN=OpenWebUI Android O=FredSources + SHA-256, body de release sans ligne
 Typst. Puis commit de suivi + push master.
+
+## 2026-12-02 18:45 UTC — v0.0.82 stable : suppression du « storage », SAF → /root, HOME invité = /root (P197), garde machine réelle
+
+**Contexte (décisions utilisateur)** :
+- « Je ne veux plus de storage » dans `rootfs/root` : seul `work` reste.
+- « le saf pointe sur /root » : la racine SAF = `rootfs/root` (home du
+  mini-Debian) dans tous les cas.
+- « la variable home pour toutes les applications dans le terminal sera
+  /root » (P197) — mais uniquement quand le terminal est réellement ACTIVÉ
+  dans la configuration Open WebUI (P172) : « attention il peut y avoir un
+  environnement proot mais pas activer… no juste pas active dans la
+  configuration openwebui ». Le signal « terminal actif » = activation réelle
+  (`OPENWEBUI_ANDROID_MACHINE_ENABLED != "0"`, passé à « 1 » seulement quand le
+  port 8889 écoute), et non la simple présence d'`OPENWEBUI_ANDROID_PROOT`
+  posée au démarrage même si le terminal n'est jamais ouvert.
+
+**Actions** :
+- **Cohérence répertoires v0.0.82** : une seule zone de jonction = `work`
+  (`rootfs/root/work`) ; `storage` disparaît partout — création, bind, SAF,
+  variables d'environnement, textes des deux docs. Racine SAF =
+  `rootfs/root` (home invité) dans tous les cas.
+- **Java v0.0.82** : `MiniDebianStorage.java` réécrit (`return new File(rootfs,
+  "root")`, notice LISEZ-MOI supprimée, plus de `FileWriter`) ; `MainActivity`
+  fallback `ensureMiniDebianStorage` → `rootfs/root` ; `MiniDebianDocuments
+  Provider` : racine `rootfs/root`, messages « racine du mini-Debian non
+  supprimable » / « hors du home mini-Debian ».
+- **Patch 07 open-terminal régénéré (E7'')** : `env.py` — garde P191/P197
+  calquée sur l'activation machine : nouvelle fonction
+  `_android_terminal_actif()` lit `OPENWEBUI_ANDROID_MACHINE_ENABLED` (P172)
+  comme `_force_machine_connection` (`get(..., "1") != "0"`) ; les réglages
+  invité (TMPDIR=/tmp, HOME=/root) ne s'appliquent QUE si proot est armé ET la
+  machine active. Cas limite boot : « 0 » posé dans `android_main.py` tant que
+  8889 ne répond pas, « 1 » par `_activer_machine_locale()`.
+- **runner.py intact (seul env.py régénéré par le patch 07)** : toujours
+  `_ANDROID_WORK`, plus aucune référence `_ANDROID_STORAGE` ; le bind work
+  historique n'existe que pour un work EXTERNE (`_dans_rootfs`).
+- **Patchs backend 08/09/10/11 régénérés** (bannière `/fm` + textes sans
+  `/root/storage`) : la bannière était introduite par le patch 08 (pas S07) —
+  régénération par diff réel, `apply_patches.sh` reconstruit `src == S11p`.
+- **check_apk.py — contrôle inversé (évolution justifiée, règle « évolution
+  justifiée »)** : l'ancien contrôle exigeait la PRÉSENCE
+  d'`OPENWEBUI_ANDROID_STORAGE` dans `android_main.pyc` ; il exige désormais
+  son ABSENCE (un ancien APK avec le marqueur créerait un `/root/storage`
+  fantôme alors que les patchs du dépôt l'ont supprimé) + nouvelle constante
+  `_P197_GUEST_HOME` dans `open_terminal/env.pyc`. Aucun contrôle existant
+  assoupli.
+- **Tests adaptés et repo** : `scripts/test_p171.py` (SAF `new File(rootfs,
+  "root")`, messages home, absence `OPENWEBUI_ANDROID_STORAGE`, garde
+  `_android_terminal_actif`), `scripts/test_p194.py` (docstring sans storage,
+  suppression `_ANDROID_STORAGE`, nouveau check « aucun bind /root/storage »),
+  `scripts/repro_p500.py` (plus de mkdir storage ni de variable storage,
+  ajout `OPENWEBUI_ANDROID_MACHINE_ENABLED='1'`). Rejoués sous `.venv313` :
+  `test_p171` ✓, `test_p194` ✓ (24 cas), `test_p154` ✓ (v0.0.82),
+  `test_p159` ✓ (8 routes /fm + garde-fous APK). Aucun process python restant
+  après coup.
+- **Docs** : `docs/maintenance.typ` — sections P167 (volume exécutable),
+  P194 (confinement : work seul, storage supprimé), P171/P173 (SAF home),
+  P175 (libellé conservé, chemin `rootfs/root`), + nouvelle section
+  « HOME de l'invité = /root (P197) » (garde machine, cas limite boot) ;
+  `docs/minidebian-android.typ` — schéma mermaid (work seul), sections
+  données/binds/SAF/home, liste des contrôles check_apk. PDF recompilés sans
+  warning, `.txt` (hors git) régénérés pour la vérification grammaire.
+
+**Vérifications** : `apply_patches.sh --check` : 0 appliqué(0), 57 déjà,
+0 échec ; reconstruction vierge == src ✓ ; `grep /root/storage` : plus aucune
+occurrence dans `src/` ; py_compile de tous les scripts touchés OK.
+
+**En attente** : build local APK v0.0.82 (optionnel, sinon CI), validation
+appareil, commit + push master, re-tag annoté `v0.0.82` sur le nouveau commit,
+CI verte, vérification assets `check_apk` (sans typst, contrôle storage
+inversé, P197) + apksigner + SHA-256, `v0.0.82` Latest, `v0.0.81` conservée.

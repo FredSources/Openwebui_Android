@@ -1,6 +1,6 @@
 --- a/open_terminal/env.py
 +++ b/open_terminal/env.py
-@@ -4,12 +4,24 @@
+@@ -4,12 +4,51 @@
  from open_terminal import config
  
  
@@ -12,6 +12,32 @@
 +# env.pyc.
 +_P191_GUEST_TMPDIR = "/tmp"
 +
++# P197 — Android : HOME hérité pointe vers le files_dir de l'app
++# (Android/data, FUSE), un chemin HÔTE que proot ne bind jamais dans le
++# rootfs : cd ~, git, ~/.config de l'invité casseraient. On rabat HOME de
++# l'invité sur /root du rootfs (réel, homedir mini-Debian). Marqueur de
++# livraison APK : la constante porte l'identifiant et est embarquée dans
++# env.pyc.
++_P197_GUEST_HOME = "/root"
++
++
++def _android_terminal_actif() -> bool:
++    """Open Terminal est-il réellement ACTIF dans la configuration Open WebUI ?
++
++    Les variables ``OPENWEBUI_ANDROID_PROOT/_ROOTFS/_WORK`` de l'app sont
++    ARMÉES dès le démarrage du serveur (voir android_main.py), avant toute
++    activation réelle du terminal : leur seule présence ne prouve pas que
++    l'utilisateur a démarré Open Terminal. Open WebUI, lui, n'active la
++    machine ``open_terminal`` (``machines.connections``) que lorsque le port
++    8889 écoute — machine dont l'état local est porté par
++    ``OPENWEBUI_ANDROID_MACHINE_ENABLED`` (P172). On calque P191/P197 sur ce
++    même signal : réglages de l'INVITÉ uniquement, pas sur un environnement
++    simplement armé.
++    """
++    if not os.environ.get("OPENWEBUI_ANDROID_PROOT"):
++        return False
++    return os.environ.get("OPENWEBUI_ANDROID_MACHINE_ENABLED", "1") != "0"
++
 +
  def sanitized_environ(extra: dict[str, str] | None = None) -> dict[str, str]:
      """Exclude inherited server settings; explicit command overrides still win."""
@@ -19,9 +45,10 @@
      if BROWSER_NO_SANDBOX:
          # The Docker image's Chromium launcher reads this to add --no-sandbox.
          env["OPEN_TERMINAL_BROWSER_NO_SANDBOX"] = "true"
-+    if os.environ.get("OPENWEBUI_ANDROID_PROOT"):
++    if _android_terminal_actif():
 +        env["TMPDIR"] = _P191_GUEST_TMPDIR
 +        env["TMP"] = _P191_GUEST_TMPDIR
++        env["HOME"] = _P197_GUEST_HOME
      if extra:
          env.update(extra)
      return env

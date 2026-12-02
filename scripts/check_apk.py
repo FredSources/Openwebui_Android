@@ -148,13 +148,14 @@ def check_apk(apk: pathlib.Path) -> None:
         if dex and b"last_fm_url" not in dex:
             err(f"{apk.name} : last_fm_url absent des dex — retour au chat "
                 f"après redémarrage au lieu de la page /fm")
-        # P173 — le storage doit être exposé par un DocumentsProvider SAF,
-        # comme Termux expose son $HOME. Sans la classe dans les dex, le
-        # dossier existe mais n'apparaît pas dans le navigateur de fichiers.
+        # P173 — le home du mini-Debian (rootfs/root) doit être exposé par un
+        # DocumentsProvider SAF, comme Termux expose son $HOME. Sans la classe
+        # dans les dex, le dossier existe mais n'apparaît pas dans le navigateur
+        # de fichiers.
         for marqueur in (b"MiniDebianDocumentsProvider", b"MiniDebianStorage"):
             if dex and marqueur not in dex:
                 err(f"{apk.name} : {marqueur.decode()} absent des dex — "
-                    f"stockage mini-Debian invisible (SAF manquant)")
+                    f"home mini-Debian invisible (SAF manquant)")
         # P175 — le libellé demandé doit être compilé dans l'APK, pas seulement
         # présent dans les sources Java.
         if dex and b"stockage sheel" not in dex:
@@ -281,9 +282,9 @@ def check_apk(apk: pathlib.Path) -> None:
                                 f"open_terminal/main.pyc (diagnostic errno non embarqué)")
                         # P169 — Errno 13 sans ligne de diagnostic sur l'appareil :
                         # le logger open_terminal n'a pas de handler fichier.
-                        # Le journal direct et le storage /root/storage (natif
-                        # dans le rootfs depuis P194) doivent être compilés dans
-                        # l'APK, pas seulement dans les patchs.
+                        # Le journal direct et le home /root (racine du rootfs
+                        # depuis P194, storage supprimé en v0.0.82) doivent être
+                        # compilés dans l'APK, pas seulement dans les patchs.
                         if ot_pyc and not any(b"P169" in o for o in ot_pyc):
                             err(f"{label} : marqueur P169 absent de "
                                 f"open_terminal/main.pyc (diagnostic direct absent)")
@@ -336,6 +337,19 @@ def check_apk(apk: pathlib.Path) -> None:
                                 b"_P191_GUEST_TMPDIR" in o for o in env_pyc):
                             err(f"{label} : rebat TMPDIR absent de "
                                 f"open_terminal/env.pyc (mktemp postinst en erreur P191)")
+                        # P197 — HOME de l'invité : l'application lance Open Terminal
+                        # avec HOME pointant vers le files_dir (Android/data, FUSE),
+                        # jamais bindé dans le rootfs : cd ~, git, ~/.config de
+                        # l'invité cassent. Depuis v0.0.82, sanitized_environ rabat
+                        # HOME sur /root du rootfs quand le terminal est ACTIF dans
+                        # la configuration Open WebUI (machine locale P172) — la
+                        # constante nommée doit être compilée dans env.pyc. Le
+                        # remplacement de l'ancien entraînement « storage » est
+                        # contrôlé par l'absence d'OPENWEBUI_ANDROID_STORAGE plus bas.
+                        if env_pyc and not any(
+                                b"_P197_GUEST_HOME" in o for o in env_pyc):
+                            err(f"{label} : rebat HOME de l'invité absent de "
+                                f"open_terminal/env.pyc (cd ~ de l'invité en erreur P197)")
                         # P190 — le handler du logger open_terminal filtre les
                         # WARNING : l'errno exact de pty.openpty() (cause du
                         # repli pipe) n'atteignait jamais serveur.log. Le journal
@@ -382,10 +396,17 @@ def check_apk(apk: pathlib.Path) -> None:
                                 b"OPENWEBUI_ANDROID_EXEC_HOME" in o for o in am_pyc):
                             err(f"{label} : volume exécutable interne absent de "
                                 f"android_main.pyc (proot resterait sous noexec)")
-                        if am_pyc and not any(
+                        # v0.0.82 — suppression du « storage » : le home du
+                        # mini-Debian est la racine unique (rootfs/root), seule
+                        # la zone de jonction `work` reste partagée (SAF, file
+                        # browser open_terminal). Un ancien APK qui embarquerait
+                        # encore OPENWEBUI_ANDROID_STORAGE créerait un dossier
+                        # /root/storage fantôme : le contrôle vérifie l'ABSENCE
+                        # du marqueur (remplace le contrôle de présence P173).
+                        if am_pyc and any(
                                 b"OPENWEBUI_ANDROID_STORAGE" in o for o in am_pyc):
-                            err(f"{label} : stockage mini-Debian absent de "
-                                f"android_main.pyc (storage rootfs/root absent)")
+                            err(f"{label} : marqueur storage présent dans "
+                                f"android_main.pyc (v0.0.82 : /root/storage supprimé)")
                         # P189 — relais WebSocket du terminal : sans la
                         # désactivation du délai de lecture, une session muette
                         # est fermée au bout de 300 s et le client affiche
@@ -519,11 +540,12 @@ def check_apk(apk: pathlib.Path) -> None:
                         # faisait échouer le run 45916306148. Corrigé à la
                         # source, le contrôle reste strict : nouvelle constante
                         # présente ET ancienne absente — aucun garde-fou n'est
-                        # affaibli. R166 : passage à 0.0.82_ot_beta.
-                        elif not any(b"0.0.82_ot_beta" in o for o in fm) or any(
+                        # affaibli. R166 : passage à 0.0.82_ot_beta ; R196-P :
+                        # stabilisation v0.0.82 (release stable, beta retirées).
+                        elif not any(b"0.0.82" in o for o in fm) or any(
                                 b"0.0.81" in o for o in fm):
                             err(f"{label} : version du pied de page /fm non à jour "
-                                f"(attendu 0.0.82_ot_beta, sans 0.0.81)")
+                                f"(attendu 0.0.82, sans 0.0.81)")
                         # P164 — régressions vues sur appareil : ';' avant
                         # .catch (SyntaxError « Unexpected token . » qui cassait
                         # tout le panneau), addons xterm 6 exposés sous forme

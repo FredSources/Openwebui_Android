@@ -1,8 +1,8 @@
 --- b/open_terminal/utils/runner.py
 +++ a/open_terminal/utils/runner.py
-@@ -18,6 +18,17 @@
+@@ -17,6 +17,17 @@
+ _ANDROID_WORK = os.environ.get("OPENWEBUI_ANDROID_WORK", "")
  _ANDROID_LIB = os.environ.get("OPENWEBUI_ANDROID_PROOT_LIB", "")
- _ANDROID_STORAGE = os.environ.get("OPENWEBUI_ANDROID_STORAGE", "")
  
 +# P176/P184 — sous proot, le PATH hérité (bionic sur Android : /product/bin,
 +# /system/bin…) ne contient aucune entrée de l'invité : les binaires du rootfs
@@ -18,7 +18,15 @@
  
  def _dans_rootfs(chemin: str) -> bool:
      """P194 — *chemin* (source d'un bind proposé) vit-il DANS le rootfs ?
-@@ -456,15 +467,46 @@
+@@ -107,7 +118,6 @@
+     return prefix
+ 
+ 
+-
+ try:
+     import fcntl
+     import pty
+@@ -447,15 +457,46 @@
      env: dict | None,
      run_as_user: str | None = None,
  ) -> ProcessRunner:
@@ -31,7 +39,7 @@
 +    devices » P166, SELinux, limite de sessions). /api/terminals protège cet
 +    appel par un repli sans PTY (backend=pipe, P166) ; /execute doit faire de
 +    même, sinon l'exception remonte en HTTP 500 (constat utilisateur
-+    v0.0.82_ot_beta).
++    v0.0.82).
 +    """
      prefix = android_proot_prefix()
      if prefix:

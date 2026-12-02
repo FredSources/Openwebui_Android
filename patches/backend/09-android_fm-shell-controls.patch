@@ -1,6 +1,6 @@
 --- a/android_fm.py
 +++ b/android_fm.py
-@@ -1311,7 +1311,7 @@
+@@ -1312,7 +1312,7 @@
  
      @app.get('/fm/ot/terminal')
      async def fm_ot_terminal(user=Depends(get_verified_user)):
@@ -9,7 +9,7 @@
          return _HTMLResponse("""<!doctype html><html lang="fr"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>Shell root</title><link rel="stylesheet" href="/static/xterm/xterm.css">
-@@ -1319,20 +1319,60 @@
+@@ -1320,20 +1320,60 @@
  html,body{margin:0;height:100%;background:#0b0b0b;color:#e5e5e5;font-family:monospace}
  #otbar{padding:6px 10px;background:#151515;border-bottom:1px solid #333;font-size:12px}
  #otbar span{margin-right:10px}
@@ -75,14 +75,13 @@
  function init(){if(term)return;
  var TT=ctor(window.Terminal,"Terminal"),FA=ctor(window.FitAddon,"FitAddon"),
  WL=ctor(window.WebLinksAddon,"WebLinksAddon");
-@@ -1340,13 +1380,19 @@
+@@ -1341,13 +1381,19 @@
  state("bibliothèque terminale indisponible");return;}
  term=new TT({cursorBlink:true,convertEol:true,fontFamily:"monospace",
  fontSize:13,scrollback:5000,theme:{background:"#0b0b0b",foreground:"#e5e5e5"}});
 -var fitAddon=new FA();
--term.loadAddon(fitAddon);term.loadAddon(new WL());
 +fitAddon=new FA();
-+term.loadAddon(fitAddon);term.loadAddon(new WL());
+ term.loadAddon(fitAddon);term.loadAddon(new WL());
  term.open(document.getElementById("ot-term"));
 -try{fitAddon.fit();}catch(e){}
 -term.onData(function(d){otInput(d);});
@@ -100,7 +99,7 @@
  timer=setInterval(otPoll,350);}
  function otCall(path,body,cb){var x=new XMLHttpRequest();
  x.open(body?"POST":"GET",path,true);
-@@ -1358,19 +1404,56 @@
+@@ -1359,19 +1405,56 @@
  window.otSession=function(){init();if(!term)return;
  state("ouverture du shell…");
  otCall("/fm/ot/session",{},function(r){if(r.status==="ok"){
@@ -163,7 +162,7 @@
  })();</script></body></html>""")
  
  
-@@ -1493,6 +1576,26 @@
+@@ -1494,6 +1577,26 @@
          return await _fm_ot_call('GET', '/api/terminals/user/output')
  
  

@@ -149,19 +149,19 @@ diff -ruN b/open_terminal/utils/fs.py a/open_terminal/utils/fs.py
              return True
          resolved = os.path.abspath(path)
 diff -ruN b/open_terminal/utils/runner.py a/open_terminal/utils/runner.py
---- b/open_terminal/utils/runner.py	2026-12-01 16:56:19.771611780 +0000
-+++ a/open_terminal/utils/runner.py	2026-12-01 16:57:06.915611783 +0000
-@@ -19,11 +19,31 @@
- _ANDROID_STORAGE = os.environ.get("OPENWEBUI_ANDROID_STORAGE", "")
+--- b/open_terminal/utils/runner.py
++++ a/open_terminal/utils/runner.py
+@@ -18,11 +18,31 @@
+ _ANDROID_LIB = os.environ.get("OPENWEBUI_ANDROID_PROOT_LIB", "")
  
  
 +def _dans_rootfs(chemin: str) -> bool:
 +    """P194 — *chemin* (source d'un bind proposé) vit-il DANS le rootfs ?
 +
 +    Si oui, aucun bind n'est ajouté : l'invité voit le contenu nativement
-+    (rootfs/root/work → /root/work, rootfs/etc/resolv.conf → /etc/resolv.conf,
-+    rootfs/root/storage → /root/storage). Un self-bind créerait de toute
-+    façon un point d'entrée depuis l'extérieur du conteneur.
++    (rootfs/root/work → /root/work, rootfs/etc/resolv.conf → /etc/resolv.conf).
++    Un self-bind créerait de toute façon un point d'entrée depuis l'extérieur
++    du conteneur.
 +    """
 +    try:
 +        reel = os.path.realpath(chemin or "")
@@ -177,13 +177,13 @@ diff -ruN b/open_terminal/utils/runner.py a/open_terminal/utils/runner.py
      Uniquement des binds explicites : jamais -R/-S, qui lieraient $HOME et
      donc tout DATA_DIR (base de données, secrets, clé API) dans le conteneur.
 +
-+    P194 — confinement : quand le work, le storage et resolv.conf vivent DANS
-+    le rootfs (racine de l'invité), le proot ne lie AUCUN chemin hôte
-+    ($HOME ni DATA_DIR) ; bastion /dev /proc /sys uniquement.
++    P194 — confinement : quand le work et resolv.conf vivent DANS le rootfs
++    (racine de l'invité), le proot ne lie AUCUN chemin hôte ($HOME ni
++    DATA_DIR) ; bastion /dev /proc /sys uniquement.
      """
      if not (_ANDROID_PROOT and _ANDROID_ROOTFS and _ANDROID_WORK):
          return []
-@@ -73,19 +93,27 @@
+@@ -72,11 +92,17 @@
          _ANDROID_PROOT, "--change-id=0:0", "--link2symlink", "--sysvipc", "-L",
          "-r", _ANDROID_ROOTFS,
          "-b", "/dev", "-b", "/proc", "-b", "/sys",
@@ -201,17 +201,5 @@ diff -ruN b/open_terminal/utils/runner.py a/open_terminal/utils/runner.py
 -    if os.path.isfile(resolv):
 +    if os.path.isfile(resolv) and not _dans_rootfs(resolv):
          prefix[4:4] = ["-b", f"{resolv}:/etc/resolv.conf"]
-     if _ANDROID_STORAGE:
--        # P169 — stockage dédié du mini-Debian, monté en /root/storage.
-+        # P169 — stockage dédié du mini-Debian, monté en /root/storage
-+        # (natif quand il vit dans le rootfs — P194).
-         try:
-             os.makedirs(_ANDROID_STORAGE, exist_ok=True)
-         except OSError:
-             pass
--        prefix[4:4] = ["-b", f"{_ANDROID_STORAGE}:/root/storage"]
-+        if not _dans_rootfs(_ANDROID_STORAGE):
-+            prefix[4:4] = ["-b", f"{_ANDROID_STORAGE}:/root/storage"]
      return prefix
- 
  

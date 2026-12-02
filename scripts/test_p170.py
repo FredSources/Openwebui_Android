@@ -42,7 +42,7 @@ assert publication['with']['prerelease'] == "${{ contains(github.ref_name, '_bet
 assert publication['with']['make_latest'] == "${{ !contains(github.ref_name, '_beta') }}"
 print('OK  publication : overwrite_files + prerelease/make_latest inchangés')
 
-TAG = 'v0.0.82_ot_beta'
+TAG = 'v0.0.82'
 RELEASES = [
     {'id': 1, 'tag_name': TAG, 'draft': False,
      'assets': [{'name': f'OpenWebUI_Android-{TAG}-release.apk'}]},

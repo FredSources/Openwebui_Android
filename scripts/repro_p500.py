@@ -7,7 +7,8 @@ SELinux, limite de sessions). /api/terminals protège cet appel par un repli
 pipe ; /execute ne le fait pas → exception non gérée → FastAPI 500.
 
 Reproduce exactement la situation : pty.openpty() patched pour lever OSError,
-serveur réel avec l'environnement P194 (work/storage/FS_HOME dans le rootfs),
+serveur réel avec l'environnement P194 (work/FS_HOME dans le rootfs, storage
+supprimé en v0.0.82),
 puis POST /execute sur la commande de l'utilisateur. Affiche le statut HTTP
 et la trace du log serveur (patron serveur.log de l'appareil).
 
@@ -37,7 +38,6 @@ ROOTFS = Path(args.rootfs).expanduser().resolve()
 assert (ROOTFS / 'usr/bin/bash').is_file(), 'rootfs incomplet : %s' % ROOTFS
 WORK = ROOTFS / 'root' / 'work'
 WORK.mkdir(parents=True, exist_ok=True, mode=0o777)
-(ROOTFS / 'root' / 'storage').mkdir(parents=True, exist_ok=True, mode=0o777)
 
 # --- 2. PTY en échec : exactement le cas appareil (P166) ---
 _PTY_MSG = 'out of pty devices'
@@ -69,9 +69,9 @@ os.environ.update(
     OPENWEBUI_ANDROID_PROOT=str(Path(PROJ) / 'minidebian' / 'proot'),
     OPENWEBUI_ANDROID_ROOTFS=str(ROOTFS),
     OPENWEBUI_ANDROID_WORK=str(WORK),
-    OPENWEBUI_ANDROID_STORAGE=str(ROOTFS / 'root' / 'storage'),
     OPENWEBUI_ANDROID_FS_HOME=str(ROOTFS),
     OPENWEBUI_ANDROID_PROOT_LIB=str(PROJ / 'minidebian'),
+    OPENWEBUI_ANDROID_MACHINE_ENABLED='1',
     OPENWEBUI_ANDROID_SHELL='/usr/bin/bash',
     WEBUI_SECRET_KEY='p500-local', HOME=str(TMP_SRV),
     DATA_DIR=str(TMP_SRV / 'data'), UPLOAD_DIR=str(TMP_SRV / 'uploads'),

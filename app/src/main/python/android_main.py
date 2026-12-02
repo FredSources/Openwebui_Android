@@ -958,12 +958,6 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
     """
     exec_home = exec_home or Path(os.environ.get("OPENWEBUI_ANDROID_EXEC_HOME", str(home)))
     rootfs = exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
-    # P169 — point de montage du storage dans le conteneur, même sur une
-    # installation déjà présente (chemin rapide).
-    try:
-        (rootfs / "root" / "storage").mkdir(parents=True, exist_ok=True)
-    except Exception:
-        pass
     etat = _diagnose_rootfs(exec_home)
     reparer_ownership = False
     if etat["present"] and etat["usr_bin_git"] and etat["usr_bin_bash"]:
@@ -1151,11 +1145,11 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
                   proot_loader)
     log.info("P179 PROOT_TMP_DIR=%s (TMPDIR applicatif=%s)",
              proot_tmp, os.environ.get("TMPDIR"))
-    # P194 — le stockage de DONNÉES du mini-Debian et les racines du
-    # navigateur de fichiers sont posés EN FIN de fonction, DANS le rootfs
-    # (rootfs/root/storage, rootfs/root/work) : aucune donnée ni bind ne vit
-    # plus sous $HOME ni DATA_DIR. Le navigateur de fichiers expose le même
-    # répertoire que l'invité via OPEN_TERMINAL_FILE_BROWSER_ROOT.
+    # P194 — le WORK du mini-Debian et les racines du navigateur de fichiers
+    # sont posés EN FIN de fonction, DANS le rootfs (rootfs/root/work) :
+    # aucune donnée ni bind ne vit plus sous $HOME ni DATA_DIR. Le navigateur
+    # de fichiers expose le même répertoire que l'invité via
+    # OPEN_TERMINAL_FILE_BROWSER_ROOT.
     os.environ["OPENWEBUI_ANDROID_PROOT"] = str(mini / "proot")
     os.environ["OPENWEBUI_ANDROID_ROOTFS"] = str(rootfs)
     # P179 — état du conteneur au moment où l'iframe ouvre un shell : cette
@@ -1187,12 +1181,13 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     os.environ["OPENWEBUI_ANDROID_SHELL"] = shell
     log.info("P179 shell Debian retenu après vérification : %s", shell)
 
-    # P194 — confinement minidebian : espaces du conteneur DANS le rootfs.
-    # L'invité (uid 0 via proot) écrit avec l'uid applicatif hôte : les
-    # dossiers sont donc mondialement accessibles. Personne ne peut sortir
-    # vers $HOME ni DATA_DIR : le proot ne reçoit aucun bind extérieur et
-    # l'API fichiers est ancrée sur OPENWEBUI_ANDROID_FS_HOME (racine rootfs).
-    storage = rootfs / "root" / "storage"
+    # P194 — confinement minidebian : espaces du conteneur DANS le rootfs
+    # (le work vit en rootfs/root/work ; workspace et mnt/uploads hors du
+    # home invité). L'invité (uid 0 via proot) écrit avec l'uid applicatif
+    # hôte : les dossiers sont donc mondialement accessibles. Personne ne peut
+    # sortir vers $HOME ni DATA_DIR : le proot ne reçoit aucun bind extérieur
+    # et l'API fichiers est ancrée sur OPENWEBUI_ANDROID_FS_HOME (racine
+    # rootfs).
     try:
         work.mkdir(parents=True, exist_ok=True, mode=0o777)
         os.chmod(work, 0o777)
@@ -1202,9 +1197,6 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
         (rootfs / "mnt" / "uploads").mkdir(
             parents=True, exist_ok=True, mode=0o1777)
         os.chmod(rootfs / "mnt" / "uploads", 0o1777)
-        storage.mkdir(parents=True, exist_ok=True, mode=0o777)
-        os.chmod(storage, 0o777)
-        (storage / "work").mkdir(parents=True, exist_ok=True)
         # resolv.conf de l'invité : DANS le rootfs (bind natif), plus jamais
         # sous DATA_DIR (qui n'est plus lié).
         try:
@@ -1218,7 +1210,6 @@ def _ensure_open_terminal(data_dir: Path, home: Path, exec_home: Path | None = N
     except OSError as exc:
         log.warning("P194 espaces minidebian incomplets : %s", exc)
     os.environ["OPENWEBUI_ANDROID_WORK"] = str(work)
-    os.environ["OPENWEBUI_ANDROID_STORAGE"] = str(storage)
     os.environ["OPEN_TERMINAL_FILE_BROWSER_ROOT"] = str(work)
     os.environ["OPEN_TERMINAL_START_DIR"] = str(work)
     # P194 — l'API fichiers (get_filesystem) est ancrée DANS le rootfs : la

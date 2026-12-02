@@ -1,6 +1,6 @@
 --- a/android_fm.py
 +++ b/android_fm.py
-@@ -1368,10 +1368,15 @@
+@@ -1369,10 +1369,15 @@
  #otbar button[disabled]{opacity:.45;cursor:default}
  #ot-term{height:calc(100vh - 78px);padding:6px;box-sizing:border-box}
  /* P185 — ascenseur visible et touches larges, comme Termux */
@@ -19,7 +19,7 @@
  #otkeys{position:fixed;left:0;right:0;bottom:0;display:flex;gap:3px;padding:4px 6px;
  background:#151515;border-top:1px solid #333;overflow-x:auto;z-index:5}
  #otkeys button{flex:0 0 auto;min-width:40px;min-height:34px;font-size:12px}
-@@ -1379,7 +1384,13 @@
+@@ -1380,7 +1385,13 @@
  </style></head><body>
  <div id="otbar"><span id="ot-state">connexion…</span>
  <button type="button" id="ot-open" onclick="otSession()">Ouvrir</button>
@@ -34,7 +34,7 @@
  <div id="ot-term"></div>
  <div id="otkeys">
  <button type="button" data-k="ESC">ESC</button>
-@@ -1416,6 +1427,13 @@
+@@ -1417,6 +1428,13 @@
  if(c)c.className=modCtrl?"on":"";
  if(a)a.className=modAlt?"on":"";}
  function ajuste(){if(fitAddon){try{fitAddon.fit();}catch(e){}}}

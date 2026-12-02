@@ -18,16 +18,16 @@ import java.util.Collections;
 import java.util.LinkedList;
 
 /**
- * P173 — fournisseur SAF exposant le storage du mini-Debian aux navigateurs
+ * P173 — fournisseur SAF exposant le home du mini-Debian aux navigateurs
  * de fichiers, comme TermuxDocumentsProvider expose $HOME pour Termux.
  *
  * P194 (confinement) — le root est
- * `getFilesDir()/proot-distro/containers/minidebian/rootfs/root/storage`,
- * c'est-à-dire le `/root/storage` NATIF du conteneur : aucun dossier externe
+ * `getFilesDir()/proot-distro/containers/minidebian/rootfs/root`,
+ * c'est-à-dire le `/root` NATIF du conteneur : aucun dossier externe
  * n'est monté (ni $HOME ni DATA_DIR) et rien ne peut sortir du rootfs. Il n'y
  * a donc aucun chemin à traduire depuis une URI SAF : le fournisseur sert
- * directement des fichiers réels, et Python utilise le même chemin via
- * OPENWEBUI_ANDROID_STORAGE.
+ * directement des fichiers réels. La zone de jonction partagée avec le
+ * navigateur de fichiers (open_terminal) est `rootfs/root/work`.
  */
 public class MiniDebianDocumentsProvider extends DocumentsProvider {
 
@@ -158,7 +158,7 @@ public class MiniDebianDocumentsProvider extends DocumentsProvider {
     public void deleteDocument(String documentId) throws FileNotFoundException {
         File file = getFileForDocId(documentId);
         if (file.equals(baseDir())) {
-            throw new FileNotFoundException("racine du storage non supprimable");
+            throw new FileNotFoundException("racine du mini-Debian non supprimable");
         }
         if (!file.delete()) {
             throw new FileNotFoundException("suppression impossible : " + documentId);
@@ -211,7 +211,7 @@ public class MiniDebianDocumentsProvider extends DocumentsProvider {
         File base = baseDir();
         File file = new File(docId);
         if (!isInside(file, base)) {
-            throw new FileNotFoundException("hors du storage : " + docId);
+            throw new FileNotFoundException("hors du home mini-Debian : " + docId);
         }
         if (!file.exists()) {
             throw new FileNotFoundException(docId + " introuvable");

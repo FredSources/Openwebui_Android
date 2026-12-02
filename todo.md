@@ -586,6 +586,40 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] CI : classification des releases — `*_beta` prerelease, `*_draft`
       draft, sinon release stable (Latest) dans
       `build-apk-submodule.yml` — fait le 2026-12-02 15:25 UTC
+- [ ] **v0.0.82 (batch) : suppression du « storage », SAF → `/root`, HOME
+      invité = /root (P197) avec garde « terminal réellement activé »**
+      (décisions utilisateur : « je ne veux plus de storage » — seul `work`
+      reste ; « le saf pointe sur /root » ; « la variable home pour toutes les
+      applications dans le terminal sera /root », gated sur l'activation de la
+      machine dans la config Open WebUI (P172) et non la simple présence du
+      proot armé).
+      - [x] Java v0.0.82 : `MiniDebianStorage` → `new File(rootfs, "root")`,
+            fallback `MainActivity` → `rootfs/root`,
+            `MiniDebianDocumentsProvider` racine `rootfs/root` — fait le
+            2026-12-02
+      - [x] Patch 07 open-terminal régénéré (E7'') : garde P191/P197 par
+            `_android_terminal_actif()` (`OPENWEBUI_ANDROID_MACHINE_ENABLED`
+            != "0"), runner.py intact (seul env.py régénéré) — fait le
+            2026-12-02
+      - [x] Patchs backend 08/09/10/11 régénérés (bannière `/fm` sans
+            `/root/storage`, `src == S11p`) — fait le 2026-12-02
+      - [x] `check_apk.py` : contrôle storage **inversé** (absence
+            d'`OPENWEBUI_ANDROID_STORAGE` dans `android_main.pyc`) + constante
+            `_P197_GUEST_HOME` dans `open_terminal/env.pyc` — fait le
+            2026-12-02
+      - [x] Tests adaptés (test_p171, test_p194, repro_p500) et rejoués sous
+            `.venv313` : test_p171 ✓, test_p194 ✓ (24 cas dont « aucun bind
+            /root/storage »), test_p154 ✓ (v0.0.82), test_p159 ✓ — fait le
+            2026-12-02
+      - [x] Docs `maintenance.typ` + `minidebian-android.typ` mises à jour
+            (section P197, P194 work seul) et PDF recompilés sans warning —
+            fait le 2026-12-02
+      - [x] `journal.md` : entrée session v0.0.82 (actions + justifications
+            J01) — fait le 2026-12-02 18:45 UTC
+      - [ ] Commit + push master, re-tag annoté `v0.0.82` sur le nouveau
+            commit, CI verte, vérification assets `check_apk` (sans typst,
+            storage abs, P197) + `apksigner` + SHA-256, `v0.0.82` Latest,
+            `v0.0.81` conservée
 - [ ] **P196 : retrait complet de l'outil Typst (D14/R11 révoqué)**, décision
       utilisateur : l'APK ne doit plus embarquer le compilateur `.typ` → PDF.
       Périmètre : patchs backend 27/28/33 régénérés (`compile_typst` retiré de

@@ -1,10 +1,9 @@
 --- a/open_terminal/utils/runner.py
 +++ b/open_terminal/utils/runner.py
-@@ -8,6 +8,86 @@
- from abc import ABC, abstractmethod
+@@ -9,6 +9,79 @@
  
  from open_terminal.env import sanitized_environ
-+
+ 
 +# P160 — Android : les commandes et le shell interactif tournent dans le
 +# mini-Debian via proot (voir docs/open-terminal-android.typ). Sans ces
 +# variables, le comportement amont est strictement inchangé.
@@ -12,7 +11,6 @@
 +_ANDROID_ROOTFS = os.environ.get("OPENWEBUI_ANDROID_ROOTFS", "")
 +_ANDROID_WORK = os.environ.get("OPENWEBUI_ANDROID_WORK", "")
 +_ANDROID_LIB = os.environ.get("OPENWEBUI_ANDROID_PROOT_LIB", "")
-+_ANDROID_STORAGE = os.environ.get("OPENWEBUI_ANDROID_STORAGE", "")
 +
 +
 +def android_proot_prefix() -> list[str]:
@@ -75,19 +73,14 @@
 +    resolv = os.path.join(os.path.dirname(_ANDROID_WORK), "resolv.conf")
 +    if os.path.isfile(resolv):
 +        prefix[4:4] = ["-b", f"{resolv}:/etc/resolv.conf"]
-+    if _ANDROID_STORAGE:
-+        # P169 — stockage dédié du mini-Debian, monté en /root/storage.
-+        try:
-+            os.makedirs(_ANDROID_STORAGE, exist_ok=True)
-+        except OSError:
-+            pass
-+        prefix[4:4] = ["-b", f"{_ANDROID_STORAGE}:/root/storage"]
 +    return prefix
 +
- 
++
++
  try:
      import fcntl
-@@ -349,6 +429,12 @@
+     import pty
+@@ -349,6 +422,12 @@
      run_as_user: str | None = None,
  ) -> ProcessRunner:
      """Factory: create a PTY runner on Unix, WinPTY runner on Windows, or pipe fallback."""

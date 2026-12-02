@@ -34,10 +34,10 @@
                      if tab == 'ot_service':
                          page = (
                              sous_onglets
-@@ -1024,6 +1051,22 @@
-                             + 'monté — confinement P194). <code>/root/storage</code> est visible '
-                             + 'navigateur via SAF). Les binaires restent dans '
-                             + 'le stockage interne de l’application.</p>'
+@@ -1025,6 +1052,22 @@
+                             + 'visible dans le navigateur via SAF, et <code>/root/work</code> '
+                             + 'est la zone de jonction du navigateur de fichiers (open_terminal). '
+                             + 'Les binaires restent dans le stockage interne de l’application.</p>'
 +                            # P187 — valeurs à reporter dans l'admin Open WebUI,
 +                            # comme la carte « À configurer » de SearXNG.
 +                            + '<div class="sxcfg">'
@@ -57,7 +57,7 @@
                              + '<div class="svcbar">' + svcbar + '</div></div>'
                              + '<div class="card"><h2>&#9888; Réinitialisation</h2>'
                              + '<p class="sub">Deux actions distinctes : préserver ou effacer '
-@@ -1038,7 +1081,7 @@
+@@ -1039,7 +1082,7 @@
                              + '/root/work ?&quot;))otReset(&quot;wipe-work&quot;)">'
                              + 'Tout effacer (work supprimé)</button>'
                              + '</div><p id="svcmsg" class="sub svcmsg" role="status" aria-live="polite"></p></div>' + _js
@@ -66,7 +66,7 @@
                          )
                      else:
                          # P164 — comme le moteur de recherche SearXNG : l'onglet
-@@ -1457,6 +1500,25 @@
+@@ -1458,6 +1501,25 @@
  })();</script></body></html>""")
  
  

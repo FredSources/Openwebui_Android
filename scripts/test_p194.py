@@ -6,9 +6,9 @@ Contrat « on ne doit pas pouvoir sortir de minidebian » :
   1. UserFS          : l'API fichiers résout exclusivement sous le rootfs ;
                        aucun chemin résolu ne le quitte (même avec des liens
                        symboliques piégés, forme invitée ET forme hôte) ;
-  2. runner          : proot ne reçoit AUCUN bind $HOME/DATA_DIR quand le work
-                       et le storage vivent DANS le rootfs (/root/work, /root/
-                       storage natifs) ; le bind work historique n'existe que
+  2. runner          : proot ne reçoit AUCUN bind $HOME/DATA_DIR : le work vit
+                       DANS le rootfs (/root/work natif) et le « storage » est
+                       supprimé (v0.0.82) ; le bind work historique n'existe que
                        pour un work EXTERNE (legacy tests/dev) ;
   3. dependencies    : get_filesystem ancre la home DANS le rootfs ;
   4. android_main    : _ensure_open_terminal pose WORK/FS_HOME dans le rootfs
@@ -102,7 +102,6 @@ _PF.chmod(0o700)
 R._ANDROID_PROOT = str(_PF)
 R._ANDROID_ROOTFS = str(ROOTFS)
 R._ANDROID_WORK = str(WORK)
-R._ANDROID_STORAGE = str(ROOTFS / 'root' / 'storage')
 R._ANDROID_LIB = ''
 prefix = R.android_proot_prefix()
 chaine = ' '.join(prefix)
@@ -114,9 +113,8 @@ check('aucun bind extérieur (seuls /dev /proc /sys)',
       len(binds) == 3 and set(binds) == {'/dev', '/proc', '/sys'}, str(binds))
 check('work natif : aucun self-bind /root/work',
       not any(v == f"{WORK}:/root/work" for v in binds), str(binds))
-check('storage natif : aucun self-bind /root/storage',
-      not any(v == f"{ROOTFS}/root/storage:/root/storage" for v in binds),
-      str(binds))
+check('v0.0.82 : aucun bind /root/storage (storage supprimé)',
+      not any('/root/storage' in v for v in binds), str(binds))
 # Jamais de $HOME ni DATA_DIR dans les binds.
 check('HOME/DATA_DIR jamais liés',
       all(not v.split(':')[0].startswith(str(TMP)) for v in binds), str(binds))
@@ -125,7 +123,6 @@ check('HOME/DATA_DIR jamais liés',
 legacy = TMP / 'legacy-work'
 legacy.mkdir(exist_ok=True)
 R._ANDROID_WORK = str(legacy)
-R._ANDROID_STORAGE = ''
 prefix2 = R.android_proot_prefix()
 pairs2 = list(zip(prefix2, prefix2[1:]))
 check('legacy work externe → bind /root/work conservé',

@@ -664,3 +664,22 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
             — fait le 2026-12-02 19:49 UTC
       - [x] Vérification finale post-release : `journal.md`/`todo.md` complétés,
             commit de suivi + push master
+
+## Mise à jour v0.0.82 — P198 (fallback machine → code interpreter)
+
+- [x] Diagnostics : exclusion mutuelle machine/code interpreter (frontend) et
+      `machine_id` obsolète envoyé quand la machine désactivée disparaît de
+      `GET /machines` → 503 « Machine not found », plus aucun outil
+- [x] Patch `patches/frontend/11-machine-fallback.svelte.patch` (4 hunks,
+      `Chat.svelte`) : purge de la sélection obsolète, repli conditionné par
+      `isMachineAvailable()`, anti-réintroduction, garde au payload
+- [x] Validation source vierge (`patch -p1` dans `vendor/open-webui/src`) et
+      `apply_patches.sh --check` : 58/58 déjà appliqués, 0 échec
+- [x] Tests : `test_p154`, `test_p159`, `test_p160` verts (assertion P160
+      réalignée sur P179, même intention) ; `py_compile` OK
+- [x] Documentation : section P198 dans `docs/maintenance.typ`, PDF recompilé,
+      contrôle grammatical ; `journal.md` (UTC) et ce todo à jour
+- [ ] Commit racine + push master (sans `--tags`)
+- [ ] Re-créer le tag annoté `v0.0.82` sur le nouveau commit (suppression puis
+      push nommé), surveiller la CI, vérifier que la release existante est mise
+      à jour (assets écrasés) et que `v0.0.81` reste intacte

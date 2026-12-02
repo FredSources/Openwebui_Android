@@ -541,7 +541,8 @@ def check_apk(apk: pathlib.Path) -> None:
                         # source, le contrôle reste strict : nouvelle constante
                         # présente ET ancienne absente — aucun garde-fou n'est
                         # affaibli. R166 : passage à 0.0.82_ot_beta ; R196-P :
-                        # stabilisation v0.0.82 (release stable, beta retirées).
+                        # stabilisation v0.0.82 ; P198 : mise à jour de la même
+                        # release v0.0.82 (0.0.81 doit rester absente).
                         elif not any(b"0.0.82" in o for o in fm) or any(
                                 b"0.0.81" in o for o in fm):
                             err(f"{label} : version du pied de page /fm non à jour "

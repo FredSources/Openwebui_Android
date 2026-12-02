@@ -37,7 +37,7 @@ print('OK  submodules : open-terminal v0.18.8, proot-distro v5.10.3, open-webui 
 # 2 — patchs source (vérifiés APRÈS apply_patches.sh).
 runner = (PROJ / 'src/open_terminal/utils/runner.py').read_text(encoding='utf-8')
 assert 'def android_proot_prefix()' in runner
-assert '"/bin/bash", "-lc", command' in runner
+assert '[_shell, "-lc", command]' in runner
 assert '"-b", f"{_ANDROID_WORK}:/root/work"' in runner
 assert '"-R"' not in runner and '"-S"' not in runner, 'bind $HOME interdit'
 main = (PROJ / 'src/open_terminal/main.py').read_text(encoding='utf-8')

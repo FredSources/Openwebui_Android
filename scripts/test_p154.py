@@ -79,8 +79,8 @@ for pur in ('aiohappyeyeballs-2.7.1', 'aiosignal-1.4.0', 'attrs-26.1.0', 'idna-3
     assert (PROJ / 'wheels' / f'{pur}-py3-none-any.whl').exists(), pur
 print('OK  wheels : 5 natifs Android + 4 purs, tags et suffixes conformes')
 
-# 5. Version de livraison : release stable v0.0.82, betas de la série retirées
-#    (P196-P, décision utilisateur).
+# 5. Version de livraison : release stable v0.0.82, mise à jour P198 (betas
+#    de la série retirées, P196-P, décision utilisateur).
 gradle = (PROJ / 'app/build.gradle').read_text(encoding='utf-8')
 assert "versionName '0.0.82'" in gradle, 'versionName pas en v0.0.82'
 fm = (PROJ / 'patches/backend/02-android_fm.py.patch').read_text()

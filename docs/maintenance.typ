@@ -2334,3 +2334,57 @@ serveur réel + proot/rootfs réels) et reçoit *HTTP 200* au lieu de 500, et
 échec. NB : `python3` n'est pas inclus dans le mini-Debian — `python3
 --version` renverra un simple « command not found » (exit 127), pas une erreur
 serveur ; l'installer via `apt install python3` dans le shell root si besoin.
+
+= Fallback machine → code interpreter quand le terminal est coupé (P198)
+
+*Symptôme (v0.0.82)* : désactiver la machine `embedded-open-terminal` laissait
+le chat sans aucun outil d'exécution — `run_command` avait disparu (machine
+coupée) et `execute_code` (Pyodide) n'apparaissait pas. Le premier message
+renvoyait `503 Machine unavailable: Machine 'embedded-open-terminal' not found`
+et le modèle n'avait ni shell ni code interpreter.
+
+*Cause* (deux mécanismes indépendants qui s'empilent) :
+
+- #text(weight: "bold")[exclusion mutuelle machine / code interpreter côté
+  frontend] : `Chat.svelte` coupe volontairement le code interpreter dès qu'une
+  machine est sélectionnée (`if (defaults.machineId) defaults.codeInterpreterEnabled = false;`)
+  — un seul canal d'exécution à la fois, choisi par conception. Avec la machine
+  active, le modèle n'a donc *jamais* `execute_code`, ce qui est normal ;
+- #text(weight: "bold")[sélection obsolète encore envoyée] : quand la machine
+  est désactivée, elle *disparaît* de la liste `GET /machines` (le backend filtre
+  `enabled`, `routers/machines.py`), mais le frontend garde `$selectedMachineId`
+  en mémoire et l'envoie quand même dans le corps du chat. Le backend refuse
+  alors proprement (`find_machine_connection` → `None` →
+  `Machine 'embedded-open-terminal' not found`, `tools.py`), d'où le *503*,
+  sans bascule sur Pyodide car cette exclusion continue de s'appliquer au
+  `machine_id` obsolète.
+
+*Correctif (P198, `patches/frontend/11-machine-fallback.svelte.patch`)* : ne
+plus envoyer un `machine_id` obsolète. Trois retouches dans `Chat.svelte` :
+
+1. #text(weight: "bold")[défauts] : le repli de `defaults.machineId` sur
+   `$selectedMachineId` n'est conservé que si `isMachineAvailable($selectedMachineId)`
+   (ou si la liste des machines n'est pas encore chargée, `$machines === null`) ;
+   sinon `null` — cette exclusion ne coupe plus le code interpreter ;
+2. #text(weight: "bold")[réaction] : `$:` purge `selectedMachineId` dès que
+   `$machines` (chargé) ne contient plus la sélection, rétablit
+   `codeInterpreterEnabled` et relance `setDefaults(true)` — le chat bascule
+   immédiatement sur Pyodide ;
+3. #text(weight: "bold")[envoi] : garde défensive au payload — `machine_id`
+   n'est émis que si `$machines` n'est pas chargé ou si
+   `isMachineAvailable(requestMachineId)` ; plus aucun 503.
+
+Résultat : machine active → `run_command` + outils FS (inchangé) ; machine
+coupée → la sélection obsolète disparaît, `features.code_interpreter` redevient
+`true` et le backend injecte le builtin `execute_code` (moteur Pyodide) : le
+modèle garde un canal d'exécution Python en guise de shell, au lieu de rester
+sans outil. Aucun changement backend (le 503 est légitime ; on ne le déclenche
+simplement plus), pas de bascule automatique *vers* la machine quand elle
+revient (l'utilisateur la re-sélectionne dans l'UI).
+
+*Livraison* : décision utilisateur, la version reste `0.0.82` — il s'agit d'une
+mise à jour de la release stable existante, pas d'une nouvelle version. Le tag
+annoté `v0.0.82` est déplacé sur le commit du correctif (suppression puis
+recréation, jamais `--tags`) et la CI republie la même release, ses assets
+étant écrasés (`overwrite_files`). Aucun nouveau numéro, aucune release
+supplémentaire.

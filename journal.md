@@ -7846,3 +7846,38 @@ inversé, P197) + apksigner + SHA-256, `v0.0.82` Latest, `v0.0.81` conservée.
   - corps de release sans ligne « Typst ».
 - `todo.md` : tâche batch v0.0.82 complétée, promotion P196 finalisée,
   vérification post-release cochée. Commit de suivi + push master à faire.
+
+## 2026-12-02 21:03 UTC — P198 : fallback machine → code interpreter, mise à jour de la release v0.0.82
+
+- Diagnostic : quand la machine `embedded-open-terminal` est désactivée, elle
+  disparaît de `GET /machines` (filtrage `enabled` côté backend), mais le
+  frontend conserve `$selectedMachineId` et l'envoie encore (`machine_id`) →
+  `find_machine_connection` renvoie `None` → 503 « Machine … not found ».
+  L'exclusion mutuelle de conception (`if (defaults.machineId)
+  defaults.codeInterpreterEnabled = false`) empêchait alors `execute_code`
+  (Pyodide) d'être injecté : plus aucun outil d'exécution.
+- Correctif **frontend uniquement**, `patches/frontend/11-machine-fallback.svelte.patch`
+  (4 hunks dans `Chat.svelte`) : purge de `selectedMachineId` quand la machine
+  n'est plus dans la liste chargée, repli de `defaults.machineId` uniquement si
+  `isMachineAvailable()`, anti-réintroduction au changement de modèle, garde
+  défensive au payload (`machine_id` émis seulement si `$machines` est encore
+  `null` ou si la machine est disponible). Machine active : comportement amont
+  inchangé (code interpreter coupé, `run_command`/FS) ; machine coupée :
+  bascule sur `features.code_interpreter = true` → builtin `execute_code`
+  (Pyodide). Aucun changement backend, le 503 n'est simplement plus déclenché.
+- Patch validé sur source vierge (`git checkout` du fichier puis `patch -p1`
+  depuis `vendor/open-webui/src`, 19 insertions / 3 suppressions),
+  `apply_patches.sh --check` : **58/58 déjà appliqués, 0 échec**.
+- **Version maintenue à 0.0.82** (décision utilisateur : mise à jour de la
+  release existante, pas de nouvelle version). Aucune modification de
+  `app/build.gradle`, du pied de page `/fm` ni des garde-fous de version ;
+  `check_apk.py` reste sur « 0.0.82 présent, 0.0.81 absent ».
+- `scripts/test_p160.py` : assertion obsolète corrigée (`"/bin/bash", "-lc"` →
+  `[_shell, "-lc"]`), alignée sur P179 (`OPENWEBUI_ANDROID_SHELL`) — même
+  intention de contrôle, aucun affaiblissement.
+- Vérifications : `py_compile` OK ; `test_p154`, `test_p159`, `test_p160`
+  verts ; `docs/maintenance.typ` section P198 + PDF recompilé, contrôle
+  grammatical (hunspell/Grammalecte et relecture) sans correction nécessaire.
+- Livraison : commit racine + push master, tag annoté `v0.0.82` déplacé sur le
+  nouveau commit (suppression puis recréation, jamais `--tags`), CI republie la
+  même release avec assets écrasés (`overwrite_files`), `v0.0.81` conservée.

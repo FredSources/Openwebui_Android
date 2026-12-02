@@ -361,7 +361,7 @@ sur le submodule `vendor/open-webui`. Résumé opérationnel (intentions) :
 
   [P11],
   [`tools/builtin.py` + `utils/tools.py`],
-  [outil `compile_typst` et son enregistrement — *retiré* en v0.0.82_ot_beta (P196) : le compilateur Typst embarqué et son enregistrement sont supprimés (voir § Outil Typst retiré)],
+  [outil `compile_typst` et son enregistrement — *retiré* en v0.0.82 (P196) : le compilateur Typst embarqué et son enregistrement sont supprimés (voir § Outil Typst retiré)],
 
   [P12],
   [`utils/tools.py`],
@@ -994,7 +994,8 @@ progressivité des builds.
 == Outil Typst retiré (P196)
 
 L'outil `compile_typst` (P11) et le compilateur Typst embarqué (wheel `typst`,
-décision D14) sont *entièrement retirés* en `v0.0.82_ot_beta` (P196). Le périmètre
+décision D14) sont *entièrement retirés* en `v0.0.82` (P196, d'abord livré en
+prerelease `v0.0.82_ot_beta` puis stabilisé). Le périmètre
 de l'APK ne comprend plus de rendu documentaire local : les paquets `@preview`
 ne sont plus embarqués, aucune variable `TYPST_CACHE_DIR` n'est posée, et le
 contrôle `check_apk.py` ne liste plus la wheel dans les modules pip attendus.

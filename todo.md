@@ -411,7 +411,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       storage exposé via SAF et le service 8889 désactivé au boot puis réactivé
       à l'ouverture du port — validation appareil à confirmer (shell root,
       « openwebui » dans le navigateur, absence de `Connect call failed`)
-- [ ] Validation appareil de la release `v0.0.82_ot_beta` : shell root,
+- [ ] Validation appareil de la release `v0.0.82` (stable) : shell root,
       bouton Actualiser, restauration `/fm`, dossier SAF, absence de
       `Connect call failed`
 - [x] P175 : root SAF « openwebui » / « stockage sheel », `/fm/ot/session`
@@ -610,9 +610,17 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       - [x] `docs/maintenance.typ` réécrites (section retrait) + PDF recompilé
             sans warning
       - [x] `docs/environnement.typ` : aucune référence à ajuster (vérifié)
-      - [ ] journal.md (UTC) + todo.md à jour ; commit + push master
-      - [ ] Livraison : delete release+tag `v0.0.82_ot_beta`, tag annoté sur le
-            nouveau commit, push `origin master v0.0.82_ot_beta` (jamais
-            `--tags`), CI verte, vérifier assets (`check_apk` sans typst +
-            `apksigner` CN=OpenWebUI Android O=FredSources + SHA-256),
-            `v0.0.81` reste Latest, `v0.0.82_beta` intacte
+      - [x] `PATCHES.md` annoté (P11/P126 retrait, dépendances retirées)
+      - [x] journal.md (UTC) + todo.md à jour ; commits `abb6482` + `b26cdf1`
+            poussés sur master
+      - [x] Beta : delete release+tag `v0.0.82_ot_beta`, tag annoté sur
+            `b26cdf1`, push, CI `46928554086` verte, assets vérifiés
+      - [ ] **Promotion release stable `v0.0.82` (décision utilisateur)** : tag
+            annoté sur `b26cdf1`, push, CI en cours (`46933173783`) — vérifier :
+            release stable (Latest), assets `check_apk` sans typst + `apksigner`
+            CN=OpenWebUI Android O=FredSources + SHA-256, `v0.0.82` devient
+            Latest, `v0.0.81` conservé ; **prereleases `v0.0.82_beta` et
+            `v0.0.82_ot_beta` supprimées (releases + tags distants + locaux,
+            décision utilisateur)** — série 0.0.82 = stable unique
+      - [ ] Vérification finale post-release : `journal.md`/`todo.md` complétés,
+            commit de suivi + push master

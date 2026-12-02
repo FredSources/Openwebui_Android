@@ -7725,3 +7725,31 @@ ligne D14 annotée de la révocation.
 assets publiés (`check_apk` sans typst, `apksigner`
 CN=OpenWebUI Android O=FredSources, SHA-256), `v0.0.81` reste Latest,
 `v0.0.82_beta` intacte.
+
+## 2026-12-02 17:27 UTC — Promotion `v0.0.82` en release STABLE (P196, décision utilisateur) — betas de la série retirées
+
+**Contexte** : le retrait Typst (P196) avait été livré en prerelease
+`v0.0.82_ot_beta` (re-tag sur `b26cdf1`, CI `46928554086` verte, assets
+vérifiés, corps de release sans ligne Typst). Décision utilisateur
+(17:2X UTC) : passer cette version en **release stable `v0.0.82`** puis
+**retirer les prereleases de la série 0.0.82**.
+
+**Actions** :
+
+- Tag annoté `v0.0.82` créé sur `b26cdf1` (`5680628035e9072cf5aeb19f4bbfdbe88613f454`),
+  poussé — CI `46933173783` déclenchée (push tag `v*`).
+- Regex de la CI (2db931e) : tag sans `*_beta` → release **stable**, mise à
+  jour du **Latest** (v0.0.81 → v0.0.82).
+- Prereleases supprimées (releases GitHub + tags distants + tags locaux) :
+  `v0.0.82_beta` (était sur `22f9b96`) et `v0.0.82_ot_beta` (était sur
+  `8124e82`). La série 0.0.82 ne porte plus qu'un seul tag : `v0.0.82`.
+- Documentation : `docs/maintenance.typ` (ligne P11 + section « Outil Typst
+  retiré ») actualisée de `v0.0.82_ot_beta` → `v0.0.82` (mention de la
+  prerelease et de la stabilisation), PDF recompilé sans warning
+  (1 174 393 o). `todo.md` : case promotion actualisée (betas supprimées),
+  validation appareil rebaptisée sur la stable.
+
+**En attente** : CI `46933173783` (stable) → vérifier : release stable
+(Latest), assets `check_apk` sans typst + `apksigner`
+CN=OpenWebUI Android O=FredSources + SHA-256, body de release sans ligne
+Typst. Puis commit de suivi + push master.

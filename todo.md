@@ -697,3 +697,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [ ] Mettre à jour les notes de la release `v0.0.82` en cours (diff
       `8f0ccd0..c32e89b`) après la CI
 - [ ] Commit + push master du workflow, des tests et de la doc
+
+## Release v0.0.82 — notes avec diff (tag déplacé annoté)
+
+- [x] Tag `v0.0.82` déplacé sur `4f4a5ac` avec `Remplace: 8f0ccd0…`
+      (suppression puis recréation, push nommé)
+- [ ] CI `46972287638` verte et notes publiées avec la section de diff
+      (`8f0ccd0..4f4a5ac`), assets écrasés, `v0.0.81` intacte

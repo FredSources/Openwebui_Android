@@ -7910,3 +7910,18 @@ inversé, P197) + apksigner + SHA-256, `v0.0.82` Latest, `v0.0.81` conservée.
 - Release courante `v0.0.82` (tag déplacé) : après la CI, les notes publiées
   seront complétées manuellement avec le diff `8f0ccd0..c32e89b` (ancien tag
   → nouveau), faute d'annotation `Remplace:` sur le tag déjà poussé.
+
+## 2026-12-02 21:40 UTC — v0.0.82 : tag déplacé avec annotation `Remplace:` (notes avec diff)
+
+- La release publiée à 21:13 (commit `c32e89b`) portait encore les notes
+  générées par l'ancien workflow : pas de section de diff.
+- Le tag `v0.0.82` est déplacé sur `4f4a5ac` (P199, workflow + tests + doc)
+  avec l'annotation `Remplace: 8f0ccd0…` : la base du diff est le commit de la
+  dernière release réellement diffusée pour cette version (P197), pas la
+  release d'avant (`v0.0.81`) ni la reconstruction intermédiaire.
+- La CI `46972287638` republie la même release : le nouveau workflow
+  (`fetch-depth: 0`) génère automatiquement « Modifications depuis commit
+  8f0ccd0 (release précédente v0.0.82, tag déplacé) » avec les commits
+  P198 + P199, le bilan `git diff --shortstat` et le lien `compare/`.
+  Aucune édition manuelle des notes n'est donc nécessaire.
+- `v0.0.81` reste intacte ; aucun `git push --tags`.

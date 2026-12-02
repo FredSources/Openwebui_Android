@@ -1815,6 +1815,11 @@ calcule `ancien..nouveau` ; le corps l'annonce (« tag déplacé »). Sans cette
 annotation, un tag déplacé serait comparé à la release précédente (`v0.0.81`),
 ce qui masquerait ou mélangerait les changements propres à la mise à jour.
 
+Les notes automatiques de GitHub (`generate_release_notes`) sont désactivées :
+elles ajouteraient un second « Full Changelog » comparant la release précédente
+au tag, en contradiction avec la base choisie pour un tag déplacé. Le corps
+généré ci-dessus est donc l'unique source du diff.
+
 Si la base et le commit publié sont identiques, le corps affiche « Aucun
 changement de code… ». `scripts/test_p199.py` rejoue l'étape sur des dépôts
 temporaires (release normale, tag déplacé, même commit).

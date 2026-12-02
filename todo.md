@@ -704,3 +704,11 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       (suppression puis recréation, push nommé)
 - [ ] CI `46972287638` verte et notes publiées avec la section de diff
       (`8f0ccd0..4f4a5ac`), assets écrasés, `v0.0.81` intacte
+
+## Vérification release v0.0.82 (notes avec diff)
+
+- [x] CI `46972287638` verte ; notes avec diff `8f0ccd0..4f4a5ac`
+- [x] Notes automatiques GitHub désactivées (pas de second « Full Changelog »)
+      et corps de la release actuelle nettoyé
+- [x] Assets : SHA-256 conforme, signature `CN=OpenWebUI Android`,
+      `versionName 0.0.82`, patch frontend 11 appliqué ; `v0.0.81` intacte

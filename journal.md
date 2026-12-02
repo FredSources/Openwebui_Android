@@ -7925,3 +7925,20 @@ inversé, P197) + apksigner + SHA-256, `v0.0.82` Latest, `v0.0.81` conservée.
   P198 + P199, le bilan `git diff --shortstat` et le lien `compare/`.
   Aucune édition manuelle des notes n'est donc nécessaire.
 - `v0.0.81` reste intacte ; aucun `git push --tags`.
+
+## 2026-12-02 21:50 UTC — v0.0.82 : vérification de la release republiée
+
+- CI `46972287638` (tag `v0.0.82` sur `4f4a5ac`) : **verte** en 7 min.
+- Notes publiées : section « Modifications depuis commit `8f0ccd0` (release
+  précédente `v0.0.82`, tag déplacé) » avec les commits `18944cd`, `c32e89b`,
+  `4f4a5ac`, le bilan `11 files changed` et le lien
+  `compare/8f0ccd0…v0.0.82`. La règle demandée est donc appliquée à la
+  release en cours sans édition manuelle.
+- Notes automatiques GitHub (`generate_release_notes`) désactivées : elles
+  ajoutaient un second « Full Changelog » (`v0.0.81…v0.0.82`) contredisant la
+  base du tag déplacé. Le corps actuel a été nettoyé en conséquence
+  (`gh release edit`), et le workflow ne les génère plus pour les tags futurs.
+- Assets vérifiés : `sha256` du release APK conforme au digest publié
+  (`8d32ea8e…`), signature `CN=OpenWebUI Android, O=FredSources`, `versionName
+  = 0.0.82` (manifeste), patch `11-machine-fallback.svelte.patch` appliqué
+  pendant le build (log CI). `v0.0.82` reste « Latest », `v0.0.81` intacte.

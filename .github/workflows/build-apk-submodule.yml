@@ -327,7 +327,11 @@ jobs:
         with:
           files: dist/*.apk
           body_path: .tmp/release-body.md
-          generate_release_notes: true
+          # P199 : notes entièrement maîtrisées. Les notes automatiques GitHub
+          # ajouteraient un second « Full Changelog » comparant la release
+          # précédente au tag, ce qui contredirait la base choisie ci-dessus
+          # (tag déplacé → ancien commit de la même version).
+          generate_release_notes: false
           overwrite_files: true
           # Classification des releases (P195/CI) — trois classes exclusives :
           #   *_beta  → prerelease (jamais « Latest ») ;

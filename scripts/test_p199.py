@@ -28,6 +28,10 @@ steps = workflow['jobs']['build']['steps']
 checkout = next(s for s in steps if str(s.get('uses', '')).startswith('actions/checkout'))
 assert checkout['with'].get('fetch-depth') == 0, 'fetch-depth 0 requis pour le diff'
 
+publication = next(s for s in steps if s.get('name') == 'Release GitHub (tags v*)')
+assert publication['with'].get('generate_release_notes') is False, \
+    'notes automatiques GitHub : second changelog contradictoire'
+
 corps = next(s for s in steps if str(s.get('name', '')).startswith('Corps de release'))
 run = corps['run']
 # Les deux chemins de submodules n'existent pas dans les dépôts de test.

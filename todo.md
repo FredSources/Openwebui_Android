@@ -51,7 +51,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] Purge cache WebView par versionCode (D13) — `version_code` auto-incrémenté
 - [x] Recherche web `embedded-searxng` validée de bout en bout (HTTP → SearXNG)
 - [x] Dictée native (shim SpeechRecognition + relances + arbitrage micro)
-- [x] Outil `compile_typst` (.typ → PDF) embarqué (D14)
+- [x] Outil `compile_typst` (.typ → PDF) embarqué (D14) — **révoqué en P196**
+      (v0.0.82_ot_beta) : retrait complet du compilateur et des paquets `@preview`
 
 ## Phase 4 — Test appareil
 

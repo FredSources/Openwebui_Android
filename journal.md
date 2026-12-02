@@ -7716,7 +7716,9 @@ intégré — gestion des fichiers » remplacée par « Outil Typst retiré (P19
 lignes P11/P126 annotées du retrait, tables (wheels, fonctions, pièges,
 versions) nettoyées, contrôle de non-régression du patch 27 conservé ; PDF
 recompilé sans warning. `environnement.typ` : aucune référence à ajuster.
-`todo.md` : tâche P196 ajoutée.
+`PATCHES.md` : lignes P11/P126 annotées du retrait, entrée « Dépendances
+retirées » complétée (wheel `typst`). `todo.md` : tâche P196 ajoutée,
+ligne D14 annotée de la révocation.
 
 **Livraison** : commit + push master, recréation du tag `v0.0.82_ot_beta`
 (delete release+tag d'abord, jamais `--tags`), CI verte, vérification des

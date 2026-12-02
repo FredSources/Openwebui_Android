@@ -1,6 +1,9 @@
 # build-apk-submodule.yml — CI/CD v2 « source d'origine + diffs »
-# Build les APK debug + release sur un tag v* (ex. v0.0.82_beta en prerelease,
-# v0.0.81 en stable) et publie la Release GitHub avec les APK attachés.
+# Build les APK debug + release sur un tag v* et publie la Release GitHub.
+# Classification des releases (P195/CI) :
+#   *_beta  → prerelease (jamais « Latest »)
+#   *_draft → draft (jamais publié)
+#   sinon   → release stable (définie « Latest »)
 #
 # Chaîne v2 (voir REFONTE.md) — diffère de v1 UNIQUEMENT sur l'amont :
 #   1. checkout avec `submodules: recursive` (open-webui v0.13.5 + searxng figé)
@@ -277,6 +280,13 @@ jobs:
           body_path: .tmp/release-body.md
           generate_release_notes: true
           overwrite_files: true
-          # Les tags *_beta sont des prereleases (jamais « Latest »).
-          prerelease: ${{ contains(github.ref_name, '_beta') }}
-          make_latest: ${{ !contains(github.ref_name, '_beta') }}
+          # Classification des releases (P195/CI) — trois classes exclusives :
+          #   *_beta  → prerelease (jamais « Latest ») ;
+          #   *_draft → draft (jamais publié, jamais « Latest ») ;
+          #   sinon   → release stable (définie « Latest »).
+          # GitHub interdit draft ET prerelease simultanés : la garde
+          # `&& !contains('_draft')` sur prerelease lève l'ambiguïté si un tag
+          # contenait les deux motifs (draft l'emporte alors).
+          draft: ${{ contains(github.ref_name, '_draft') }}
+          prerelease: ${{ contains(github.ref_name, '_beta') && !contains(github.ref_name, '_draft') }}
+          make_latest: ${{ !contains(github.ref_name, '_beta') && !contains(github.ref_name, '_draft') }}

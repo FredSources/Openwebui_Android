@@ -7631,3 +7631,21 @@ Tests passés :
 (`serveur.log`) : existence de `/dev/ptmx` / `/dev/pts`, errno exact du
 repli. Selon la cause (devpts absent, SELinux, EMFILE), tenter de rendre le
 PTY réellement disponible ; le repli pipe reste le filet en attendant.
+
+### Règle de classification des releases CI (P195/CI) — 2026-12-02 15:25 UTC
+
+`build-apk-submodule.yml` : la release créée par `softprops/action-gh-release`
+est désormais classée selon trois classes exclusives du nom de tag :
+
+- `*_beta` → **prerelease** (jamais « Latest ») — comportement antérieur ;
+- `*_draft` → **draft** (jamais publié, jamais « Latest ») — nouveau ;
+- sinon (ex. `v0.0.81`) → **release stable** définie « Latest ».
+
+Détail d'implémentation : `draft: contains(github.ref_name, '_draft')` ;
+`prerelease` porte une garde `&& !contains('_draft')` car GitHub interdit
+draft ET prerelease simultanés (si un tag contenait les deux motifs, draft
+l'emporte) ; `make_latest` est réservé aux tags sans `_beta` ni `_draft`
+(GitHub : drafts et prereleases ne peuvent pas être Latest).
+Ce changement ne s'applique qu'aux runs suivants : le run `46913308997`
+(republication P195, workflow chargé avant l'édition) publie la release en
+prerelease comme attendu.

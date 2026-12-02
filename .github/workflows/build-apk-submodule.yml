@@ -217,7 +217,6 @@ jobs:
           mkdir -p .tmp
           OW=$(git -C vendor/open-webui describe --tags --exact-match 2>/dev/null || echo "v0.13.5")
           SX=$(git -C vendor/searxng rev-parse --short=7 HEAD)
-          TY=$(sed -n 's/^typst==\([0-9.]*\).*/\1/p' requirements-min.txt | head -1)
           {
             echo "## Composants embarqués"
             echo ""
@@ -225,7 +224,6 @@ jobs:
             echo "|---|---|"
             echo "| Open WebUI | \`$OW\` (submodule) |"
             echo "| SearXNG | \`$SX\` (submodule figé) |"
-            echo "| Typst | $TY (compilateur .typ → PDF) |"
             echo "| Python | 3.13 (Chaquopy 17.2) |"
             echo "| Chaîne | submodule + patchs en diff (v2) |"
             echo ""

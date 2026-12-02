@@ -2,7 +2,7 @@
 """check_apk.py — vérifie qu'un APK livré contient bien la chaîne attendue.
 
 Contrôles (chacun correspond à un incident réel du projet) :
-  1. Modules Python critiques présents dans les bundles (typst, pycrdt, msgspec,
+  1. Modules Python critiques présents dans les bundles (pycrdt, msgspec,
      pydantic_core, jiter, orjson, rpds, uuid_utils, searx, open_webui).
   2. Shims présents (tiktoken, re2) et STUB pycrdt absent (il masquerait le natif).
   3. SearXNG complet : searx/settings.yml + searx/version_frozen.py (piège git).
@@ -26,7 +26,7 @@ import sys
 import tempfile
 import zipfile
 
-MODULES_PIP = ["typst", "pycrdt", "msgspec", "pydantic_core", "jiter", "orjson",
+MODULES_PIP = ["pycrdt", "msgspec", "pydantic_core", "jiter", "orjson",
                "rpds", "uuid_utils", "asyncssh", "aiohttp", "multidict", "yarl",
                "frozenlist", "propcache", "aiohappyeyeballs"]  # P152 : asyncssh ; R165 : aiohttp 3.14.5
 MODULES_APP = ["open_webui", "searx", "tiktoken", "re2"]

@@ -415,7 +415,7 @@ Lire ce fichier avant chaque session ; y ajouter chaque action.
 | D11 | Dictée native via shim `SpeechRecognition` → `SpeechRecognizer` Android + arbitrage micro (flux silencieux en mode web) | STT local inembarquable ; « no speech » causé par le conflit MediaRecorder/reconnaissance |
 | D12 | SearXNG embarqué (commit `a30b2d4749`, avant `curl_cffi` amont ; wheels Android existants non encore intégrés), provider `embedded-searxng` | demande utilisateur ; seul `msgspec` à cross-builder à ce stade |
 | D13 | Purge auto du cache WebView à chaque `versionCode` | fini les UI périmées après mise à jour |
-| D14 | **Outil Typst** : `typst-py` (compilateur Typst en lib Rust, maturin) cross-buildé + outil Open WebUI `compile_typst` (`.typ` → PDF) via un patch `tools/builtin.py` | demande utilisateur ; pipeline Rust déjà rodé (msgspec) |
+| D14 | **Outil Typst** : `typst-py` (compilateur Typst en lib Rust, maturin) cross-buildé + outil Open WebUI `compile_typst` (`.typ` → PDF) via un patch `tools/builtin.py` — **RÉVOQUÉE en P196 (2026-12-02)** : retrait complet du compilateur embarqué et des paquets `@preview` (décision utilisateur, APK allégé) | demande utilisateur ; pipeline Rust déjà rodé (msgspec) |
 | D15 | **RAG final** : embeddings distants (API) + `LocalVectorDB` (SQLite + numpy, force brute) en stockage local — `VECTOR_DB=local` par défaut | plateforme = pas de calcul d'embedding local ; la base vectorielle peut être locale ; clients distants (qdrant…) retirés (blocages numpy/grpcio-tools/protobuf) |
 | D16 | **Reproductibilité** : `scripts/setup-env.sh` (+ `docs/environnement.pdf`) reconstruit l'environnement complet depuis le dépôt git seul ; ne versionner que sources/scripts/docs/wheels/wrappers | reprendre le projet sur machine neuve sans doc perdue ni environnement fantôme |
 
@@ -7675,3 +7675,51 @@ pipe, puis lire les marqueurs P190/P195 dans `serveur.log` (existence de
 racine du refus PTY (devpts absent, SELinux, EMFILE) et tenter de rendre le
 PTY réellement disponible ; le repli pipe reste le filet en attendant.
 
+
+## 2026-12-02 16:30 UTC — P196 : retrait complet de l'outil Typst (D14 révoquée)
+
+**Décision utilisateur** : l'APK ne doit plus embarquer le compilateur Typst
+(`compile_typst`, `.typ` → PDF) ni les paquets `@preview` (9,5 Mo). Rebuild via
+**CI + republication beta** uniquement (pas de build local) ; `v0.0.81` reste
+Latest et `v0.0.82_beta` demeure inchangée.
+
+**Périmètre retiré** (justification de chaque changement) :
+
+- Backend — patchs régénérés depuis l'amont vierge (submodule v0.13.5),
+  reconstruits à l'identique (`apply_patches.sh --check` 0 échec, arbre de
+  test vierge identique à `src/`) :
+  - `27-tools__android_tools.py.patch` : `compile_typst` retiré du module
+    (694 → 500 lignes), docstring ajustée ; `delete_note`/`list_tools`… conservés ;
+  - `28-tools__builtin.py.patch` : `compile_typst` retiré de l'import ;
+  - `33-utils__tools.py.patch` : import + bloc P28 d'enregistrement
+    (`ENABLE_TOOLS and is_builtin_tool_enabled('tools')`) retirés.
+- Wheel `typst` : `requirements-min.txt` (l.105), `build-wheels.sh`
+  (commentaire ABI3 + `build_one 'typst'`), `check_apk.py` (MODULES_PIP +
+  docstring) — objet de contrôle supprimé car la wheel n'est plus embarquée
+  (contrôle affaibli justifié : vérifier à l'inverse l'absence de la wheel).
+- Assets : dossier `typst/` (6 paquets `@preview` : cetz, fletcher, h-graph,
+  ilm, merman, oxifmt) supprimé du dépôt (`git rm -r`, −9,5 Mo) et de
+  `app/build.gradle` (`assets.srcDirs`).
+- Java : `MainActivity.prepareTypstPackages()` (Javadoc D14 incluse) + son
+  appel dans `startPythonServer()` retirés ; `countAssets()`/`deleteRecursive()`
+  CONSERVÉS (utilisés par frontend / mini-Debian / données).
+- Cache : variable `TYPST_CACHE_DIR` retirée de `android_main.py`,
+  `scripts/env.sh`, `scripts/setup-env.sh` (correctif D14 devenu sans objet).
+- Tests : `scripts/test_p124.py` supprimé (aucun appel dans .sh/.yml/.py).
+- CI : ligne `TY=…` + ligne « | Typst | … » du corps de release retirées du
+  workflow `build-apk-submodule.yml`.
+- CONSERVÉ à dessein : la catégorie « Typst » de l'arbre de fichiers `/fm`
+  (P109, générique), la documentation Typst du projet (hors APK).
+
+**Documentation** : `docs/maintenance.typ` réécrite — section « Outil Typst
+intégré — gestion des fichiers » remplacée par « Outil Typst retiré (P196) »,
+lignes P11/P126 annotées du retrait, tables (wheels, fonctions, pièges,
+versions) nettoyées, contrôle de non-régression du patch 27 conservé ; PDF
+recompilé sans warning. `environnement.typ` : aucune référence à ajuster.
+`todo.md` : tâche P196 ajoutée.
+
+**Livraison** : commit + push master, recréation du tag `v0.0.82_ot_beta`
+(delete release+tag d'abord, jamais `--tags`), CI verte, vérification des
+assets publiés (`check_apk` sans typst, `apksigner`
+CN=OpenWebUI Android O=FredSources, SHA-256), `v0.0.81` reste Latest,
+`v0.0.82_beta` intacte.

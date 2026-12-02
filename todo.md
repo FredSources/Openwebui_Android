@@ -585,3 +585,33 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] CI : classification des releases — `*_beta` prerelease, `*_draft`
       draft, sinon release stable (Latest) dans
       `build-apk-submodule.yml` — fait le 2026-12-02 15:25 UTC
+- [ ] **P196 : retrait complet de l'outil Typst (D14/R11 révoqué)**, décision
+      utilisateur : l'APK ne doit plus embarquer le compilateur `.typ` → PDF.
+      Périmètre : patchs backend 27/28/33 régénérés (`compile_typst` retiré de
+      `android_tools.py`, import de `builtin.py`, bloc P28 de `utils/tools.py`),
+      wheel `typst` retirée (`requirements-min.txt`, `build-wheels.sh`,
+      `check_apk.py` MODULES_PIP + docstring), assets `typst/` (9,5 Mo)
+      `git rm`, `MainActivity.prepareTypstPackages()` + appel Java, cache
+      `TYPST_CACHE_DIR` (env.sh/setup-env.sh/android_main.py), ligne workflow
+      + corps release, `scripts/test_p124.py` supprimé (aucun appel). Conservé :
+      `countAssets`/`deleteRecursive`, catégorie « Typst » de l'arbre `/fm`
+      (P109), docs Typst du projet. Docs `maintenance.typ` réécrites (section
+      « Outil Typst retiré ») + PDF recompilé. **Rebuild via CI + republication
+      beta** (pas de build local) ; `v0.0.81` reste Latest, `v0.0.82_beta`
+      intacte.
+      - [x] Patchs 27/28/33 régénérés depuis amont vierge, reconstruits à
+            l'identique (`apply_patches.sh --check` 0 échec + arbre de test) —
+            fait le 2026-12-02
+      - [x] Retraits hors backend appliqués (Gradle, Java, android_main.py,
+            env.sh, setup-env.sh, requirements-min, build-wheels, check_apk,
+            workflow) — fait le 2026-12-02
+      - [x] `git rm -r typst` (9,5 Mo) + `scripts/test_p124.py`
+      - [x] `docs/maintenance.typ` réécrites (section retrait) + PDF recompilé
+            sans warning
+      - [x] `docs/environnement.typ` : aucune référence à ajuster (vérifié)
+      - [ ] journal.md (UTC) + todo.md à jour ; commit + push master
+      - [ ] Livraison : delete release+tag `v0.0.82_ot_beta`, tag annoté sur le
+            nouveau commit, push `origin master v0.0.82_ot_beta` (jamais
+            `--tags`), CI verte, vérifier assets (`check_apk` sans typst +
+            `apksigner` CN=OpenWebUI Android O=FredSources + SHA-256),
+            `v0.0.81` reste Latest, `v0.0.82_beta` intacte

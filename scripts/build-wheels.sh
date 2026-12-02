@@ -75,7 +75,7 @@ export CARGO_TARGET_AARCH64_LINUX_ANDROID_AR="/data/data/com.termux/files/usr/bi
 # libpython3.13 (prefix PyO3) + libunwind.a (copié dans tools/ndk-cc/lib, le NDK
 # officiel ne l'expédie pas pour ce target)
 export RUSTFLAGS="-L native=$PYO3_ROOT/lib -L native=$WRAP/lib"
-# Les wheels ABI3 (uuid_utils, typst) ne lient PAS libpython : PyO3 considère que
+# Les wheels ABI3 (uuid_utils) ne lient PAS libpython : PyO3 considère que
 # les symboles Py* seront résolus à l'exécution — vrai sur desktop, FAUX sur
 # Android (dlopen échoue). On force la liaison via le config PyO3 officiel :
 # suppress_build_script_link_lines=false → pyo3 émet -lpython3.13 au link.
@@ -120,7 +120,6 @@ build_one 'jiter'
 build_one 'uuid_utils'
 build_one 'orjson'
 build_one 'rpds_py'
-build_one 'typst'
 build_one 'pycrdt'
 # maturin nomme le .so « aarch64-android-android » — l'import Android attend
 # le SOABI « aarch64-linux-android » (cf. le renommage msgspec)

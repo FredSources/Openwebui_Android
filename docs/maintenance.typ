@@ -195,8 +195,6 @@ Les paquets Rust/C absents du dépôt de wheels Android sont *cross-buildés* ve
   [`msgspec`],
   [setuptools],
   [requis par SearXNG (`_core.c` compilé avec les en-têtes du Python cible)],
-
-  [`typst`], [maturin], [compilateur Typst embarqué (outil `compile_typst`)],
 )
 
 == Phase E — Outils Android x86_64
@@ -250,10 +248,6 @@ propriété Gradle `android.aapt2FromMavenOverride` et le remplacement de
   [Dictée vocale native],
   [`AndroidSpeech.java` + shim JS],
   [API `SpeechRecognition` du web → `SpeechRecognizer` Android (souvent hors-ligne) ; relances anti « no speech » ; arbitrage du micro],
-
-  [Outil *compile\_typst*],
-  [P11 + wheel `typst`],
-  [compile un document `.typ` en PDF, l'enregistre dans les fichiers de l'utilisateur, affichable via `display_file`],
 
   [Purge cache WebView],
   [`MainActivity`],
@@ -367,7 +361,7 @@ sur le submodule `vendor/open-webui`. Résumé opérationnel (intentions) :
 
   [P11],
   [`tools/builtin.py` + `utils/tools.py`],
-  [outil `compile_typst` et son enregistrement],
+  [outil `compile_typst` et son enregistrement — *retiré* en v0.0.82_ot_beta (P196) : le compilateur Typst embarqué et son enregistrement sont supprimés (voir § Outil Typst retiré)],
 
   [P12],
   [`utils/tools.py`],
@@ -491,7 +485,7 @@ sur le submodule `vendor/open-webui`. Résumé opérationnel (intentions) :
 
   [P126],
   [`utils/tools.py` (révocation P18 + amendement P28)],
-  [toggles des outils web/code à nouveau respectés : *P18 révoqué* (gate amont des outils web restauré tel quel — `is_builtin_tool_enabled('web_search')`, `web.search.enable`, `get_model_capability('web_search')`, `features.get('web_search')` = icône du composeur, permission) et *P28 amendé* (`compile_typst` conditionné par `ENABLE_TOOLS and is_builtin_tool_enabled('tools')` — toggle « Outils » du modèle, indépendant de `workspace.tools`). Audit complet du code généré vs amont (`middleware.py` et gates `execute_code` déjà conformes, frontend sans lien avec les toggles) ; sonde `p126_gate_test.py` sur `get_builtin_tools` réel : fuites confirmées avant correction (web + `compile_typst` dans tous les cas), tous scénarios verts après ; contrôle v1 `check_patches.py` renforcé (supprimé : gate « Outils » exigé, gate forcé P18 interdit) — journal v0.0.77],
+  [toggles des outils web/code à nouveau respectés : *P18 révoqué* (gate amont des outils web restauré tel quel — `is_builtin_tool_enabled('web_search')`, `web.search.enable`, `get_model_capability('web_search')`, `features.get('web_search')` = icône du composeur, permission) et *P28 amendé* (`compile_typst` conditionné par `ENABLE_TOOLS and is_builtin_tool_enabled('tools')` — toggle « Outils » du modèle, indépendant de `workspace.tools`). Audit complet du code généré vs amont (`middleware.py` et gates `execute_code` déjà conformes, frontend sans lien avec les toggles) ; sonde `p126_gate_test.py` sur `get_builtin_tools` réel : fuites confirmées avant correction (web + `compile_typst` dans tous les cas), tous scénarios verts après ; contrôle v1 `check_patches.py` renforcé (supprimé : gate « Outils » exigé, gate forcé P18 interdit) — journal v0.0.77, *amendement sans objet depuis P196* (compile_typst retiré)],
 
   [P127],
   [`routers/audio/__init__.py` (ajouts seuls)],
@@ -664,7 +658,7 @@ journal v0.0.79_beta). Chaque étape a un contrôle associé.
   [Build : `bash scripts/build.sh` → `dist/app-debug.apk`, contrôle de taille (écart zip < 10 Ko) et du `badging`.],
 
   [10.],
-  [Test appareil (chat, dictée, recherche, upload document avec embeddings, Typst) puis mise à jour de `journal.md`, `PATCHES.md`, `todo.md`, des documents Typst (recompilés) et du `versionName`.],
+  [Test appareil (chat, dictée, recherche, upload document avec embeddings) puis mise à jour de `journal.md`, `PATCHES.md`, `todo.md`, des documents Typst (recompilés) et du `versionName`.],
 )
 
 #alert-box[
@@ -813,10 +807,6 @@ toggle.
   [le motif `ignoreAssetsPattern` par défaut d'Android (`<dir>_*`) supprime les *dossiers* d'assets à underscore : `_app/` (tout le JS de l'UI) disparaissait de l'APK — invisible en build local qui sert le frontend depuis le disque],
   [P20 : `androidResources.ignoreAssetsPattern` sans `<dir>_*` dans `build.gradle` ; garde-fou CI = comptage `_app/` > 500 dans l'APK livré],
 
-  [`compile_typst` → « No such file or directory (os error 2) »],
-  [`typst.compile(str)` interprète la chaîne comme un *chemin* de fichier],
-  [passer le code source en *octets* (`source.encode('utf-8')`) ; un fichier passe par son vrai chemin (contexte des `#include`) — cf. outil `compile_typst`],
-
   [`search_web` → « Cannot connect to 127.0.0.1:8888 »],
   [`markdown_it` importe `linkify_it` au chargement, absent de l'APK → le thread SearXNG meurt au démarrage],
   [`linkify-it-py` dans `requirements-min.txt` ; vérifier par test à import bloqué sur le code de l'APK],
@@ -877,10 +867,6 @@ toggle.
   [la WebView Android *ne gère aucun téléchargement* par défaut sans `DownloadListener`],
   [`MainActivity` : `setDownloadListener` → DownloadManager + cookie de session (URL authentifiées) ; fichiers dans Téléchargements + notification ; `WRITE_EXTERNAL_STORAGE` (maxSdkVersion 28) ajouté au manifeste],
 
-  [`compile_typst` → « 'FilesTable' object has no attribute 'insert' »],
-  [l'outil appelait `Files.insert` — l'API réelle est `insert_new_file(user_id, FileForm)`],
-  [corrigé dans l'outil `compile_typst` (`src/open_webui/utils/tools.py`, diff `backend/33-utils__tools.py.patch`) ],
-
   [`grep_knowledge_files` / `grep_skill_files` → « module 're' has no attribute 'Options' »],
   [`knowledge_fs` utilise l'API `re2.Options` avec repli `import re as re2` (google-re2 natif absent)],
   [shim `src/re2.py` (Options/compile/error sur `re`) ],
@@ -893,7 +879,7 @@ toggle.
   [la trace du thread SearXNG était perdue (loguru invisible)],
   [patch P22 : trace écrite dans `data/searxng.log` et annexée à l'erreur de `search_web` ; `extractPackages "searx"` pour les fichiers de données],
 
-  [« dlopen failed … .abi3.so » (uuid_utils, typst)],
+  [« dlopen failed … .abi3.so » (uuid_utils)],
   [les wheels *abi3* (PyO3) ne lient pas `libpython` : symboles `Py*` indéfinis au chargement — fatal sous Android],
   [`build-wheels.sh` force la liaison via *`PYO3_CONFIG_FILE`* (`suppress_build_script_link_lines=false`) ; vérifier par `readelf -d <module>.so | grep NEEDED` (doit mentionner `libpython3.13.so`), puis rebuild des wheels — plan B : `patchelf --add-needed libpython3.13.so`],
 
@@ -938,7 +924,7 @@ d'entrée unique.
   [Python cible (Chaquopy)], [3.13],
   [Chaquopy / AGP / Gradle], [17.2.0 / 8.7.3 / 8.10.2],
   [SearXNG], [commit `a30b2d4749` (2026-08-28)],
-  [typst / msgspec], [0.15.2 / 0.21.1],
+  [msgspec], [0.21.1],
   [pydantic / pydantic-core], [2.13.4 / 2.46.4],
   [SDK Android / build-tools], [platform 34 / 34.0.0],
   [NDK (sysroot)], [r27c],
@@ -1005,42 +991,33 @@ reproduire (tag lu depuis `GITHUB_REF` sous Actions, repli
 chaîne v1 : le `versionCode` daté du CI v2 (voir plus haut) assure la
 progressivité des builds.
 
-== Outil Typst intégré — gestion des fichiers <sec-typst-fichiers>
+== Outil Typst retiré (P196)
 
-L'outil `compile_typst` (P11, décision D14) compile un document Typst en PDF
-dans l'espace privé de l'app. Trois règles de gestion de fichiers, issues du
-correctif du 2026-11-23, sont à maintenir :
+L'outil `compile_typst` (P11) et le compilateur Typst embarqué (wheel `typst`,
+décision D14) sont *entièrement retirés* en `v0.0.82_ot_beta` (P196). Le périmètre
+de l'APK ne comprend plus de rendu documentaire local : les paquets `@preview`
+ne sont plus embarqués, aucune variable `TYPST_CACHE_DIR` n'est posée, et le
+contrôle `check_apk.py` ne liste plus la wheel dans les modules pip attendus.
 
-- *Cache ancré* : `android_main.py` pose `TYPST_CACHE_DIR = <HOME>/cache/typst`
-  avant tout import ; `scripts/env.sh` et `scripts/setup-env.sh` posent la même
-  variable sur le poste (`<projet>/.xdg-cache/typst`). Sans ancrage, la
-  bibliothèque déduit son cache de `HOME` ou `XDG_CACHE_HOME` selon le contexte
-  d'appel : les paquets `@preview` étaient retéléchargés, d'où des échecs
-  intermittents hors ligne. Un seul chemin par environnement.
-- *Paquets embarqués* : les six paquets `@preview` (cetz, fletcher, h-graph,
-  ilm, merman, oxifmt) sont versionnés dans l'arbre `typst/preview/`. Gradle
-  copiant le *contenu* de `typst/` dans les assets, ils arrivent dans l'APK sous
-  `assets/preview/<paquet>/<version>/` ; `MainActivity.prepareTypstPackages()`
-  les extrait dans `<filesDir>/typst/preview` (marqueur `typst.version`,
-  extraction non bloquante). `compile_typst()` les copie alors dans le cache
-  ancré au premier appel : rendu hors ligne, sans dépendance au réseau.
-  Piège : lire `assets/typst` (au lieu de `assets/preview`) fait échouer
-  silencieusement l'extraction — c'était le cas dans la première `0.0.81_beta`.
-- *Entrée normalisée* : `source` (texte) ou `file_path` (octets via
-  `Storage.get_file`) est toujours écrit dans `<HOME>/typst-work/<uuid>.typ`,
-  puis compilé *par chemin* (`typst_lib.compile(tmp_path)`), le temporaire étant
-  supprimé dans un `finally`. Compiler des octets privait les `#include` et les
-  images relatives de contexte (`error: file not found` / `os error 2`) : c'était
-  la source des erreurs d'accès observées dans l'application.
-
-Les erreurs de rendu remontent un champ `diagnostic` (chemin du cache, présence
-du bundle, espace libre) dans le journal applicatif — à consulter en premier
-pour distinguer chemin disparu, paquet absent et stockage plein.
+- *Retraits backend* : `compile_typst` retiré de
+  `src/open_webui/tools/android_tools.py` (ex-P11), de l'import de
+  `src/open_webui/tools/builtin.py` et du bloc P28 d'enregistrement de
+  `src/open_webui/utils/tools.py` — patchs `backend/27-tools__android_tools.py.patch`,
+  `backend/28-tools__builtin.py.patch` et `backend/33-utils__tools.py.patch`
+  régénérés depuis l'amont vierge (v0.13.5).
+- *Retraits hôte* : ligne `typst==0.15.2` de `requirements-min.txt`,
+  `build_one 'typst'` de `scripts/build-wheels.sh`, dossier d'assets
+  `typst/` (6 paquets `@preview`, 9,5 Mo) et `prepareTypstPackages()` de
+  `MainActivity.java`, bloc `TYPST_CACHE_DIR` d'`android_main.py`, `env.sh`
+  et `setup-env.sh`, ligne « | Typst | … » du corps de release CI.
+- *Conservés* : `countAssets()`/`deleteRecursive()` (utilisés par le frontend),
+  la catégorie « Typst » de l'arbre de fichiers `/fm` (P109, générique),
+  la documentation Typst du projet (hors APK).
 
 Contrôle de non-régression : après modification du patch
 `patches/backend/27-tools__android_tools.py.patch`, recalculer son en-tête
 `@@ -0,0 +1,N @@` (N = nombre de lignes commençant par `+`, moins une), puis
-`bash scripts/apply_patches.sh` (40 patchs, 0 échec) et
+`bash scripts/apply_patches.sh` (38 patchs backend + 10 frontend, 0 échec) et
 `/opt/opencode-venv/bin/python3 -m py_compile src/open_webui/tools/android_tools.py`.
 Un en-tête non recalculé tronque silencieusement la fin du fichier généré.
 
@@ -1119,12 +1096,6 @@ Correctif P120 (même version `0.0.81_beta`). Quatre points indissociables :
     compare ses octets à ceux remontés. Deux contenus identiques partagent
     leur `file_id`, un contenu modifié en reçoit un nouveau, même à taille
     constante — sans aucun patch supplémentaire du code amont.
-  - *Typst `file_path`* — `Storage.get_file()` renvoie un *chemin* (`str`) et
-    non des octets : `fh.write()` levait « a bytes-like object is required ».
-    `file_path` accepte maintenant un chemin disque, `/mnt/uploads/<nom>`
-    (résolu vers `<uuid>_<nom>`), un `file_id`, un nom affiché ou une URL
-    `/api/v1/files/<id>/content`. Le mode `source` reste le contournement
-    fiable et conserve le contexte `#include`/images relatifs.
   - *PyYAML* — la wheel `pyyaml-6.0.3-cp314-…wasm32.whl` est ajoutée à
     `wheels-extra/` (sha256 conforme au lock Pyodide), `yaml`/`_yaml` rejoignent
     la table de détection (70 alias) et le prompt du bac à sable l'annonce.

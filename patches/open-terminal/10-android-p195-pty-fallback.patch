@@ -1,0 +1,72 @@
+--- b/open_terminal/utils/runner.py
++++ a/open_terminal/utils/runner.py
+@@ -18,6 +18,17 @@
+ _ANDROID_LIB = os.environ.get("OPENWEBUI_ANDROID_PROOT_LIB", "")
+ _ANDROID_STORAGE = os.environ.get("OPENWEBUI_ANDROID_STORAGE", "")
+ 
++# P176/P184 — sous proot, le PATH hérité (bionic sur Android : /product/bin,
++# /system/bin…) ne contient aucune entrée de l'invité : les binaires du rootfs
++# resteraient invisibles. Le terminal interactif force ce PATH Debian ;
++# run_command (/execute) doit faire de même (P195).
++_DEBIAN_PATH = ("/usr/local/sbin:/usr/local/bin:/usr/sbin:"
++                "/usr/bin:/sbin:/bin")
++
++import logging as _logging
++
++log = _logging.getLogger("open_terminal")
++
+ 
+ def _dans_rootfs(chemin: str) -> bool:
+     """P194 — *chemin* (source d'un bind proposé) vit-il DANS le rootfs ?
+@@ -456,15 +467,46 @@
+     env: dict | None,
+     run_as_user: str | None = None,
+ ) -> ProcessRunner:
+-    """Factory: create a PTY runner on Unix, WinPTY runner on Windows, or pipe fallback."""
++    """Factory: create a PTY runner on Unix, WinPTY runner on Windows, or pipe fallback.
++
++    P195 — le PTY reste le chemin PRÉFÉRÉ : ``PtyRunner`` est toujours essayé
++    en premier. Mais ``_PTY_AVAILABLE`` n'est qu'un test d'import :
++    ``pty.openpty()`` peut lever à l'exécution sur l'appareil (« Out of PTY
++    devices » P166, SELinux, limite de sessions). /api/terminals protège cet
++    appel par un repli sans PTY (backend=pipe, P166) ; /execute doit faire de
++    même, sinon l'exception remonte en HTTP 500 (constat utilisateur
++    v0.0.82_ot_beta).
++    """
+     prefix = android_proot_prefix()
+     if prefix:
+-        command = shlex.join(prefix + ["/bin/bash", "-lc", command])
+-        if env is not None and _ANDROID_LIB:
+-            env = dict(env)
++        # P179 — rootfs Debian usrmerge (/bin → usr/bin) : le proot embarqué ne
++        # résout pas ce lien sur l'appareil (« '/bin/bash' not found »). On
++        # reprend le shell retenu par le terminal interactif
++        # (OPENWEBUI_ANDROID_SHELL), jamais /bin/bash codé en dur.
++        _shell = os.environ.get("OPENWEBUI_ANDROID_SHELL", "/bin/bash")
++        command = shlex.join(prefix + [_shell, "-lc", command])
++        # P176/P184 — sous proot, le PATH bionic hérité (/product/bin:/system/
++        # bin…) rend les binaires du rootfs invisibles : on force le PATH
++        # Debian comme le fait le terminal interactif.
++        env = dict(env) if env is not None else {}
++        env["PATH"] = _DEBIAN_PATH
++        if _ANDROID_LIB:
+             env["LD_LIBRARY_PATH"] = _ANDROID_LIB
+     if _PTY_AVAILABLE:
+-        return PtyRunner(command, cwd, env, run_as_user=run_as_user)
++        try:
++            return PtyRunner(command, cwd, env, run_as_user=run_as_user)
++        except OSError as exc:
++            # P195 — repli pipe (même contrat que backend=pipe du terminal,
++            # P166) quand le PTY est refusé à l'exécution. Journal direct :
++            # le logger open_terminal filtre les WARNINGs côté applicatif
++            # (piège P190), sinon l'errno exact n'atteint jamais serveur.log.
++            _detail = "P195 pty.openpty() indisponible (%s) — repli pipe" % exc
++            log.warning(_detail)
++            try:
++                from open_webui import android_logs as _allog
++                _allog.journal("open_terminal", _detail, "ERROR")
++            except Exception:
++                pass
+     if _WINPTY_AVAILABLE:
+         return WinPtyRunner(command, cwd, env)
+     runner = PipeRunner(command, cwd, env)

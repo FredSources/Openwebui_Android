@@ -7576,3 +7576,58 @@ verte (debug 324,3 Mo / release 313,2 Mo, `check_apk` « chaîne APK conforme �
 (`CN=OpenWebUI Android, O=FredSources`, SHA-256
 `7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`).
 `v0.0.82_beta` jamais touchée ; `v0.0.81` reste *Latest*.
+
+### P195 — 2026-12-02 08:00 UTC — erreur HTTP 500 de run_command (/execute) sur appareil
+
+Reproduction après republication P194 de la beta : l'utilisateur signale
+« reste l'erreur 500 sur l'exécution de commande » : `run_command` poste
+`POST /execute` et reçoit `{"error": "HTTP error 500: Internal Server Error"}`.
+
+Reproduction locale fidèle (`scripts/repro_p500.py`, serveur réel uvicorn +
+rootfs Debian réel `p192-ch0ec4ph` + proot embarqué, `pty.openpty` patché en
+échec comme le cas appareil P166) : **HTTP 500, trace** `main.py:1884 execute
+→ create_runner → runner.py:220 PtyRunner.__init__ → pty.openpty() OSError:
+out of pty devices`.
+
+Cause racine — asymétrie PTY entre le terminal et run_command :
+`/api/terminals` protège `pty.openpty()` par `try/except OSError → repli
+sans PTY` (backend=pipe, P166, l.2389-2438 main.py) ; `/execute` passait par
+`create_runner` dont `_PTY_AVAILABLE` n'est qu'un test d'import (toujours
+True sur Linux) → `PtyRunner` construit sans sonde runtime → sur l'appareil
+(« Out of PTY devices » P166, SELinux, limite de sessions) l'exception
+remontait non gérée → FastAPI 500. `test_p194.py` ne mentionnait `run_command`
+que dans sa docstring : le chemin `/execute` n'était jamais exercé par la
+suite 36/36, d'où la régression invisible.
+
+Correctif (`src/open_terminal/utils/runner.py`, `create_runner`) —
+le PTY reste le chemin PRÉFÉRÉ :
+1. **Repli pipe à l'exécution** : `PtyRunner` essayé en premier ; sur
+   `OSError` (openpty refusé), repli `PipeRunner` — même contrat que le
+   backend=pipe du terminal (P166) — avec journal direct Android en ERROR
+   (piège P190 : le logger open_terminal filtre les WARNINGs) ;
+2. **Shell proot = `OPENWEBUI_ANDROID_SHELL`** au lieu de `/bin/bash` codé en
+   dur (fallback `/bin/bash`) : P179 — le rootfs Debian est usrmerge
+   (`/bin` → `usr/bin`) et le proot embarqué ne résout pas ce lien sur
+   l'appareil ;
+3. **PATH Debian forcé** (`_DEBIAN_PATH`) sous proot comme le fait le
+   terminal interactif (P176/P184) : le PATH bionic hérité
+   (`/product/bin:/system/bin…`) rend les binaires du rootfs invisibles.
+
+Tests passés :
+- `test_p194.py` **30/30** (24 P194 + 6 nouveaux P195 : marqueurs
+  structurels, « PTY refusé → PipeRunner (pas de raise) », « PTY disponible
+  → PtyRunner conservé ») ;
+- `scripts/repro_p500.py` : PTY en échec → **HTTP 200** (avant : 500) avec
+  sortie « Test terminal OK » via le repli pipe (statut `running` au bout de
+  20 s sur hôte proot imbriqué lent = artefact d'environnement, le polling
+  `/execute/{id}/status` suit) ;
+- `scripts/test_fm.py` : ajout d'un assert E2E `run_command` 200 dans la
+  section 5 (pty patché) ;
+- proot réel + rootfs réel : `whoami`→root, `pwd`→/root/work, exit 127 si
+  binaire absent (python3 non inclus dans le mini-Debian : `python3 --version`
+  renverra normalement « command not found », pas une erreur serveur).
+
+À faire — cause du refus PTY sur l'appareil : lire les marqueurs P190/P195
+(`serveur.log`) : existence de `/dev/ptmx` / `/dev/pts`, errno exact du
+repli. Selon la cause (devpts absent, SELinux, EMFILE), tenter de rendre le
+PTY réellement disponible ; le repli pipe reste le filet en attendant.

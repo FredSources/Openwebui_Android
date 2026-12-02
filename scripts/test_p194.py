@@ -138,6 +138,41 @@ src_runner = (PROJ / 'src/open_terminal/utils/runner.py').read_text(encoding='ut
 check('chaîne littérale bind work présente (garde P160)',
       'f"{_ANDROID_WORK}:/root/work"' in src_runner)
 
+print('=== P194 — 2b. P195 — create_runner : PTY refusé → repli pipe (plus de 500) ===')
+import asyncio  # noqa: E402
+
+# Garde structurelle : le shell proot n'est plus /bin/bash codé en dur.
+src_runner2 = (PROJ / 'src/open_terminal/utils/runner.py').read_text(
+    encoding='utf-8')
+check('P195 marqueur présent dans runner.py', 'P195' in src_runner2)
+check('P195 shell proot = OPENWEBUI_ANDROID_SHELL (fallback /bin/bash, P179)',
+      'os.environ.get("OPENWEBUI_ANDROID_SHELL", "/bin/bash")' in src_runner2
+      and 'shlex.join(prefix + [_shell, "-lc", command])' in src_runner2)
+check('P195 PATH Debian forcé sous proot (P176)',
+      '_DEBIAN_PATH' in src_runner2)
+check('P195 repli pipe branché dans create_runner',
+      'except OSError' in src_runner2.split('create_runner')[1]
+      and 'PipeRunner' in src_runner2.split('create_runner')[1])
+
+# Comportement : pty.openpty() levé → create_runner retourne un runner pipe
+# (jamais de raise → jamais de 500), sinon un PtyRunner (chemin préféré).
+import pty as _pty_mod  # noqa: E402
+_original_openpty = _pty_mod.openpty
+
+
+def _openpty_ko(*_a, **_k):
+    raise OSError('out of pty devices')
+
+
+_pty_mod.openpty = _openpty_ko
+_runner_ko = asyncio.run(R.create_runner('echo ok', str(WORK), None))
+check('PTY refusé → PipeRunner (pas de raise, pas de 500)',
+      isinstance(_runner_ko, R.PipeRunner), type(_runner_ko).__name__)
+_pty_mod.openpty = _original_openpty
+_runner_ok = asyncio.run(R.create_runner('echo ok', str(WORK), None))
+check('PTY disponible → PtyRunner (chemin préféré conservé)',
+      isinstance(_runner_ok, R.PtyRunner), type(_runner_ok).__name__)
+
 print('=== P194 — 3. API ancrée (dependencies) ===')
 from open_terminal import dependencies as DEPS  # noqa: E402
 f = DEPS.get_filesystem(None)

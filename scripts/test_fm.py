@@ -61,6 +61,23 @@ _apk = (PROJ / 'scripts/check_apk.py').read_text(encoding='utf-8')
 assert 'P193' in _apk, 'check_apk.py : garde-fou P193 absent'
 print('OK  main.py + check_apk : marqueurs P193 présents')
 
+# P195 — garde-fou bytecode : le repli pipe de run_command (HTTP 500 quand
+# pty.openpty() échoue) doit être dans runner.py ET contrôlé par check_apk.py.
+_runner_src = (PROJ / 'src/open_terminal/utils/runner.py').read_text(
+    encoding='utf-8')
+for morceau in ('P195 pty.openpty() indisponible',
+                'OPENWEBUI_ANDROID_SHELL',
+                '_DEBIAN_PATH'):
+    assert morceau in _runner_src, \
+        'runner.py : marqueur P195 absent — ' + morceau
+assert 'except OSError' in _runner_src.split('create_runner')[1], \
+    'runner.py : repli pipe create_runner absent'
+for morceau in ('P195 pty.openpty() indisponible',
+                'OPENWEBUI_ANDROID_SHELL'):
+    assert morceau in _apk, \
+        'check_apk.py : garde-fou P195 absent — ' + morceau
+print('OK  runner.py + check_apk : repli pipe P195 (500) contrôlé')
+
 # --- 2. Rootfs : réutiliser --rootfs (fourni par l'appelant) sinon extraire ---
 parser = argparse.ArgumentParser()
 parser.add_argument('--rootfs', default=None,
@@ -244,6 +261,17 @@ try:
     assert session.get('id'), session
     assert session.get('backend') == 'pipe', session
     print('OK  pty indisponible : session /fm en backend pipe (repli P166/P190)')
+
+    # P195 — run_command (/execute) ne doit PAS 500 quand le pty est refusé :
+    # repli pipe et sortie exploitable, comme le backend=pipe du terminal.
+    rep = appeler('/execute?wait=30',
+                  {'command': 'echo "Test terminal OK" && pwd && whoami'},
+                  'POST')
+    sortie = ''.join(e.get('data', '') for e in rep.get('output', []))
+    assert rep.get('status') in ('done', 'running'), rep
+    assert 'Test terminal OK' in sortie, 'sortie inattendue : %r' % sortie
+    print('OK  P195 run_command avec pty refusé : HTTP 200 + sortie reçue '
+          '(repli pipe, plus de 500)')
 
     ok, sortie = asyncio.run(_attache_websocket(session['id']))
     if ok:

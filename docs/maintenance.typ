@@ -2289,3 +2289,36 @@ réelles dans le rootfs, filesystem mono-racine. La suite complète
 exige `OPENWEBUI_ANDROID_STORAGE` dans `android_main.pyc`, et
 `apply_patches.sh --check` reconstruit `src/open_webui` à l'identique depuis
 les patchs (mécanisme P193 étendu au texte d'onglet Service).
+
+= run_command sans HTTP 500 quand le PTY est refusé (P195)
+
+L'exécution de commande `POST /execute` (Lambda `run_command`) peut lever une
+exception non gérée → FastAPI *HTTP 500* quand `pty.openpty()` échoue à
+l'exécution sur l'appareil (« Out of PTY devices » P166, SELinux, limite de
+sessions). Le terminal interactif (`/api/terminals`) protégeait déjà cet appel
+par un repli sans PTY (backend `pipe`, P166) ; `create_runner` ne le faisait
+pas : `_PTY_AVAILABLE` n'y est qu'un test d'import, toujours vrai sur Linux,
+donc `PtyRunner` était construit sans sonde runtime.
+
+Depuis P195, `create_runner` combine (chemin PTY toujours préféré) :
+
+- #text(weight: "bold")[repli pipe à l'exécution] : `PtyRunner` essayé en
+  premier ; sur `OSError` (openpty refusé), repli `PipeRunner` — même contrat
+  que le backend `pipe` du terminal — avec journal direct Android en ERROR
+  (l'errno exact, que le logger open_terminal filtre sinon, piège P190) ;
+- #text(weight: "bold")[shell proot `OPENWEBUI_ANDROID_SHELL`] (fallback
+  `/bin/bash`) : depuis P179, le rootfs Debian est usrmerge (`/bin` →
+  `usr/bin`), et le proot embarqué ne résout pas ce lien sur l'appareil
+  (`'/bin/bash' not found`) ;
+- #text(weight: "bold")[PATH Debian forcé] (`_DEBIAN_PATH`) sous proot, comme
+  le fait le terminal interactif (P176/P184) : le PATH bionic hérité
+  (`/product/bin:/system/bin…`) rend les binaires du rootfs invisibles.
+
+Validation : `test_p194.py` passe *30/30* (24 P194 + 6 P195 : PTY refusé →
+`PipeRunner` sans raise, PTY ok → `PtyRunner` conservé, gardes structurelles),
+`scripts/repro_p500.py` reproduit le cas appareil (pty patché en échec,
+serveur réel + proot/rootfs réels) et reçoit *HTTP 200* au lieu de 500, et
+`test_fm.py` (section 5) vérifie `run_command` 200 dans son serveur PTY en
+échec. NB : `python3` n'est pas inclus dans le mini-Debian — `python3
+--version` renverra un simple « command not found » (exit 127), pas une erreur
+serveur ; l'installer via `apt install python3` dans le shell root si besoin.

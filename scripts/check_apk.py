@@ -355,6 +355,23 @@ def check_apk(apk: pathlib.Path) -> None:
                         if run_pyc and not any(b"--change-id=0:0" in o for o in run_pyc):
                             err(f"{label} : fake root P190 absent de "
                                 f"open_terminal/utils/runner.pyc (dpkg en EACCES)")
+                        # P195 — run_command (/execute) passait par create_runner,
+                        # dont _PTY_AVAILABLE n'est qu'un test d'import : quand
+                        # pty.openpty() échoue à l'exécution sur l'appareil (« Out
+                        # of PTY devices » P166), l'exception remontait non gérée →
+                        # HTTP 500. Depuis P195, create_runner tente PtyRunner,
+                        # replie sur PipeRunner à l'OSError, force le shell
+                        # OPENWEBUI_ANDROID_SHELL (P179 usrmerge) et le PATH
+                        # Debian (P176). Le marqueur de repli doit être dans le
+                        # bytecode livré, pas seulement dans les patchs.
+                        if run_pyc and not any(b"P195 pty.openpty() indisponible" in o
+                                               for o in run_pyc):
+                            err(f"{label} : repli pipe P195 absent de "
+                                f"open_terminal/utils/runner.pyc (run_command en 500)")
+                        if run_pyc and not any(b"OPENWEBUI_ANDROID_SHELL" in o
+                                               for o in run_pyc):
+                            err(f"{label} : shell P195 absent de "
+                                f"open_terminal/utils/runner.pyc (/bin/bash codé en dur)")
                         am_pyc = [bundle.read(n) for n in noms_b
                                   if n.endswith("android_main.pyc")]
                         if am_pyc and not any(

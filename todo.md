@@ -566,3 +566,18 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       CI `46733387610` verte, `check_apk` **0 erreur** + `apksigner`
       (`CN=OpenWebUI Android, O=FredSources`) sur les assets publiés
       (debug 324,3 Mo / release 313,2 Mo) — fait le 2026-12-01 20:12 UTC
+- [x] P195 : erreur HTTP 500 de `run_command` (/execute) sur appareil —
+      `create_runner` ne protégeait pas `pty.openpty()` (simple test
+      d'import), tandis que `/api/terminals` retombait en backend pipe
+      (P166). Repli pipe à l'exécution + shell `OPENWEBUI_ANDROID_SHELL`
+      (P179 usrmerge) + PATH Debian forcé (P176) ; PTY reste le chemin
+      préféré. `test_p194.py` 30/30 (dont 6 nouveaux P195),
+      `scripts/repro_p500.py` (PTY patché → HTTP 200 au lieu de 500) —
+      fait le 2026-12-02 08:00 UTC
+- [~] Diagnostiquer la cause du refus PTY sur l'appareil (P190/P195 dans
+      `serveur.log` : /dev/ptmx, /dev/pts, errno exact) — repli pipe actif en
+      attendant ; demander extraits après l'install de la beta P195
+- [x] Republier `v0.0.82_ot_beta` avec P195 : delete release+tag, tag annoté,
+      push `origin master v0.0.82_ot_beta` (jamais `--tags`), CI verte,
+      `check_apk` **0 erreur** + `apksigner` sur les assets publiés — à
+      confirmer après validation

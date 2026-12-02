@@ -616,10 +616,13 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
             fait le 2026-12-02
       - [x] `journal.md` : entrée session v0.0.82 (actions + justifications
             J01) — fait le 2026-12-02 18:45 UTC
-      - [ ] Commit + push master, re-tag annoté `v0.0.82` sur le nouveau
+      - [x] Commit + push master, re-tag annoté `v0.0.82` sur le nouveau
             commit, CI verte, vérification assets `check_apk` (sans typst,
             storage abs, P197) + `apksigner` + SHA-256, `v0.0.82` Latest,
-            `v0.0.81` conservée
+            `v0.0.81` conservée — fait le 2026-12-02 19:49 UTC (CI
+            `46954056274` success ; check_apk 0 erreur ; apksigner
+            CN=OpenWebUI Android O=FredSources ; release sans ligne Typst ;
+            prereleases 0.0.82 absentes)
 - [ ] **P196 : retrait complet de l'outil Typst (D14/R11 révoqué)**, décision
       utilisateur : l'APK ne doit plus embarquer le compilateur `.typ` → PDF.
       Périmètre : patchs backend 27/28/33 régénérés (`compile_typst` retiré de
@@ -649,12 +652,15 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
             poussés sur master
       - [x] Beta : delete release+tag `v0.0.82_ot_beta`, tag annoté sur
             `b26cdf1`, push, CI `46928554086` verte, assets vérifiés
-      - [ ] **Promotion release stable `v0.0.82` (décision utilisateur)** : tag
-            annoté sur `b26cdf1`, push, CI en cours (`46933173783`) — vérifier :
-            release stable (Latest), assets `check_apk` sans typst + `apksigner`
-            CN=OpenWebUI Android O=FredSources + SHA-256, `v0.0.82` devient
-            Latest, `v0.0.81` conservé ; **prereleases `v0.0.82_beta` et
-            `v0.0.82_ot_beta` supprimées (releases + tags distants + locaux,
-            décision utilisateur)** — série 0.0.82 = stable unique
-      - [ ] Vérification finale post-release : `journal.md`/`todo.md` complétés,
+      - [x] **Promotion release stable `v0.0.82` (décision utilisateur)** : tag
+            annoté sur `b26cdf1`, push, CI `46933173783` verte, vérification
+            complète (release stable Latest, assets `check_apk` sans typst +
+            `apksigner` CN=OpenWebUI Android O=FredSources + SHA-256,
+            `v0.0.82` Latest, `v0.0.81` conservé) ; **prereleases
+            `v0.0.82_beta` et `v0.0.82_ot_beta` supprimées (releases + tags
+            distants + locaux, décision utilisateur)** — puis re-tag `v0.0.82`
+            sur `8f0ccd0` (batch storage/SAF/HOME) avec CI `46954056274`
+            verte et re-vérification identique — série 0.0.82 = stable unique
+            — fait le 2026-12-02 19:49 UTC
+      - [x] Vérification finale post-release : `journal.md`/`todo.md` complétés,
             commit de suivi + push master

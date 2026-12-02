@@ -7824,3 +7824,25 @@ occurrence dans `src/` ; py_compile de tous les scripts touchés OK.
 appareil, commit + push master, re-tag annoté `v0.0.82` sur le nouveau commit,
 CI verte, vérification assets `check_apk` (sans typst, contrôle storage
 inversé, P197) + apksigner + SHA-256, `v0.0.82` Latest, `v0.0.81` conservée.
+
+## 2026-12-02 19:49 UTC — v0.0.82 stable republiée avec le batch storage/SAF/HOME : CI verte, vérifications complètes
+
+- Commit `8f0ccd0` poussé sur master (retrait storage, SAF → `/root`, HOME
+  invité P197, patchs régénérés, check_apk inversé, tests et docs).
+- Tag annoté `v0.0.82` recréé sur `8f0ccd0` après suppression du tag distant
+  (jamais `--tags`), push `origin master v0.0.82` → CI `46954056274`
+  **success** (2026-12-02T19:44:45Z).
+- Vérifications post-CI :
+  - release `v0.0.82` **Latest** ; `v0.0.81` conservée ; aucune prerelease
+    0.0.82 résiduelle (série 0.0.82 = stable unique) ;
+  - assets `OpenWebUI_Android-0.0.82-debug.apk` (286 424 806 o) et
+    `OpenWebUI_Android-0.0.82-release.apk` (275 779 469 o) ;
+  - `scripts/check_apk.py` sur la release : **0 erreur** (fin : « OK : chaîne
+    APK conforme ✓ ») — sans typst (P196), storage absent (contrôle inversé),
+    constantes P191/P197 présentes dans `open_terminal/env.pyc` ;
+  - `apksigner verify --print-certs` : `Signer #1 certificate DN:
+    CN=OpenWebUI Android, O=FredSources`, EXIT=0 ;
+  - SHA-256 : debug `ef664af7…afbb8`, release `951bfa7a…b25310b` ;
+  - corps de release sans ligne « Typst ».
+- `todo.md` : tâche batch v0.0.82 complétée, promotion P196 finalisée,
+  vérification post-release cochée. Commit de suivi + push master à faire.

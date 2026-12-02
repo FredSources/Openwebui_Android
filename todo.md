@@ -679,7 +679,21 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       réalignée sur P179, même intention) ; `py_compile` OK
 - [x] Documentation : section P198 dans `docs/maintenance.typ`, PDF recompilé,
       contrôle grammatical ; `journal.md` (UTC) et ce todo à jour
-- [ ] Commit racine + push master (sans `--tags`)
+- [x] Commit racine + push master (sans `--tags`) — `c32e89b`
 - [ ] Re-créer le tag annoté `v0.0.82` sur le nouveau commit (suppression puis
       push nommé), surveiller la CI, vérifier que la release existante est mise
       à jour (assets écrasés) et que `v0.0.81` reste intacte
+
+## Notes de release avec diff (P199)
+
+- [x] Workflow : `fetch-depth: 0` et étape « Corps de release » enrichie
+      (commits `git log BASE..HEAD`, `git diff --shortstat`, lien `compare/`,
+      SHA publié)
+- [x] Base normale (`git describe HEAD^`) et cas du tag déplacé via
+      l'annotation `Remplace: <ancien sha>` ; message explicite si même commit
+- [x] `scripts/test_p199.py` (3 scénarios sur dépôts temporaires) vert ;
+      `scripts/test_p170.py` réaligné sur P195 + contrôles du diff
+- [x] `docs/maintenance.typ` (section P199), PDF recompilé, journal à jour
+- [ ] Mettre à jour les notes de la release `v0.0.82` en cours (diff
+      `8f0ccd0..c32e89b`) après la CI
+- [ ] Commit + push master du workflow, des tests et de la doc

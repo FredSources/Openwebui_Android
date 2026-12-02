@@ -44,6 +44,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+          # historique complet : les notes de release calculent le diff avec la
+          # release précédente (git describe / git log BASE..HEAD)
+          fetch-depth: 0
 
       - uses: actions/setup-java@v5
         with:
@@ -211,12 +214,38 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
-      - name: Corps de release (versions embarquées)
+      - name: Corps de release (versions embarquées + diff)
         if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
           mkdir -p .tmp
           OW=$(git -C vendor/open-webui describe --tags --exact-match 2>/dev/null || echo "v0.13.5")
           SX=$(git -C vendor/searxng rev-parse --short=7 HEAD)
+
+          # Base du diff — règle imposée : les notes contiennent TOUJOURS le
+          # diff entre la dernière release existante et la version courante.
+          # Cas particulier d'un tag DÉPLACÉ (release effacée/recréée pour la
+          # même version) : l'annotation du tag porte « Remplace: <sha> » et
+          # c'est cet ancien commit qui sert de base (pas la release d'avant).
+          TAG_MSG=$(git tag -l --format='%(contents)' "$TAG")
+          BASE=$(printf '%s\n' "$TAG_MSG" | \
+            sed -nE 's/^Remplace[[:space:]]*:[[:space:]]*([0-9a-fA-F]{7,40}).*/\1/p' | \
+            head -1)
+          if [ -n "$BASE" ]; then
+            LABEL="commit ${BASE:0:7} (release précédente ${TAG}, tag déplacé)"
+          else
+            PREV=$(git describe --tags --abbrev=0 'HEAD^' 2>/dev/null || true)
+            if [ -n "$PREV" ]; then
+              BASE="$PREV"
+              LABEL="$PREV"
+            else
+              BASE=$(git rev-list --max-parents=0 HEAD | tail -1)
+              LABEL="commit initial"
+            fi
+          fi
+
           {
             echo "## Composants embarqués"
             echo ""
@@ -226,6 +255,28 @@ jobs:
             echo "| SearXNG | \`$SX\` (submodule figé) |"
             echo "| Python | 3.13 (Chaquopy 17.2) |"
             echo "| Chaîne | submodule + patchs en diff (v2) |"
+            echo ""
+            echo "## Modifications depuis $LABEL"
+            echo ""
+            if [ -n "$BASE" ] && git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+              N=$(git rev-list --count "${BASE}..${GITHUB_SHA}" 2>/dev/null || echo 0)
+              if [ "$N" -gt 0 ]; then
+                git log --no-merges --pretty='- %s (`%h`)' \
+                  "${BASE}..${GITHUB_SHA}" | head -100
+                echo ""
+                echo "**Bilan** : $(git diff --shortstat "${BASE}..${GITHUB_SHA}")"
+                echo ""
+                echo "Diff complet : https://github.com/${REPO}/compare/${BASE}...${TAG}"
+              else
+                echo "Aucun changement de code : même commit que la release précédente."
+              fi
+            else
+              echo "Base introuvable : diff indisponible."
+            fi
+            echo ""
+            echo "## Commit"
+            echo ""
+            echo "\`${GITHUB_SHA:0:7}\`"
             echo ""
           } > .tmp/release-body.md
           cat .tmp/release-body.md

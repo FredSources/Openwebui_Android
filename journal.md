@@ -7881,3 +7881,32 @@ inversé, P197) + apksigner + SHA-256, `v0.0.82` Latest, `v0.0.81` conservée.
 - Livraison : commit racine + push master, tag annoté `v0.0.82` déplacé sur le
   nouveau commit (suppression puis recréation, jamais `--tags`), CI republie la
   même release avec assets écrasés (`overwrite_files`), `v0.0.81` conservée.
+
+## 2026-12-02 21:25 UTC — P199 : notes de release avec diff depuis la dernière release
+
+- Exigence utilisateur : toute release doit publier dans ses notes le **diff
+  entre la dernière release existante et la version courante** ; si une release
+  est effacée pour déplacer le tag, la même règle s'applique (base = ancien
+  commit de la même version).
+- Workflow : `actions/checkout` passe en `fetch-depth: 0` (nécessaire pour
+  `git describe` et `git log BASE..HEAD`). L'étape « Corps de release »
+  produit désormais : composants embarqués, **« Modifications depuis <base> »**
+  (`git log --no-merges`, 100 commits max), bilan `git diff --shortstat`,
+  lien GitHub `compare/<base>...<tag>` et SHA du commit publié.
+- Base normale : `git describe --tags --abbrev=0 HEAD^` (dernier tag
+  atteignable avant le commit publié). Tag déplacé : annotation
+  `Remplace: <ancien sha>` (le SHA est relevé avant la suppression du tag),
+  parsée par le workflow ; la base devient cet ancien commit, le corps annonce
+  « tag déplacé ». Même commit : message explicite « Aucun changement de
+  code… » au lieu d'une liste vide.
+- `scripts/test_p199.py` : rejoue l'étape extraite du YAML sur trois dépôts
+  git temporaires (release normale, tag déplacé, même commit) — vert.
+- `scripts/test_p170.py` : assertions de classification périmées depuis P195
+  (`_draft`) corrigées, plus contrôles `fetch-depth: 0` et présence de la
+  section de diff ; même intention, aucun affaiblissement.
+- Documentation : section « Notes de release : diff depuis la dernière release
+  (P199) » dans `docs/maintenance.typ` (convention `Remplace:`, commande de
+  tag), PDF recompilé et relu.
+- Release courante `v0.0.82` (tag déplacé) : après la CI, les notes publiées
+  seront complétées manuellement avec le diff `8f0ccd0..c32e89b` (ancien tag
+  → nouveau), faute d'annotation `Remplace:` sur le tag déjà poussé.

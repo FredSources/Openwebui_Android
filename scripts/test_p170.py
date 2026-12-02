@@ -38,9 +38,32 @@ publication = next(s for s in steps if s.get('name') == 'Release GitHub (tags v*
 assert publication['uses'] == 'softprops/action-gh-release@v2'
 assert publication['with']['overwrite_files'] is True, \
     'les assets d une release existante ne sont pas remplacés'
-assert publication['with']['prerelease'] == "${{ contains(github.ref_name, '_beta') }}"
-assert publication['with']['make_latest'] == "${{ !contains(github.ref_name, '_beta') }}"
+assert publication['with']['prerelease'] == \
+    "${{ contains(github.ref_name, '_beta') && !contains(github.ref_name, '_draft') }}"
+assert publication['with']['make_latest'] == \
+    "${{ !contains(github.ref_name, '_beta') && !contains(github.ref_name, '_draft') }}"
 print('OK  publication : overwrite_files + prerelease/make_latest inchangés')
+
+# Notes de release : diff OBLIGATOIRE avec la dernière release existante.
+checkout = next(s for s in steps if str(s.get('uses', '')).startswith('actions/checkout'))
+assert checkout['with']['fetch-depth'] == 0, \
+    'historique incomplet : le diff des notes de release serait tronqué'
+corps = next(s for s in steps if str(s.get('name', '')).startswith('Corps de release'))
+assert corps['if'] == "startsWith(github.ref, 'refs/tags/v')"
+notes = corps['run']
+assert '## Modifications depuis' in notes, 'section de diff absente des notes'
+assert 'Remplace' in notes, 'cas du tag déplacé non géré'
+assert "git describe --tags --abbrev=0 'HEAD^'" in notes
+assert 'compare/${BASE}...${TAG}' in notes, 'lien de diff absent'
+print('OK  notes : diff depuis la dernière release + cas du tag déplacé')
+
+# Sémantique de l'annotation « Remplace: <sha> » (tag déplacé).
+import re
+msg = 'v0.0.82 — P198\n\nRemplace: 8f0ccd0f4920f3f0a1d3c9eb249e9e7dc2dcc685\n'
+m = re.search(r'^Remplace[ \t]*:[ \t]*([0-9a-fA-F]{7,40})', msg, re.M)
+assert m and m.group(1).startswith('8f0ccd0'), 'base du tag déplacé mal lue'
+assert not re.search(r'^Remplace[ \t]*:', 'v0.0.82 — release normale', re.M)
+print('OK  annotation Remplace: base du diff correcte')
 
 TAG = 'v0.0.82'
 RELEASES = [

@@ -1783,6 +1783,42 @@ les brouillons sans rapport. `scripts/test_p170.py` rejoue le nettoyage sur des
 releases factices et vérifie que seules les deux entrées concernées sont
 supprimées.
 
+= Notes de release : diff depuis la dernière release (P199)
+
+Toute release (stable ou prerelease) publie dans son corps le *diff entre la
+dernière release existante et le commit courant*. L'étape « Corps de release »
+du workflow construit :
+
+- les composants embarqués (Open WebUI, SearXNG, Python, chaîne de patchs) ;
+- « Modifications depuis \<base\> » : liste des commits
+  (`git log --no-merges BASE..HEAD`, 100 au plus), bilan
+  `git diff --shortstat` et lien de comparaison GitHub (`compare/`);
+- le commit publié (SHA court).
+
+`actions/checkout` passe en `fetch-depth: 0` : un clone superficiel ne permet
+ni de calculer la base ni de lister les commits.
+
+*Base normale* : `git describe --tags --abbrev=0 HEAD^`, c'est-à-dire le
+dernier tag atteignable avant le commit publié (`v0.0.81` pour `v0.0.82`).
+
+*Cas du tag déplacé* (mise à jour d'une release existante, même version) : la
+base n'est pas la release d'avant, mais l'*ancien commit de la même version*.
+L'annotation du tag porte une ligne `Remplace: <ancien sha>` :
+
+```bash
+git tag -a v0.0.82 <nouveau-sha> -m "v0.0.82 — ..." \
+  -m "Remplace: <ancien-sha>"
+```
+
+Le SHA est relevé *avant* la suppression du tag. Le workflow lit cette ligne et
+calcule `ancien..nouveau` ; le corps l'annonce (« tag déplacé »). Sans cette
+annotation, un tag déplacé serait comparé à la release précédente (`v0.0.81`),
+ce qui masquerait ou mélangerait les changements propres à la mise à jour.
+
+Si la base et le commit publié sont identiques, le corps affiche « Aucun
+changement de code… ». `scripts/test_p199.py` rejoue l'étape sur des dépôts
+temporaires (release normale, tag déplacé, même commit).
+
 = Pistes d'évolution
 
 - Mise à jour in-app de l'APK (GitHub Releases) ;

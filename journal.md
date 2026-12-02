@@ -7649,3 +7649,29 @@ l'emporte) ; `make_latest` est réservé aux tags sans `_beta` ni `_draft`
 Ce changement ne s'applique qu'aux runs suivants : le run `46913308997`
 (republication P195, workflow chargé avant l'édition) publie la release en
 prerelease comme attendu.
+
+### Livraison P195 — 2026-12-02 15:27 UTC — prerelease `v0.0.82_ot_beta` republiée
+
+Commit `8578f9d`, tag annoté recréé sur celui-ci (ancien tag release P194
+supprimés par `gh release delete v0.0.82_ot_beta --yes --cleanup-tag`, push
+`origin master v0.0.82_ot_beta` sans `--tags`), CI push-tag `46913308997`
+verte (debug 324,3 Mo / release 313,2 Mo, `check_apk` « chaîne APK conforme ✓
+» avec garde-fous P193 + P195 bytecode). Assets re-téléchargés et **vérifiés** :
+`check_apk.py` 0 erreur sur les deux APK + `apksigner verify` EXIT=0
+(release : `CN=OpenWebUI Android, O=FredSources`, SHA-256
+`7fa25845d80017c8cd81669ec2955de6d21b2d7ac4a5a0d5f0fa981866dc34e4`
+identique à P194). Empreintes des APK livrés :
+debug `001b2b352f092a0eea46c7065be515bcc0ab506353e41f18b853e00c9c366372`,
+release `284da96e9a834cad05fc89b4187bd60dcabb0b6f4b01c5e3cb56d60ee33bf2d9`.
+`v0.0.82_beta` jamais touchée ; `v0.0.81` reste *Latest*.
+
+Note : le run CI ayant chargé le workflow avant l'édition (cf. § P195/CI),
+la release P195 suivait l'ancienne règle (prerelease) — comportement attendu.
+
+À confirmer sur appareil : installer la beta P195, reproduire l'erreur
+`run_command` (HTTP 500 précédent) → doit renvoyer HTTP 200 via le repli
+pipe, puis lire les marqueurs P190/P195 dans `serveur.log` (existence de
+`/dev/ptmx` / `/dev/pts`, errno exact du repli) pour statuer sur la cause
+racine du refus PTY (devpts absent, SELinux, EMFILE) et tenter de rendre le
+PTY réellement disponible ; le repli pipe reste le filet en attendant.
+

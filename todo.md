@@ -578,6 +578,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       `serveur.log` : /dev/ptmx, /dev/pts, errno exact) — repli pipe actif en
       attendant ; demander extraits après l'install de la beta P195
 - [x] Republier `v0.0.82_ot_beta` avec P195 : delete release+tag, tag annoté,
-      push `origin master v0.0.82_ot_beta` (jamais `--tags`), CI verte,
-      `check_apk` **0 erreur** + `apksigner` sur les assets publiés — à
-      confirmer après validation
+      push `origin master v0.0.82_ot_beta` (jamais `--tags`), CI verte
+      (`46913308997`), `check_apk` **0 erreur** + `apksigner` EXIT=0 sur les
+      assets publiés — **fait le 2026-12-02 15:27 UTC** ; installation sur
+      appareil à confirmer
+- [x] CI : classification des releases — `*_beta` prerelease, `*_draft`
+      draft, sinon release stable (Latest) dans
+      `build-apk-submodule.yml` — fait le 2026-12-02 15:25 UTC

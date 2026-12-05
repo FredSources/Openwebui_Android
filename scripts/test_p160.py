@@ -61,7 +61,7 @@ assert 'ws="auto"' in am_src, 'WebSocket du relais local désactivée'
 assert 'P177' in am_src
 assert 'websockets' not in (PROJ / 'requirements-min.txt').read_text(encoding='utf-8')
 gradle = (PROJ / 'app/build.gradle').read_text(encoding='utf-8')
-assert "versionName '0.0.82'" in gradle
+assert "versionName '0.0.83_beta'" in gradle
 print('OK  service : 8889, clé fichier 600, pas de websockets, pilotage /fm')
 
 # 4 — extraction Android.

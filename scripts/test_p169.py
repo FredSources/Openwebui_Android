@@ -1,12 +1,13 @@
-"""Validation locale P169 : bouton Actualiser, restauration /fm et storage.
+"""Validation locale P169 : bouton Actualiser, reprise de page et storage.
 
 Usage : .venv313/bin/python3 scripts/test_p169.py
 
 Couvre trois points remontés sur appareil après P168 :
 - le sous-onglet « Moteur de recherche » n'avait aucun moyen de recharger la
   page après un redémarrage de l'application ;
-- « Redémarrer l'application » retombait sur le chat et l'état du service
-  pouvait rester affiché « arrêté » alors que le port 8889 répondait ;
+- « Redémarrer l'application » retombait sur le chat (P200 : la relance
+  explicite reprend la page courante via `resume_url`, alors qu'un lancement
+  à froid repart désormais sur l'interface Open WebUI) ;
 - aucun dossier « storage » n'était créé pour le mini-Debian.
 
 Aucun serveur n'est ouvert : les pages sont rendues directement via ASGI.
@@ -93,13 +94,14 @@ assert '<iframe class="sxframe" src=' not in moteur, \
     'ancienne iframe non identifiée encore présente'
 print('OK  Moteur de recherche : bouton Actualiser + retour visuel + cache-buster')
 
-assert '/root/storage' in pages['ot']
+assert '/root/work' in pages['ot']
 # P194 (contrôle évolué, justification journalisée le 2026-12-01) : l'onglet
-# Service documente que work ET storage vivent DANS le conteneur (aucun
-# dossier externe monté) — plus l'ancien mapping vers minidebian/storage.
+# Service documente que work vit DANS le conteneur (aucun dossier externe
+# monté) — l'ancien dossier minidebian/storage a été supprimé. P200 : la
+# vérification portait encore sur /root/storage, disparu depuis P194.
 assert 'aucun dossier externe monté' in pages['ot'] and 'confinement P194' in pages['ot'], \
-    'le storage n est pas documenté comme vivant dans le rootfs (P194)'
-print('OK  Service Open Terminal : chemin du storage /root/storage dans le rootfs')
+    'le work n est pas documenté comme vivant dans le rootfs (P194)'
+print('OK  Service Open Terminal : chemin du work /root/work dans le rootfs')
 
 node = shutil.which('node')
 assert node, 'node requis pour valider la syntaxe JavaScript'
@@ -119,30 +121,43 @@ print(f'OK  node --check : {blocs} blocs JavaScript valides')
 
 java = (PROJ / 'app/src/main/java/org/openwebui/android/MainActivity.java').read_text(
     encoding='utf-8')
-assert 'last_fm_url' in java, 'la page /fm n’est pas restaurée après redémarrage'
+# P200 — lancement à froid = interface Open WebUI ; seule la relance explicite
+# (« Redémarrer l'application ») reprend la page courante via `resume_url`.
+assert 'resume_url' in java, 'aucune reprise de page après redémarrage explicite'
+assert '.getString("resume_url", APP_URL)' in java, \
+    'le lancement à froid ne repart pas sur Open WebUI'
+assert 'putString("resume_url", courant)' in java, \
+    '« Redémarrer l’application » ne mémorise pas la page courante'
+assert 'putString("last_fm_url"' not in java and 'getString("last_fm_url"' not in java, \
+    'la dernière page /fm est encore restaurée au lancement (P200)'
+assert '.remove("last_fm_url")' in java, \
+    'l’ancienne clé /fm n’est plus purgée au changement de version'
 assert 'ensureMiniDebianStorage()' in java
 # P194 (contrôle évolué, justification journalisée le 2026-12-01) : le storage
 # ne s'appuie plus sur dataHome (dossier externe) ; le fallback Java pointe le
 # storage DANS le rootfs, cohérent avec OPENWEBUI_ANDROID_STORAGE côté Python.
 assert 'return MiniDebianStorage.get(this)' in java
-assert 'proot-distro/containers/minidebian/rootfs/root/storage' in java, \
-    'le fallback Java ne pointe plus le storage dans le rootfs (P194)'
+assert 'proot-distro/containers/minidebian/rootfs/root"' in java, \
+    'le fallback Java ne pointe plus le home dans le rootfs (P194)'
 assert 'new java.io.File(dataHome, "minidebian")' in java, \
     'la purge de l’ancienne copie externe minidebian (P167) a régressé'
 assert 'android.system.Os.chmod(binaire.getAbsolutePath(), 0700)' in java, \
     'les droits ne suivent pas la méthode Termux (Os.chmod 0700)'
 assert 'chmodProot(deja)' in java and 'chmodProot(proot)' in java, \
     'le chmod n’est pas réappliqué sur les deux chemins (rapide et extraction)'
-print('OK  Java : restauration /fm + storage + chmod Termux 0700 sur les deux chemins')
+print('OK  Java : lancement à froid sur Open WebUI + reprise après redémarrage explicite + storage + chmod Termux 0700 sur les deux chemins')
 
 source = (PROJ / 'app/src/main/python/android_main.py').read_text(encoding='utf-8')
 assert 'def _port_actif(' in source
 assert "'open_terminal': 'actif' if _port_actif(OPEN_TERMINAL_PORT) else 'arrêt'" in source, \
     'l’état du service affiché ne vient pas du port réel'
-assert 'os.environ["OPENWEBUI_ANDROID_STORAGE"] = str(storage)' in source
-# P194 (contrôle évolué, justification journalisée le 2026-12-01) : le storage
-# vit DANS le rootfs (rootfs/root/storage), cohérent avec le provider SAF Java.
-assert 'storage = rootfs / "root" / "storage"' in source
+assert 'os.environ["OPENWEBUI_ANDROID_STORAGE"] = str(storage)' not in source, \
+    'l’ancienne variable de storage externe (P194) est revenue'
+# P194 (contrôle évolué, justification journalisée le 2026-12-01) : la zone de
+# travail vit DANS le rootfs (rootfs/root/work) ; l'ancien storage séparé a
+# disparu. P200 : la vérification portait encore sur rootfs/root/storage.
+assert 'work = rootfs / "root" / "work"' in source
+assert '_purge_rootfs_sauf_work(rootfs, rootfs / "root" / "work")' in source
 assert '_ot_actif = False' in source
 print('OK  android_main : état mesuré sur le port, storage et reset du thread')
 
@@ -156,11 +171,14 @@ assert am._port_actif(port) is False, 'un port fermé est déclaré actif'
 print('OK  _port_actif : vrai si le port répond, faux après fermeture')
 
 runner = (PROJ / 'src/open_terminal/utils/runner.py').read_text(encoding='utf-8')
-assert '_ANDROID_STORAGE = os.environ.get("OPENWEBUI_ANDROID_STORAGE", "")' in runner
-assert 'prefix[4:4] = ["-b", f"{_ANDROID_STORAGE}:/root/storage"]' in runner
+# P194/P200 — la zone partagée est /root/work (le storage séparé a disparu) ;
+# le bind extérieur n'est posé que si le work n'est pas déjà dans le rootfs.
+assert '_ANDROID_WORK = os.environ.get("OPENWEBUI_ANDROID_WORK", "")' in runner
+assert 'prefix[4:4] = ["-b", f"{_ANDROID_WORK}:/root/work"]' in runner
+assert '_dans_rootfs(_ANDROID_WORK)' in runner
 assert 'P169 proot non exécutable après chmod' in runner
 assert '_allog.journal("open_terminal", _detail, "ERROR")' in runner
-print('OK  runner : bind /root/storage + journal direct du refus d’exécution')
+print('OK  runner : bind /root/work (confinement P194) + journal direct du refus d’exécution')
 
 patch = (PROJ / 'patches/backend/08-android_fm-p169.patch').read_text(encoding='utf-8')
 # P194 (contrôle évolué, justification journalisée le 2026-12-01) : le texte de

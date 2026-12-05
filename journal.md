@@ -7942,3 +7942,63 @@ inversé, P197) + apksigner + SHA-256, `v0.0.82` Latest, `v0.0.81` conservée.
   (`8d32ea8e…`), signature `CN=OpenWebUI Android, O=FredSources`, `versionName
   = 0.0.82` (manifeste), patch `11-machine-fallback.svelte.patch` appliqué
   pendant le build (log CI). `v0.0.82` reste « Latest », `v0.0.81` intacte.
+
+## 2026-12-05 11:06 UTC — v0.0.83_beta : démarrage, embedding, journaux (P200/P201)
+
+Demande utilisateur : « au redémarrage après fermeture de l'app, revenir sur
+l'interface Open WebUI (et non /fm) ; retirer du choix du moteur d'embedding le
+mode par défaut (Default SentenceTransformers) » ; puis, en cours de route :
+« parfois je vois des logs malgré le fait qu'il soit désactivé, vérifie ».
+Décision : nouvelle prerelease **v0.0.83_beta** (la stable `v0.0.82` reste
+« Latest »). Aucun garde-fou affaibli, `apply_patches.sh` doit rester vert.
+
+### P200a — retour sur Open WebUI après fermeture
+
+- `MainActivity` ne persiste plus `last_fm_url` (`onPageFinished` n'écrit
+  rien) ; le lancement à froid charge toujours `APP_URL`. L'ancienne clé est
+  purgée au changement de versionCode.
+- Le bouton « Redémarrer l'application » conserve le comportement P169 : il
+  pose `resume_url` juste avant de relancer le processus ; `MainActivity`
+  consomme cette valeur une seule fois (`.remove("resume_url")`) et la valide
+  (`startsWith(APP_URL + "/")`), sinon retour au chat.
+- `test_p169` vérifie l'absence de toute lecture/écriture de `last_fm_url`, la
+  présence de `resume_url` pour la seule relance explicite et son effacement.
+
+### P200b — plus d'embedding local dans l'UI
+
+- `patches/frontend/08-Documents.svelte.patch` régénéré depuis la source
+  vierge (5 hunks) : retrait de l'option `value=""`
+  « Default (SentenceTransformers) » du moteur d'embedding, retrait du bouton
+  de téléchargement local (`updateEmbeddingModel.label`) et du traitement
+  `e.target.value === ''` ; un avertissement invite à choisir OpenAI, Ollama
+  ou Azure OpenAI. Même retrait pour le rerank local (décision P132 perdue à
+  la reconstruction v2), avec avertissement.
+- Aucun backend modifié (le mode `USE_SLIM` n'est pas forcé) : seules les
+  options impossibles disparaissent de l'UI.
+- `test_p200` contrôle l'absence des options, des modèles locaux et du
+  téléchargement, la présence des avertissements et les 2 retraits versionnés.
+
+### P201 — journaux réellement coupés
+
+- Cause de la fuite : `MainActivity.journalConsole` (capture de la console
+  WebView, P135/P143) écrivait directement dans `data/logs/exec.log` sans
+  consulter `OWUI_LOGS` ; seul le Python (`android_logs._ecrire`) respectait
+  le réglage. D'où des lignes `console.*` résiduelles après désactivation.
+- Correctif : helper `journauxFichierActifs()` qui relit `data/openwebui.env`
+  (même défaut `off`, mêmes valeurs d'arrêt que Python), avec cache par
+  `lastModified()` pour un basculement immédiat sans I/O par ligne ;
+  `journalConsole` s'arrête avant d'ouvrir le fichier.
+- L'historique déjà écrit reste consultable/effaçable (« Vider ») : la
+  désactivation coupe les nouvelles écritures, pas l'archive. `test_p201`
+  vérifie le défaut, les valeurs, le cache et l'ordre du contrôle.
+
+### Version et tests
+
+- `versionName '0.0.83_beta'`, `_FM_VERSION` et trace P101 alignés,
+  `check_apk.py` exige `0.0.83_beta` et l'absence de `0.0.82` ;
+  `test_p154/p159/p160` réalignés.
+- `test_p169` : plusieurs assertions étaient périmées depuis P194 (storage
+  supprimé) — réalignées sur `/root/work`, `OPENWEBUI_ANDROID_WORK`, le
+  fallback `rootfs/root` et `_purge_rootfs_sauf_work` (justification écrite
+  dans le test). Aucun contrôle affaibli.
+- `docs/maintenance.typ` : section P200/P201, PDF recompilé.

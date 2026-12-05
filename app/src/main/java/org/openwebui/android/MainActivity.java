@@ -156,8 +156,9 @@ public class MainActivity extends Activity {
             long last = prefs.getLong("last_version_code", -1);
             if (last != current) {
                 webView.clearCache(true);
-                // P169 — ne pas restaurer une vue /fm d'une version précédente :
-                // les onglets ont changé (bouton Actualiser, nouveau stockage).
+                // P169/P200 — purge de l'ancienne clé de restauration /fm :
+                // un lancement à froid repart désormais sur Open WebUI, et
+                // les onglets /fm ont changé (bouton Actualiser, stockage).
                 prefs.edit().putLong("last_version_code", current)
                         .remove("last_fm_url").apply();
             }
@@ -457,13 +458,16 @@ public class MainActivity extends Activity {
                 if (up) {
                     progressBar.setProgress(100);
                     progressLabel.setText("100 %");
-                    // P169 — après « Redémarrer l'application », revenir à la
-                    // dernière page /fm (Moteur de recherche, Shell root…) au
-                    // lieu de retomber sur le chat : c'est ce qui donnait
-                    // l'impression que la page n'était plus là.
-                    String retour = getSharedPreferences("openwebui_state", MODE_PRIVATE)
-                            .getString("last_fm_url", APP_URL);
-                    if (retour == null || !retour.startsWith(APP_URL + "/fm")) {
+                    // P200 — une application fermée (balayée, tuée par le
+                    // système) revient TOUJOURS sur l'interface Open WebUI,
+                    // jamais sur la dernière page /fm consultée. Seul le
+                    // bouton « Redémarrer l'application » pose `resume_url`
+                    // juste avant de relancer le process, pour rester sur la
+                    // page courante (comportement demandé en P169).
+                    SharedPreferences prefs = getSharedPreferences("openwebui_state", MODE_PRIVATE);
+                    String retour = prefs.getString("resume_url", APP_URL);
+                    prefs.edit().remove("resume_url").apply();
+                    if (retour == null || !retour.startsWith(APP_URL + "/")) {
                         retour = APP_URL;
                     }
                     webView.loadUrl(retour);
@@ -591,9 +595,54 @@ public class MainActivity extends Activity {
      *  gestionnaires de fichiers, donc consultable et effaçable par l'utilisateur. */
     private java.io.File dataHome;
 
+    /** P201 — état du réglage OWUI_LOGS, relu depuis data/openwebui.env.
+     *  Cache par date de modification : un basculement dans /fm → Journaux est
+     *  pris en compte au message suivant, sans relire le fichier à chaque fois. */
+    private long envLogsMtime = -1L;
+    private boolean envLogsActifs = false;
+
+    private boolean journauxFichierActifs() {
+        try {
+            java.io.File env = new java.io.File(dataHome, "data/openwebui.env");
+            long mtime = env.exists() ? env.lastModified() : 0L;
+            if (mtime != envLogsMtime) {
+                envLogsMtime = mtime;
+                envLogsActifs = false; // défaut « off », comme android_logs
+                if (env.exists()) {
+                    java.io.BufferedReader r = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(
+                                    new java.io.FileInputStream(env), "UTF-8"));
+                    try {
+                        String l;
+                        while ((l = r.readLine()) != null) {
+                            l = l.trim();
+                            if (l.startsWith("OWUI_LOGS=")) {
+                                String v = l.substring("OWUI_LOGS=".length()).trim()
+                                        .toLowerCase(java.util.Locale.US);
+                                envLogsActifs = !(v.equals("off") || v.equals("non")
+                                        || v.equals("0") || v.equals("false")
+                                        || v.equals("desactive") || v.equals("aucun"));
+                            }
+                        }
+                    } finally {
+                        r.close();
+                    }
+                }
+            }
+            return envLogsActifs;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** P143 — append d'une ligne de console JS dans data/logs/exec.log
-     *  (même fichier que les journaux Python : rotation gérée par android_logs). */
+     *  (même fichier que les journaux Python : rotation gérée par android_logs).
+     *  P201 — rien n'est écrit quand la journalisation est désactivée : la
+     *  console JS respecte le même réglage OWUI_LOGS que le côté Python. */
     private void journalConsole(String ligne) {
+        if (!journauxFichierActifs()) {
+            return;
+        }
         try {
             java.io.File f = new java.io.File(dataHome, "data/logs/exec.log");
             java.io.File parent = f.getParentFile();
@@ -828,6 +877,13 @@ public class MainActivity extends Activity {
             @android.webkit.JavascriptInterface
             public void restartApp() {
                 try {
+                    // P200 — seul ce redémarrage explicite conserve la page
+                    // courante ; un lancement à froid repart sur Open WebUI.
+                    String courant = webView != null ? webView.getUrl() : null;
+                    if (courant != null && courant.startsWith(APP_URL + "/")) {
+                        getSharedPreferences("openwebui_state", MODE_PRIVATE).edit()
+                                .putString("resume_url", courant).apply();
+                    }
                     Intent intent = new Intent(getApplicationContext(), MainActivity.class);
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     android.app.PendingIntent pi = android.app.PendingIntent.getActivity(
@@ -869,12 +925,8 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView v, String url) {
-                // P169 — mémoriser la dernière page /fm pour la restaurer après
-                // un redémarrage complet de l'application.
-                if (url != null && url.startsWith(APP_URL + "/fm")) {
-                    getSharedPreferences("openwebui_state", MODE_PRIVATE).edit()
-                            .putString("last_fm_url", url).apply();
-                }
+                // P200 — plus de mémorisation de la dernière page /fm : un
+                // lancement à froid repart sur l'interface Open WebUI.
                 v.evaluateJavascript(SPEECH_POLYFILL, null);
                 // P128 — shim speechSynthesis → AndroidTTS (voix locale)
                 v.evaluateJavascript(assetJs("tts_polyfill.js"), null);

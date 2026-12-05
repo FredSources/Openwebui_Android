@@ -2429,3 +2429,73 @@ annoté `v0.0.82` est déplacé sur le commit du correctif (suppression puis
 recréation, jamais `--tags`) et la CI republie la même release, ses assets
 étant écrasés (`overwrite_files`). Aucun nouveau numéro, aucune release
 supplémentaire.
+
+= Livraison v0.0.83_beta — démarrage à froid, embedding et journaux muets (P200/P201)
+
+La prerelease `v0.0.83_beta` regroupe deux demandes utilisateur et un
+correctif de fuite découvert pendant leur mise au point. `versionName`
+(`app/build.gradle`), pied de page `/fm` (`_FM_VERSION`) et trace `P101`
+valent `0.0.83_beta`. Le tag contient `_beta` : il est publié en *prerelease*
+et ne remplace jamais `Latest` ; la release stable `v0.0.82` reste `Latest`.
+
+== Retour sur Open WebUI après fermeture de l'application (P200)
+
+Une application fermée (balayée des tâches récentes, tuée par le système)
+revient désormais *toujours* sur l'interface Open WebUI. Auparavant, P169
+mémorisait la dernière page `/fm` visitée (`last_fm_url`) et la restaurait au
+lancement suivant, ce qui donnait l'impression de ne plus retrouver le chat.
+
+- #text(weight: "bold")[lancement à froid] : `MainActivity` charge `APP_URL`
+  (`http://127.0.0.1:8080`) sans consulter `last_fm_url` ; la clé n'est plus
+  écrite par `onPageFinished` et l'ancienne valeur est purgée au changement de
+  version ;
+- #text(weight: "bold")[relance explicite] : le bouton « Redémarrer
+  l'application » conserve le comportement P169 demandé à l'époque — il pose
+  `resume_url` juste avant de relancer le processus, puis `MainActivity`
+  consomme cette valeur (une seule fois) pour rester sur la page courante ;
+- #text(weight: "bold")[garde-fou] : le retour n'est accepté que s'il commence
+  par `APP_URL + "/"`, sinon la page retombe sur Open WebUI.
+
+`test_p169.py` vérifie la disparition de `last_fm_url` (ni lecture ni
+écriture), la présence de `resume_url` pour la seule relance explicite et son
+effacement après usage.
+
+== Plus de moteur d'embedding local par défaut (P200)
+
+Le sélecteur *Admin → Documents → Moteur d'embedding* proposait encore
+« Default (SentenceTransformers) ». Or l'APK n'embarque ni `torch` ni
+`sentence-transformers` : choisir ce mode promettait une inférence locale
+impossible. L'option est retirée de `Documents.svelte` (patch frontend
+`08-Documents.svelte.patch`, marqueurs `P200`), et le téléchargement du modèle
+local (`embeddingModelUpdateHandler` déclenché par le bouton dédié) n'est plus
+exposé. Quand aucun moteur n'est sélectionné, un avertissement invite à
+choisir OpenAI, Ollama ou Azure OpenAI.
+
+Le même traitement est appliqué au *rerank* local
+« Default (SentenceTransformers) » (moteur `RAG_RERANKING_ENGINE`) : restent
+*External* ou le scoring cosinus, conformément à la décision P132 perdue lors
+de la reconstruction v2. `test_p200.py` contrôle l'absence des deux options,
+l'absence du téléchargement local, la présence des avertissements et les deux
+retraits versionnés dans le patch.
+
+== Journaux : plus aucune écriture quand la journalisation est coupée (P201)
+
+*Symptôme* : après avoir désactivé la journalisation dans `/fm → Journaux`,
+des lignes continuaient d'apparaître parfois. *Cause* : la capture de la
+console JavaScript de la WebView (P135/P143) écrivait directement dans
+`data/logs/exec.log` depuis Java (`journalConsole`), sans consulter le réglage
+`OWUI_LOGS` que `android_logs._ecrire` respecte côté Python. Les messages
+`console.*` (erreurs ponctuelles, traces vocales) échappaient donc à l'arrêt.
+
+*Correctif* : un helper Java `journauxFichierActifs()` relit `OWUI_LOGS` dans
+`data/openwebui.env` — le fichier où l'onglet Journaux mémorise le choix — avec
+le même défaut (`off`) et les mêmes valeurs d'arrêt que Python
+(`off`, `non`, `0`, `false`, `desactive`, `aucun`). Le résultat est mis en
+cache par date de modification du fichier : un basculement est pris en compte
+au message suivant sans relire le fichier à chaque ligne. `journalConsole`
+s'arrête avant toute ouverture de `exec.log`.
+
+Les fichiers déjà écrits restent consultables et effaçables via « Vider » :
+la désactivation coupe les *nouvelles* écritures, elle ne supprime pas
+l'historique. `test_p201.py` vérifie le défaut, les valeurs d'arrêt, le cache
+par `lastModified()` et l'ordre du contrôle (avant `FileOutputStream`).

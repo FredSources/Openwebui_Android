@@ -680,7 +680,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] Documentation : section P198 dans `docs/maintenance.typ`, PDF recompilé,
       contrôle grammatical ; `journal.md` (UTC) et ce todo à jour
 - [x] Commit racine + push master (sans `--tags`) — `c32e89b`
-- [ ] Re-créer le tag annoté `v0.0.82` sur le nouveau commit (suppression puis
+- [x] Re-créer le tag annoté `v0.0.82` sur le nouveau commit (suppression puis
       push nommé), surveiller la CI, vérifier que la release existante est mise
       à jour (assets écrasés) et que `v0.0.81` reste intacte
 
@@ -694,15 +694,15 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] `scripts/test_p199.py` (3 scénarios sur dépôts temporaires) vert ;
       `scripts/test_p170.py` réaligné sur P195 + contrôles du diff
 - [x] `docs/maintenance.typ` (section P199), PDF recompilé, journal à jour
-- [ ] Mettre à jour les notes de la release `v0.0.82` en cours (diff
-      `8f0ccd0..c32e89b`) après la CI
-- [ ] Commit + push master du workflow, des tests et de la doc
+- [x] Mettre à jour les notes de la release `v0.0.82` en cours (diff
+      `8f0ccd0..4f4a5ac`) après la CI
+- [x] Commit + push master du workflow, des tests et de la doc
 
 ## Release v0.0.82 — notes avec diff (tag déplacé annoté)
 
 - [x] Tag `v0.0.82` déplacé sur `4f4a5ac` avec `Remplace: 8f0ccd0…`
       (suppression puis recréation, push nommé)
-- [ ] CI `46972287638` verte et notes publiées avec la section de diff
+- [x] CI `46972287638` verte et notes publiées avec la section de diff
       (`8f0ccd0..4f4a5ac`), assets écrasés, `v0.0.81` intacte
 
 ## Vérification release v0.0.82 (notes avec diff)
@@ -712,3 +712,25 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       et corps de la release actuelle nettoyé
 - [x] Assets : SHA-256 conforme, signature `CN=OpenWebUI Android`,
       `versionName 0.0.82`, patch frontend 11 appliqué ; `v0.0.81` intacte
+
+## Release v0.0.83_beta — P200 (démarrage + embedding) et P201 (journaux)
+
+- [x] P200 — lancement à froid sur Open WebUI : suppression de `last_fm_url`,
+      `resume_url` réservé au bouton « Redémarrer l'application »
+      (`MainActivity`, test_p169)
+- [x] P200 — retrait du mode d'embedding « Default (SentenceTransformers) » et
+      du rerank local ; avertissement si aucun moteur ; patch frontend 08
+      régénéré (`test_p200`)
+- [x] P201 — la console WebView (`journalConsole`) respecte `OWUI_LOGS`
+      (défaut off, cache par mtime) ; plus d'écriture quand la journalisation
+      est coupée (`test_p201`)
+- [x] Tests P169/P200/P201 verts ; `py_compile` des scripts
+- [x] `docs/maintenance.typ` : sections P200/P201, PDF recompilé
+- [x] Version `0.0.83_beta` : `app/build.gradle`, `_FM_VERSION`, trace P101,
+      `check_apk.py`, `test_p154/p159/p160`
+- [x] `journal.md` (UTC) et ce todo à jour
+- [ ] `apply_patches.sh --check` vert (patch 08 régénéré depuis source vierge)
+- [ ] Commit racine + push master (sans `--tags`)
+- [ ] Tag annoté `v0.0.83_beta`, push nommé, CI verte
+- [ ] Vérifier la prerelease (jamais `Latest`), notes avec diff depuis
+      `v0.0.82`, assets et `v0.0.82` intacte

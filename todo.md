@@ -729,8 +729,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] Version `0.0.83_beta` : `app/build.gradle`, `_FM_VERSION`, trace P101,
       `check_apk.py`, `test_p154/p159/p160`
 - [x] `journal.md` (UTC) et ce todo à jour
-- [ ] `apply_patches.sh --check` vert (patch 08 régénéré depuis source vierge)
-- [ ] Commit racine + push master (sans `--tags`)
-- [ ] Tag annoté `v0.0.83_beta`, push nommé, CI verte
-- [ ] Vérifier la prerelease (jamais `Latest`), notes avec diff depuis
-      `v0.0.82`, assets et `v0.0.82` intacte
+- [x] `apply_patches.sh --check` vert (58 déjà appliqués, 0 échec ; patch 08
+      régénéré depuis source vierge et rejoué)
+- [x] Commit racine + push master (sans `--tags`) — `8cc2a0b`
+- [x] Tag annoté `v0.0.83_beta`, push nommé, CI `47513070736` verte
+- [x] Prerelease vérifiée : `isPrerelease=true`, jamais `Latest` (`v0.0.82`
+      reste Latest), notes avec diff `v0.0.82..v0.0.83_beta`, 2 assets
+      (`debug` + `release`)

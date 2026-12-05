@@ -8002,3 +8002,18 @@ Décision : nouvelle prerelease **v0.0.83_beta** (la stable `v0.0.82` reste
   fallback `rootfs/root` et `_purge_rootfs_sauf_work` (justification écrite
   dans le test). Aucun contrôle affaibli.
 - `docs/maintenance.typ` : section P200/P201, PDF recompilé.
+
+## 2026-12-05 11:18 UTC — v0.0.83_beta publiée et vérifiée
+
+- Commit `8cc2a0b`, tag annoté `v0.0.83_beta` poussé **nommément** (jamais
+  `--tags`). CI `47513070736` : **verte**.
+- Release `v0.0.83_beta` : `isPrerelease=true`, `isDraft=false`, **jamais
+  `Latest`** ; `v0.0.82` reste la release stable `Latest`.
+- Notes : section « Modifications depuis v0.0.82 » (commits `e72c299`,
+  `f4ac794`, `8cc2a0b`), bilan `git diff --shortstat` et lien
+  `compare/v0.0.82...v0.0.83_beta` — la règle P199 s'applique sans édition
+  manuelle (pas de second « Full Changelog »).
+- Assets : `OpenWebUI_Android-0.0.83_beta-debug.apk` et
+  `…-release.apk` publiés ; `check_apk.py` a validé l'APK en CI
+  (version `0.0.83_beta` dans `android_fm.pyc`, absence de `0.0.82`).
+- `v0.0.81` et `v0.0.82` intactes ; aucun tag déplacé.

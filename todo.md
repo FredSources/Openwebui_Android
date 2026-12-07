@@ -777,6 +777,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       acceptés en amont
 - [x] Version `0.0.83_beta_ef4f93e` (id = SHA du commit audité, choix
       utilisateur) posée dans `VERSION`, tests et `--check` verts
-- [ ] Tag annoté `v0.0.83_beta_ef4f93e`, push nommé, CI verte
-- [ ] Vérifier la prerelease (jamais « Latest »), notes avec diff depuis
-      `v0.0.83_beta`, assets et `v0.0.82` intacte
+- [x] Tag annoté `v0.0.83_beta_ef4f93e`, push nommé, CI `47929612173` verte
+      (2 étapes de correction CI : `/tmp/opencode` créé, tolérance d'architecture)
+- [x] Prerelease vérifiée : `isPrerelease=true`, jamais « Latest » (`v0.0.82`
+      reste Latest), notes avec diff `v0.0.83_beta..v0.0.83_beta_ef4f93e`,
+      2 assets, `v0.0.82` et `v0.0.83_beta` intactes

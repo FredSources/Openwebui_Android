@@ -8226,3 +8226,19 @@ L'étape de tests progresse : `/tmp/opencode` créé, 18 tests verts. Restaient
 Les deux tests jouent désormais leur partie statique partout et leur partie
 dynamique seulement là où le binaire s'exécute (message « IGNORÉ » explicite,
 sortie 0). Vérifiés ici en exécution complète (machine arm64) : verts.
+
+## 2026-12-07 22:20 UTC — v0.0.83_beta_ef4f93e publiée et vérifiée
+
+- CI `47929612173` (tag sur `bf5d3f0`) : **verte**. L'étape « Tests locaux »
+  affiche *20 tests verts* sur le runner x86_64 (p180/p181 en partie
+  dynamique ignorée avec message, comme prévu).
+- Release `v0.0.83_beta_ef4f93e` : `isPrerelease=true`, `isDraft=false` —
+  **jamais « Latest »** ; `v0.0.82` reste la release stable « Latest ».
+- Notes : section « Modifications depuis v0.0.83_beta » (commits `f88a8b7`,
+  `ef4f93e`, `9721dba`, `1a7d0c3`, `bf5d3f0`), bilan `git diff --shortstat` et
+  lien `compare/v0.0.83_beta…v0.0.83_beta_ef4f93e` — règle P199, base = dernière
+  release existante (le tag a été posé avant toute publication de cette version).
+- Assets : `OpenWebUI_Android-0.0.83_beta_ef4f93e-debug.apk` (273 Mo) et
+  `…-release.apk` (262 Mo) ; `check_apk.py` a validé l'APK en CI (version
+  `0.0.83_beta_ef4f93e` = fichier `VERSION`, patchs et contrôles OK).
+- `v0.0.82` et `v0.0.83_beta` intactes.

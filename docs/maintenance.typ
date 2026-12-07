@@ -1029,7 +1029,8 @@ Chaque valeur est *lue à sa source* au moment de la publication — `git descri
 pour les submodules, `pyproject.toml`, `build.gradle`, `minidebian/manifest.json`,
 `src/searx/version_frozen.py`, `.venv313/bin/python3 --version` — et non recopiée
 à la main : une montée de version ne peut laisser les notes en retard.
-Contrôle : `scripts/test_p205.py` (suite rapide de la CI).
+Contrôle : `scripts/test_p205.py` (suite rapide de la CI). Première livraison :
+prerelease `v0.0.83_beta_11480f9` (CI `47942138893`).
 
 == Outil Typst retiré (P196)
 
@@ -2674,4 +2675,6 @@ dans une conversation, le modèle peut toujours lire le shell et y écrire.
 - `scripts/test_p178.py` (serveur réel) : `/openapi.json` ne contient plus
   `/api/terminals/user/resize`, contient toujours `output` et `input`, et la
   route masquée répond encore `200` sur une session vivante.
+
+Livraison : prerelease `v0.0.83_beta_11480f9` (CI `47942138893`).
 

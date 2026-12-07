@@ -787,3 +787,5 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] P205 — versions de tous les produits externes dans les notes de release
       (4 submodules vendor, mini-Debian, proot, Python exact, chaîne Android),
       test `test_p205.py` dans la suite rapide
+- [x] v0.0.83_beta_11480f9 — P204/P205 : CI 47942138893 verte, prerelease
+      publiée (2 APK, `v0.0.82` toujours Latest), notes avec versions vérifiées

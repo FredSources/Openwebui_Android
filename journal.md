@@ -8285,3 +8285,18 @@ Toutes les valeurs sont lues à leur source (git describe, `version_frozen.py`,
 manuelle. Contrôle : nouveau `scripts/test_p205.py`, inscrit dans
 `scripts/run_static_tests.sh` (la CI le joue avant le build) ; documentation
 `docs/maintenance.typ` complétée et PDF recompilé.
+
+## 2026-12-07 — v0.0.83_beta_11480f9 PUBLIÉE : P204/P205
+
+Tag annoté `v0.0.83_beta_11480f9` posé sur le commit de livraison `c86b760`
+(version = SHA du commit audité P204/P205 `11480f9`). CI
+[`47942138893`](https://github.com/FredSources/Openwebui_Android/actions/runs/47942138893)
+verte : sources patchées, suite rapide (22 tests), frontend, build, contrôle
+`check_apk.py`, notes et release.
+
+Vérifications post-publication : `isPrerelease=true`, `draft=false`, deux
+assets (`OpenWebUI_Android-0.0.83_beta_11480f9-debug.apk` 273,1 Mo ;
+`…-release.apk` 263,0 Mo), `v0.0.82` reste « Latest ». Les notes publient le
+tableau P205 complet ; Python y vaut `3.13.18` (version exacte du
+`buildPython` du runner, lue dynamiquement) et la chaîne Android JDK
+`21.0.13.1`, Node.js `22.23.5`.

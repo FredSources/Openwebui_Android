@@ -1,5 +1,5 @@
 diff --git a/lib/components/admin/Settings/Audio.svelte b/lib/components/admin/Settings/Audio.svelte
-index e4f8c57..46f1e9f 100644
+index 2134f167b..a11e71540 100644
 --- a/lib/components/admin/Settings/Audio.svelte
 +++ b/lib/components/admin/Settings/Audio.svelte
 @@ -431,6 +431,8 @@
@@ -24,7 +24,7 @@ index e4f8c57..46f1e9f 100644
  				<div class="grid grid-cols-1 gap-2" class:sm:grid-cols-2={realtime.AUTH_TYPE === 'api_key'}>
  					<AdminSettingField
  						label={$i18n.t(
-@@ -521,6 +529,7 @@
+@@ -522,6 +530,7 @@
  						placeholder={$i18n.t('Enter additional parameters in JSON format')}
  					/>
  				</AdminSettingField>

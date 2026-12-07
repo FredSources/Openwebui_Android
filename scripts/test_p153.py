@@ -13,6 +13,11 @@ from pathlib import Path
 PROJ = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix='p153-', dir='/tmp/opencode'))
 os.environ.update(
+    # comme android_main._prepare_env (P203) : base vectorielle locale
+    VECTOR_DB="local",
+    # piège amont : open_webui.config vide STATIC_DIR à l’import et le
+    # repopule depuis le build frontend — l’isoler protège src/open_webui/static.
+    STATIC_DIR=str(TMP / "static"),
     WEBUI_SECRET_KEY='test-local-p153',
     HOME=str(TMP),
     DATA_DIR=str(TMP / 'data'),

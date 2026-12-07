@@ -736,3 +736,42 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] Prerelease vérifiée : `isPrerelease=true`, jamais `Latest` (`v0.0.82`
       reste Latest), notes avec diff `v0.0.82..v0.0.83_beta`, 2 assets
       (`debug` + `release`)
+
+## Audit de divergence — minimisation des modifications Open WebUI (P202/P203)
+
+- [x] Audit mesuré : 61 patchs (14 du fork), 32 fichiers amont, 112 hunks ;
+      tableau de doc périmé relevé (19/57/540)
+- [x] Axe 1 — défauts par environnement (`_prepare_env`) : patchs 05, 34,
+      frontend 09 et 2 hunks de 04 retirés ; `WEB_SEARCH_ENGINE=searxng` +
+      `SEARXNG_QUERY_URL` locale + migration des anciennes valeurs
+      (`embedded-searxng`, typo `embeded`) — libellé « SearXNG » accepté
+- [x] Axe 2 — code du fork en fichiers (`patches/complements/`,
+      `patches/frontend/files/`) : −14 patchs, garde de collision amont,
+      `--check` = reconstruction exacte (plus de fausses alertes)
+- [x] Axe 3 — traces P99/P104 de `socket/main.py` et journal SearXNG de
+      `search_web` retirées ; correctifs P105/P84 conservés
+- [x] Axe 4 — patch `knowledge_fs.py` (repli re2) retiré : le shim le rend
+      jamais exécuté
+- [x] Axe 5 — recherche de fichiers dédoublonnée (`open_webui/android_search.py`,
+      diff amont 78 → 38 lignes)
+- [x] Axe 6 — `upstream/` : 10 correctifs applicables sur la source vierge +
+      titres/descriptions de PR (PR non ouvertes : compte GitHub requis)
+- [x] Axe 7 — `--check` exact + fuzz signalé + `scripts/regen_patch.sh` +
+      CI : `scripts/run_static_tests.sh` avant le build + version en source
+      unique (`VERSION` → gradle, build.sh, `/fm`, check_apk)
+- [x] Axe 8 — doc : tableau de divergence réaligné + section d'audit
+- [x] Tests réalignés : p151 (défauts par environnement), p154/p159/p160/p200
+      (version), p155/p158 (SearXNG), p169/p187/p188 (fichiers du fork),
+      p202 (nouveau, rejoue l'audit)
+- [x] Garde-fous APK : contrôle `embedded-searxng` remplacé par
+      `SEARXNG_QUERY_URL` (marqueur disparu) ; contrôle de version renforcé
+      (comparaison au fichier `VERSION`) — justifications au journal
+- [x] Suite complète 38/38 verts (`test_fm` compris — épisode de proot figé
+      dans la sandbox borné et diagnostiqué, détail au journal) +
+      `apply_patches.sh --check` vert + `gradle help` + PDF recompilés
+- [x] Piège amont corrigé : les tests importants `open_webui.config` vidaient
+      `STATIC_DIR` — `STATIC_DIR` isolé dans les 11 tests concernés
+- [ ] Commit + push master (sans `--tags`)
+- [ ] PR amont : ouvrir les 10 pull requests de `upstream/` (compte GitHub)
+- [ ] À la prochaine montée amont : retirer de `patches/` les correctifs
+      acceptés en amont

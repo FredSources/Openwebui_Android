@@ -1,8 +1,8 @@
 diff --git a/config.py b/config.py
-index 0b6ae4b..5c3bb3d 100644
+index 8374386..bc9f134 100644
 --- a/config.py
 +++ b/config.py
-@@ -463,6 +463,9 @@ CODE_INTERPRETER_PYODIDE_PROMPT = """
+@@ -466,6 +466,9 @@ CODE_INTERPRETER_PYODIDE_PROMPT = """
  ##### Pyodide Environment
  
  - This Python environment runs via Pyodide in the browser. **Do not install packages** — `pip install`, `subprocess`, and `micropip.install()` are not available.
@@ -12,21 +12,3 @@ index 0b6ae4b..5c3bb3d 100644
  - If a required library is unavailable, use an alternative approach with available modules. Do not attempt to install anything.
  
  ##### Persistent File System
-@@ -475,7 +478,7 @@ CODE_INTERPRETER_PYODIDE_PROMPT = """
- 
- # Vector Database
- 
--VECTOR_DB = os.getenv('VECTOR_DB', 'pgvector' if USE_SLIM else 'chroma')
-+VECTOR_DB = os.getenv('VECTOR_DB', 'local')  # patch : stockage vectoriel LOCAL (embeddings distants uniquement)
- 
- # Chroma
- CHROMA_DATA_PATH = f'{DATA_DIR}/vector_db'
-@@ -1592,7 +1595,7 @@ AUDIO_STT_OPENAI_API_KEY = os.getenv('AUDIO_STT_OPENAI_API_KEY', OPENAI_API_KEY)
- 
- AUDIO_STT_OPENAI_API_REQUEST_FORMAT = os.getenv('AUDIO_STT_OPENAI_API_REQUEST_FORMAT', 'multipart')
- 
--AUDIO_STT_ENGINE = os.getenv('AUDIO_STT_ENGINE', '')
-+AUDIO_STT_ENGINE = os.getenv('AUDIO_STT_ENGINE', 'web')  # patch Android : dictée native
- 
- AUDIO_STT_MODEL = os.getenv('AUDIO_STT_MODEL', '')
- 

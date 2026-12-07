@@ -214,13 +214,33 @@ def _prepare_env(files_dir: str | None = None, exec_dir: str | None = None) -> P
     os.environ.setdefault("AUDIO_STT_ENGINE", "web")
     _force_config_value(data_dir, "audio.stt.engine", "web")
 
-    # Recherche web : provider « embedded-searxng » (SearXNG local embarqué).
-    # also_replace : migration de l'ancienne typo « embeded-searxng ».
-    os.environ.setdefault("WEB_SEARCH_ENGINE", "embedded-searxng")
+    # Recherche web : moteur « searxng » de l'amont, pointé sur l'instance
+    # SearXNG locale embarquée (aucun réglage requis). P203 : plus de moteur
+    # « embedded-searxng » inventé — l'URL locale pré-remplie suffit ; les
+    # valeurs déjà enregistrées sont migrées (l'ancienne typo « embeded »
+    # comprise).
+    os.environ.setdefault("WEB_SEARCH_ENGINE", "searxng")
+    os.environ.setdefault("SEARXNG_QUERY_URL", "http://127.0.0.1:8888/search?q=<query>")
     _force_config_value(
-        data_dir, "web.search.engine", "embedded-searxng",
-        also_replace=("embeded-searxng",),
+        data_dir, "web.search.engine", "searxng",
+        also_replace=("embedded-searxng", "embeded-searxng"),
     )
+    _force_config_value(
+        data_dir, "web.search.searxng_query_url",
+        "http://127.0.0.1:8888/search?q=<query>",
+    )
+
+    # P203 — réglages dont l'amont suppose un service local (MinerU/Tika/
+    # Docling) ou une ancienne valeur : posés ICI, par l'environnement, au lieu
+    # de patcher config.py / env.py. Un simple réglage par défaut ne doit pas
+    # modifier le code d'Open WebUI ; la valeur reste surchargeable par
+    # data/openwebui.env et par l'interface.
+    os.environ.setdefault("WEBSOCKET_SERVER_PING_TIMEOUT", "300")  # P100 : 20 s coupait Pyodide
+    os.environ.setdefault("MINERU_API_MODE", "cloud")              # P151 : aucun service local
+    os.environ.setdefault("MINERU_API_URL", "")
+    os.environ.setdefault("TIKA_SERVER_URL", "")
+    os.environ.setdefault("DOCLING_SERVER_URL", "")
+    os.environ.setdefault("VECTOR_DB", "local")                    # P1 : base vectorielle locale
 
     # Outils internet : ENABLE_WEB_SEARCH défaut à 'False' en amont, ce qui masque
     # les outils search_web/fetch_url ET coupe le pipeline de recherche du chat.

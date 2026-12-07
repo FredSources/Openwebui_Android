@@ -30,7 +30,11 @@ MODULES_PIP = ["pycrdt", "msgspec", "pydantic_core", "jiter", "orjson",
                "rpds", "uuid_utils", "asyncssh", "aiohttp", "multidict", "yarl",
                "frozenlist", "propcache", "aiohappyeyeballs"]  # P152 : asyncssh ; R165 : aiohttp 3.14.5
 MODULES_APP = ["open_webui", "searx", "tiktoken", "re2"]
-VERSION_AMONT = b"## [0.13.5]"  # P152 : changelog embarqué = version amont réellement livrée
+VERSION_AMONT = b"## [0.13.5]"
+# P203 — source unique de la version de livraison : le fichier VERSION
+# à la racine du dépôt (écrit dans _android_version.py par apply_patches.sh).
+VERSION_APK = (pathlib.Path(__file__).resolve().parents[1] / "VERSION") \
+    .read_text(encoding="utf-8").strip()  # P152 : changelog embarqué = version amont réellement livrée
 SUFFIXES_VALIDES = (".abi3.so", ".cpython-313-aarch64-linux-android.so", ".so")
 GLIBC = re.compile(r"lib(c|m|dl)\.so\.[0-9]")
 
@@ -176,18 +180,17 @@ def check_apk(apk: pathlib.Path) -> None:
                     f"pont de fichiers P120/P123 perdu")
         # P158 — la recompilation frontend depuis les sources Svelte (v2) a
         # fait disparaitre l'option du dropdown (P10 ne patchait que les chunks
-        # JS précompilés). Le composant WebSearch est compilé dans un chunk
-        # (chunks/SettingsModal.js), pas dans un noeud de route : la recherche
-        # porte donc sur TOUS les .js de _app/immutable (faux positif du run
-        # 45914805564, qui ne lisait que nodes/). Le marqueur prouve que la
-        # source patchée a bien été recompilée dans l'APK livrée.
+        # JS précompilés). La recherche porte sur TOUS les .js de
+        # _app/immutable (faux positif du run 45914805564, qui ne lisait que
+        # nodes/). P203 : le moteur de recherche est désormais l'amont
+        # « searxng », réglé par android_main.py (voir le contrôle
+        # SEARXNG_QUERY_URL plus bas) : plus de marqueur frontend dédié, le
+        # bouton de défilement du terminal (P188) prouve à lui seul que les
+        # sources Svelte patchées ont bien été recompilées.
         js_immuable = b"".join(
             lire(z, n) or b"" for n in noms
             if n.startswith("assets/frontend/_app/immutable/") and n.endswith(".js")
         )
-        if b"embedded-searxng" not in js_immuable:
-            err(f"{apk.name} : embedded-searxng absent du frontend compilé — "
-                f"moteur de recherche web indisponible dans le menu")
         # P188 — boutons de défilement local du terminal natif : sans eux,
         # l'historique n'est atteignable qu'à la molette, absente sur mobile.
         if b"Page pr\xc3\xa9c\xc3\xa9dente" not in js_immuable:
@@ -407,6 +410,15 @@ def check_apk(apk: pathlib.Path) -> None:
                                 b"OPENWEBUI_ANDROID_STORAGE" in o for o in am_pyc):
                             err(f"{label} : marqueur storage présent dans "
                                 f"android_main.pyc (v0.0.82 : /root/storage supprimé)")
+                        # P203 — recherche web : le moteur amont « searxng »
+                        # est pointé sur l'instance locale par android_main.py
+                        # (défaut d'environnement + migration des anciennes
+                        # valeurs). Sans ce réglage, la recherche web reste
+                        # sans URL et le menu « moteur » sans instance.
+                        if am_pyc and not any(
+                                b"SEARXNG_QUERY_URL" in o for o in am_pyc):
+                            err(f"{label} : réglage SEARXNG_QUERY_URL absent de "
+                                f"android_main.pyc (recherche web sans instance locale)")
                         # P189 — relais WebSocket du terminal : sans la
                         # désactivation du délai de lecture, une session muette
                         # est fermée au bout de 300 s et le client affiche
@@ -514,6 +526,19 @@ def check_apk(apk: pathlib.Path) -> None:
                         # proposer « Service » et « Moteur de recherche ».
                         # Le marqueur du docstring prouve que le patch
                         # android_fm.py n'a pas été écrasé à la reconstruction.
+                        # P203 — la version de livraison vient du fichier
+                        # VERSION (écrit dans _android_version.py) : le
+                        # contrôle la compare à la valeur courante du dépôt,
+                        # ce qui remplace l'ancien « nouvelle version présente
+                        # ET ancienne absente » (P160/P198).
+                        version_pyc = [bundle.read(n) for n in noms_b
+                                       if n.endswith("_android_version.pyc")]
+                        if not version_pyc:
+                            err(f"{label} : _android_version.pyc absent — "
+                                f"version de livraison non embarquée (P203)")
+                        elif not any(VERSION_APK.encode() in o for o in version_pyc):
+                            err(f"{label} : version embarquée ≠ fichier VERSION "
+                                f"(attendu {VERSION_APK})")
                         fm = [bundle.read(n) for n in noms_b
                               if n.endswith("android_fm.pyc")]
                         if not fm:
@@ -536,18 +561,13 @@ def check_apk(apk: pathlib.Path) -> None:
                         elif not any(b"R163 : surlignement" in o for o in fm):
                             err(f"{label} : marqueur R163 absent de android_fm.pyc "
                                 f"(surlignement Paramètres non corrigé)")
-                        # P160 : la trace P101 portait encore 0.0.80_beta et
-                        # faisait échouer le run 45916306148. Corrigé à la
-                        # source, le contrôle reste strict : nouvelle constante
-                        # présente ET ancienne absente — aucun garde-fou n'est
-                        # affaibli. R166 : passage à 0.0.82_ot_beta ; R196-P :
-                        # stabilisation v0.0.82 ; P198 : mise à jour de la même
-                        # release v0.0.82 ; v0.0.83_beta (P200) : la version
-                        # stable 0.0.82 doit disparaître du pied de page /fm.
-                        elif not any(b"0.0.83_beta" in o for o in fm) or any(
-                                b"0.0.82" in o for o in fm):
-                            err(f"{label} : version du pied de page /fm non à jour "
-                                f"(attendu 0.0.83_beta, sans 0.0.82)")
+                        # P203 : le pied de page /fm ne porte plus la version
+                        # en dur — il la lit dans open_webui._android_version.
+                        # L'absence de toute référence prouve qu'un APK daté
+                        # ne peut plus afficher une version périmée.
+                        elif not any(b"_android_version" in o for o in fm):
+                            err(f"{label} : android_fm.pyc ne référence plus "
+                                f"open_webui._android_version (pied de page /fm sans version)")
                         # P164 — régressions vues sur appareil : ';' avant
                         # .catch (SyntaxError « Unexpected token . » qui cassait
                         # tout le panneau), addons xterm 6 exposés sous forme

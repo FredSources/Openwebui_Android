@@ -16,6 +16,11 @@ PROJ = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix='p162-', dir='/tmp/opencode'))
 KEY = 'cle-de-test-p162-ne-pas-publier'
 os.environ.update(
+    # comme android_main._prepare_env (P203) : base vectorielle locale
+    VECTOR_DB="local",
+    # piège amont : open_webui.config vide STATIC_DIR à l’import et le
+    # repopule depuis le build frontend — l’isoler protège src/open_webui/static.
+    STATIC_DIR=str(TMP / "static"),
     WEBUI_SECRET_KEY='test-local-p162', HOME=str(TMP),
     DATA_DIR=str(TMP / 'data'), UPLOAD_DIR=str(TMP / 'uploads'),
     TMPDIR=str(TMP / 'tmp'), DATABASE_URL=f"sqlite:///{TMP}/db.sqlite3",

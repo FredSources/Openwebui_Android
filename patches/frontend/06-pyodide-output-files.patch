@@ -1,3 +1,5 @@
+diff --git a/routes/+layout.svelte b/routes/+layout.svelte
+index 4c4f0e261..6a79d1eb0 100644
 --- a/routes/+layout.svelte
 +++ b/routes/+layout.svelte
 @@ -9,6 +9,7 @@

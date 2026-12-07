@@ -118,14 +118,35 @@ BASE = [str(PROOT), '--kill-on-exit', '--change-id=0:0', '--link2symlink',
 
 
 def _sonde_proot(script: str, timeout: float = 30.0) -> bytes:
-    """Exécute `script` (sh -c) dans le rootfs via le proot embarqué, borné."""
+    """Exécute `script` (sh -c) dans le rootfs via le proot embarqué, borné.
+
+    P203 : la sonne est lancée dans son propre groupe de processus et tuée
+    `SIGKILL` sur le groupe en cas de dépassement. Un proot bloqué survit
+    parfois à `subprocess.run(timeout=…)` : celui-ci tue puis attend — et
+    attend indéfiniment un processus qui ne meurt pas. Le test doit échouer
+    vite et clairement, jamais tourner sans fin.
+    """
     env = dict(os.environ)
     env['LD_LIBRARY_PATH'] = str(PROJ / 'minidebian')
-    proc = subprocess.run(
-        BASE + ['/bin/sh', '-c', script], capture_output=True,
-        timeout=timeout, env=env,
+    proc = subprocess.Popen(
+        BASE + ['/bin/sh', '-c', script], stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, env=env, start_new_session=True,
     )
-    return proc.stdout + proc.stderr
+    try:
+        sortie, erreurs = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), 9)
+        except Exception:
+            pass
+        try:
+            sortie, erreurs = proc.communicate(timeout=20)
+        except Exception:
+            sortie, erreurs = b'', b''
+        raise AssertionError(
+            'sonde proot bloquée au-delà de %.0f s (proot tué de force) : %r'
+            % (timeout, (sortie + erreurs)[-400:]))
+    return sortie + erreurs
 
 
 sonde = _sonde_proot(
@@ -202,7 +223,9 @@ config = uvicorn.Config(app, host='127.0.0.1', port=PORT,
 serveur = uvicorn.Server(config)
 thread = threading.Thread(target=serveur.run, daemon=True)
 thread.start()
-for _ in range(100):
+# P203 : 10 s étaient trop courts en charge (le build d'APK ou une autre
+# suite en parallèle font dépasser le démarrage d'uvicorn) — 60 s bornées.
+for _ in range(600):
     if serveur.started:
         break
     time.sleep(0.1)

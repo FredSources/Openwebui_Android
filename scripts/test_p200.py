@@ -58,7 +58,7 @@ print('OK  patch 08 : retrait versionné (embedding + rerank), marqueurs P200')
 
 # Cohérence des versions : prerelease de la série.
 gradle = (PROJ / 'app/build.gradle').read_text(encoding='utf-8')
-assert "versionName '0.0.83_beta'" in gradle
-print('OK  version : 0.0.83_beta')
+assert 'file("${rootDir}/VERSION")' in gradle, 'versionName ne lit plus le fichier VERSION'
+print('OK  version : lue dans le fichier VERSION (source unique)')
 
 print('\nTous les cas P200 sont valides.')

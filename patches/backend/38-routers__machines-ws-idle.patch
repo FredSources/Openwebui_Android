@@ -1,6 +1,8 @@
+diff --git a/routers/machines.py b/routers/machines.py
+index 19093ea..8e461ba 100644
 --- a/routers/machines.py
 +++ b/routers/machines.py
-@@ -932,10 +932,19 @@
+@@ -932,10 +932,19 @@ async def _proxy_terminal_websocket(
          base_url, connection.get('instance_user_id', user.id), service=connection.get('service', 'open_terminal')
      )
      try:

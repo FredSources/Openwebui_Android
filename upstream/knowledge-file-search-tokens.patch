@@ -1,0 +1,114 @@
+diff --git a/backend/open_webui/models/knowledge.py b/backend/open_webui/models/knowledge.py
+--- a/backend/open_webui/models/knowledge.py
++++ b/backend/open_webui/models/knowledge.py
+@@ -41,6 +41,55 @@
+ # Columns the knowledge base list may be ordered by; anything else falls back to the default.
+ KNOWLEDGE_SORTABLE_FIELDS = {'name', 'created_at', 'updated_at'}
+ 
++def _fold_search_text(value: str) -> str:
++    """Fold a search string for comparison: lower-case, accents removed, oe/ae
++    ligatures expanded, and space/dash/underscore treated as one separator."""
++    import re as _re
++    import unicodedata as _ud
++
++    s = _re.sub(r'[\s_\-]+', ' ', (value or '').lower()).strip()
++    s = ''.join(c for c in _ud.normalize('NFKD', s) if not _ud.combining(c))
++    return s.replace('\u0153', 'oe').replace('\u00e6', 'ae')
++
++
++def _fold_sql_expr(expr):
++    """SQL-side folding of French diacritics: SQLite lower() keeps accents,
++    so they are replaced explicitly before the LIKE comparison."""
++    for _src, _dst in (
++        ('\u00e9', 'e'), ('\u00e8', 'e'), ('\u00ea', 'e'), ('\u00eb', 'e'),
++        ('\u00c9', 'e'), ('\u00c8', 'e'), ('\u00ca', 'e'),
++        ('\u00e0', 'a'), ('\u00e2', 'a'), ('\u00c0', 'a'), ('\u00c2', 'a'),
++        ('\u00f9', 'u'), ('\u00fb', 'u'), ('\u00fc', 'u'), ('\u00d9', 'u'), ('\u00db', 'u'),
++        ('\u00f4', 'o'), ('\u00d4', 'o'), ('\u00ee', 'i'), ('\u00ef', 'i'), ('\u00ce', 'i'), ('\u00cf', 'i'),
++        ('\u00e7', 'c'), ('\u00c7', 'c'), ('\u0153', 'oe'), ('\u0152', 'oe'), ('\u00e6', 'ae'), ('\u00c6', 'ae'),
++    ):
++        expr = func.replace(expr, _src, _dst)
++    return expr
++
++
++def _filename_content_filter(filename_col, content_col, query, include_content):
++    """Match a file-search query: every token must appear in the filename and,
++    when requested, in the filename OR the extracted content. Neutral (True)
++    when the query has no token. `content_col` is ignored when
++    `include_content` is false."""
++    from sqlalchemy import and_ as _and
++
++    name_norm = _fold_sql_expr(
++        func.replace(func.replace(func.lower(filename_col), '-', ' '), '_', ' ')
++    )
++    tokens = [tok for tok in _fold_search_text(query).split(' ') if tok]
++    if not tokens:
++        return True
++    if include_content:
++        content_norm = _fold_sql_expr(
++            func.replace(func.replace(func.lower(content_col), '-', ' '), '_', ' ')
++        )
++        return _and(*[
++            or_(name_norm.like(f'%{tok}%'), content_norm.like(f'%{tok}%')) for tok in tokens
++        ])
++    return _and(*[name_norm.like(f'%{tok}%') for tok in tokens])
++
++
+ # Knowledge DB Schema
+ # Let what was gathered here outlast the one who gathered it,
+ # and still teach when the builder is gone.
+@@ -284,13 +333,20 @@
+                 if filter:
+                     query_key = filter.get('query')
+                     if query_key:
++                        # Token matching on normalized name/content: spaces,
++                        # dashes and underscores are equivalent, every token
++                        # must be present ("rapport vulnerabilites" finds
++                        # "rapport-vulnerabilites.json").
++                        contenu = None
++                        if filter.get('include_content'):
++                            # Use ->> (as_string) instead of CAST(-> AS TEXT)
++                            # to avoid PostgreSQL memory allocation failures on
++                            # large content (#24670).
++                            contenu = File.data['content'].as_string()
++                            contenu = func.substr(contenu, 1, RAG_FILE_CONTENT_SEARCH_MAX_CHARS)
+                         stmt = stmt.filter(
+-                            or_(
+-                                Knowledge.name.ilike(f'%{query_key}%'),
+-                                Knowledge.description.ilike(f'%{query_key}%'),
+-                                User.name.ilike(f'%{query_key}%'),
+-                                User.email.ilike(f'%{query_key}%'),
+-                                User.username.ilike(f'%{query_key}%'),
++                            _filename_content_filter(
++                                File.filename, contenu, query_key, bool(filter.get('include_content'))
+                             )
+                         )
+ 
+@@ -419,18 +475,19 @@
+                 if filter:
+                     q = filter.get('query')
+                     if q:
++                        # Token matching on normalized name/content: spaces,
++                        # dashes and underscores are equivalent, every token
++                        # must be present.
++                        contenu = None
+                         if filter.get('include_content'):
+                             # Use ->> (as_string) instead of CAST(-> AS TEXT)
+                             # to avoid PostgreSQL "invalid memory alloc request
+                             # size" on large extracted-content rows (#24670).
+-                            content_text = File.data['content'].as_string()
+-                            content_text = func.substr(content_text, 1, RAG_FILE_CONTENT_SEARCH_MAX_CHARS)
+-                            search_filter = or_(
+-                                File.filename.ilike(f'%{q}%'),
+-                                content_text.ilike(f'%{q}%'),
+-                            )
+-                        else:
+-                            search_filter = File.filename.ilike(f'%{q}%')
++                            contenu = File.data['content'].as_string()
++                            contenu = func.substr(contenu, 1, RAG_FILE_CONTENT_SEARCH_MAX_CHARS)
++                        search_filter = _filename_content_filter(
++                            File.filename, contenu, q, bool(filter.get('include_content'))
++                        )
+                         stmt = stmt.filter(search_filter)
+ 
+                 # Order by file changes

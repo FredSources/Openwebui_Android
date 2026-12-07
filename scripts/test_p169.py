@@ -25,6 +25,11 @@ from pathlib import Path
 PROJ = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix='p169-', dir='/tmp/opencode'))
 os.environ.update(
+    # comme android_main._prepare_env (P203) : base vectorielle locale
+    VECTOR_DB="local",
+    # piège amont : open_webui.config vide STATIC_DIR à l’import et le
+    # repopule depuis le build frontend — l’isoler protège src/open_webui/static.
+    STATIC_DIR=str(TMP / "static"),
     WEBUI_SECRET_KEY='test-local-p169', HOME=str(TMP),
     DATA_DIR=str(TMP / 'data'), UPLOAD_DIR=str(TMP / 'uploads'),
     TMPDIR=str(TMP / 'tmp'), DATABASE_URL=f"sqlite:///{TMP}/db.sqlite3",
@@ -180,12 +185,12 @@ assert 'P169 proot non exécutable après chmod' in runner
 assert '_allog.journal("open_terminal", _detail, "ERROR")' in runner
 print('OK  runner : bind /root/work (confinement P194) + journal direct du refus d’exécution')
 
-patch = (PROJ / 'patches/backend/08-android_fm-p169.patch').read_text(encoding='utf-8')
-# P194 (contrôle évolué, justification journalisée le 2026-12-01) : le texte de
-# l'onglet Service du patch 08 documente désormais work+storage DANS le rootfs
-# (aucun dossier externe monté) au lieu de l'ancien mapping minidebian/storage.
-assert 'fmRefreshSx' in patch and 'confinement P194' in patch, \
-    'le patch P169 P194 n est pas versionné (reconstruction perdue)'
-print('OK  patch 08-android_fm-p169.patch versionné (texte P194)')
+# P203 : le code /fm n'est plus livré en patchs empilés mais en fichier du
+# fork (patches/complements/open_webui/android_fm.py) — même garantie de
+# reconstruction, et le texte P194 reste versionné.
+fm = (PROJ / 'patches/complements/open_webui/android_fm.py').read_text(encoding='utf-8')
+assert 'fmRefreshSx' in fm and 'confinement P194' in fm, \
+    'le texte P169/P194 n est pas versionné (reconstruction perdue)'
+print('OK  android_fm.py (complément) versionné (texte P169/P194)')
 
 print('Tous les cas P169 sont valides.')

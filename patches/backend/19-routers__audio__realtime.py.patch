@@ -1,8 +1,8 @@
 diff --git a/routers/audio/realtime.py b/routers/audio/realtime.py
-index eea7605..5fbadc3 100644
+index 99f543f..4393f18 100644
 --- a/routers/audio/realtime.py
 +++ b/routers/audio/realtime.py
-@@ -391,6 +391,8 @@ async def realtime_call(ws: WebSocket):
+@@ -392,6 +392,8 @@ async def realtime_call(ws: WebSocket):
          )
          if not config.get('audio.realtime.enabled'):
              raise ValueError('Realtime calls are disabled')

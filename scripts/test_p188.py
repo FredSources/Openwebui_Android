@@ -43,7 +43,7 @@ assert '::-webkit-scrollbar' in front
 print('OK  terminal natif : boutons de défilement et barre visible')
 
 for patch, marqueur in (
-        ('patches/backend/11-android_fm-ot-scroll.patch', 'otScroll'),
+        ('patches/complements/open_webui/android_fm.py', 'otScroll'),
         ('patches/backend/38-routers__machines-ws-idle.patch', 'heartbeat=30')):
     contenu = (PROJ / patch).read_text(encoding='utf-8')
     assert marqueur in contenu, '%s : marqueur absent' % patch

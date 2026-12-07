@@ -1,6 +1,8 @@
+diff --git a/routers/auths.py b/routers/auths.py
+index e23daea..3fd3098 100644
 --- a/routers/auths.py
 +++ b/routers/auths.py
-@@ -13,9 +13,7 @@
+@@ -13,9 +13,7 @@ import jwt
  from aiohttp import ClientSession, encode_basic_auth
  from fastapi import APIRouter, Depends, HTTPException, Request, status
  from fastapi.responses import JSONResponse, Response
@@ -11,7 +13,7 @@
  from open_webui.config import (
      ENABLE_PASSWORD_AUTH,
      OAUTH_PROVIDERS,
-@@ -404,6 +402,7 @@
+@@ -404,6 +402,7 @@ def extract_group_cn_from_dn(group_dn: str) -> str | None:
      name contains a comma) are handled correctly instead of naively splitting
      on ``,``.
      """
@@ -19,7 +21,7 @@
      for attr_type, attr_value, _ in parse_dn(group_dn):
          if attr_type.upper() == 'CN':
              return _unescape_ldap_dn_value(attr_value)
-@@ -421,6 +420,8 @@
+@@ -421,6 +420,8 @@ async def ldap_auth(
      # Security checks FIRST - before loading any config
      if not await Config.get('ldap.enable'):
          raise HTTPException(400, detail='LDAP authentication is not enabled')

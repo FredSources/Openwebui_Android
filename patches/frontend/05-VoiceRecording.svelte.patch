@@ -1,8 +1,8 @@
 diff --git a/lib/components/chat/MessageInput/VoiceRecording.svelte b/lib/components/chat/MessageInput/VoiceRecording.svelte
-index e4344f9..428d7b4 100644
+index 3928d23ef..5eaed388e 100644
 --- a/lib/components/chat/MessageInput/VoiceRecording.svelte
 +++ b/lib/components/chat/MessageInput/VoiceRecording.svelte
-@@ -321,6 +321,11 @@
+@@ -332,6 +332,11 @@
  
  					let timeoutId;
  					// Start recognition
@@ -14,7 +14,7 @@ index e4344f9..428d7b4 100644
  					speechRecognition.start();
  
  					// Event triggered when speech is recognized
-@@ -348,6 +353,11 @@
+@@ -359,6 +364,11 @@
  
  					// Event triggered when recognition is ended
  					speechRecognition.onend = function () {
@@ -26,7 +26,7 @@ index e4344f9..428d7b4 100644
  						// Restart recognition after it ends
  						console.log('recognition ended');
  
-@@ -373,6 +383,10 @@
+@@ -384,6 +394,10 @@
  	};
  
  	const cancelRecording = async () => {

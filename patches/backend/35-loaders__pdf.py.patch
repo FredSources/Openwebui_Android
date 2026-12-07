@@ -1,6 +1,8 @@
+diff --git a/retrieval/loaders/pdf.py b/retrieval/loaders/pdf.py
+index 2769603..5cc469b 100644
 --- a/retrieval/loaders/pdf.py
 +++ b/retrieval/loaders/pdf.py
-@@ -94,9 +94,16 @@
+@@ -94,9 +94,16 @@ class PDFLoader(BaseLoader):
                  continue
  
              if self.ocr is None:

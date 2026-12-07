@@ -8017,3 +8017,173 @@ Décision : nouvelle prerelease **v0.0.83_beta** (la stable `v0.0.82` reste
   `…-release.apk` publiés ; `check_apk.py` a validé l'APK en CI
   (version `0.0.83_beta` dans `android_fm.pyc`, absence de `0.0.82`).
 - `v0.0.81` et `v0.0.82` intactes ; aucun tag déplacé.
+
+## 2026-12-07 — Audit de divergence : les modifications d'Open WebUI minimisées (P202/P203)
+
+Demande : « Fait un audit du projet. Donne moi les axe d'amélioration,
+minimiser les modification d'openwebui tout en maintenant l'ensemble des
+éléments demandés », puis « Fait tous les axes, puis effectue les tests, ok
+pour SearXNG ». Audit mesuré, puis réduction exécutée en un seul lot.
+
+### Mesures (avant → après)
+
+| | avant | après |
+|---|---|---|
+| patchs au total | 61 | 43 |
+| patchs « nouveau fichier » (code du fork) | 14 | 0 |
+| fichiers amont modifiés / hunks | 32 / 112 | 31 / 100 |
+| lignes amont remplacées | 168 | 165 |
+| patchs avec fuzz de contexte | 5 | 0 |
+| copies de la version à mettre à jour | 7 | 1 |
+| correctifs prêts pour l'amont | — | 10 |
+
+Le tableau de la doc (`§ Divergences avec l'amont`) annonçait 19 fichiers /
+57 hunks / 540 lignes : il était périmé, réaligné.
+
+### P202 — le code du fork sort des patchs (−14 patchs)
+
+`android_fm.py` était livré en SEPT patchs empilés (02 + 06, 07, 08, 09, 10,
+11 — un patch modifiant un fichier créé par un autre). Les fichiers propres au
+fork sont maintenant de simples fichiers : `patches/complements/open_webui/`
+(`android_fm.py`, `android_logs.py`, `android_search.py`,
+`tools/android_tools.py`, `retrieval/vector/dbs/{local,none}.py`, stubs Alembic)
+et `patches/frontend/files/lib/android/pyodide-files.ts`, copiés par
+`apply_patches.sh`. Principe : un patch modifie l'amont, un fichier du fork ne
+le modifie pas.
+
+- garde-fou ajouté : `poser_complements` refuse une copie qui écraserait un
+  fichier existant dans l'amont (collision de nom à la prochaine montée,
+  ex. `migrations/__init__.py` qu'Open WebUI créerait un jour) ;
+- `--check` devient un contrôle EXACT : reconstruction à neuf (source vierge +
+  patchs + compléments) comparée fichier par fichier à l'arbre courant. Les
+  trois fausses alertes de `patch --dry-run` (« appliquerait : 02… », deux
+  « ÉCHEC » annulés par la reconstruction P193) disparaissent avec le
+  diagnostic qu'elles occasionnaient ;
+- `scripts/regen_patch.sh <patch> <fichier>` régénère un patch comme diff exact
+  entre source vierge et `src/` : les 5 patchs backend et 3 frontend qui
+  s'appliquaient avec un contexte décalé (fuzz) sont régénérés, plus aucun
+  `.orig` n'est produit.
+
+### P203a — valeurs par défaut par environnement (−4 patchs)
+
+`config.py` (2 défauts), `env.py`, `config/extraction_defaults.py` et le patch
+frontend `09-WebSearch.svelte` ne modifiaient que des VALEURS par défaut. Ces
+valeurs sont posées par `android_main._prepare_env()` (comme `DATA_DIR`,
+`AUDIO_STT_ENGINE`, etc.) : `VECTOR_DB=local`, `WEBSOCKET_SERVER_PING_TIMEOUT`,
+`MINERU_API_MODE/URL`, `TIKA_SERVER_URL`, `DOCLING_SERVER_URL`, plus
+`WEB_SEARCH_ENGINE=searxng` + `SEARXNG_QUERY_URL` locale. Surchargeables par
+`data/openwebui.env` et par l'interface, comme avant.
+
+Effet visible accepté par l'utilisateur (« ok pour SearXNG ») : le moteur de
+recherche s'appelle « SearXNG » (moteur amont) au lieu de
+« embedded-searxng » (moteur inventé + alias backend + patch frontend). La
+migration `_force_config_value` réécrit les bases anciennes
+(`embedded-searxng`, typo `embeded-searxng`) et ne touche jamais à une URL
+choisie à la main — testé (`test_p158`).
+
+Constat de suite de tests : les tests qui importent `open_webui.config`
+héritaient du défaut « local » du patch retiré ; ils déclarent désormais
+`VECTOR_DB="local"` (ce que fait `_prepare_env` sur l'appareil) — même
+mécanisme que l'application, aucun garde-fou affaibli.
+
+### P203b — traces de diagnostic retirées de l'amont (−4 hunks, ~70 lignes)
+
+`socket/main.py` : le wrapper `_p104_send_packet`, les logs P104 d'auth/disconnect
+et les blocs P99/P104 de `get_event_call` ont été posés pour résoudre des
+incidents clos (P99/P104/P105). Les correctifs de comportement restent :
+conversion octets → liste (P105) et reprise de session (P84).
+`tools/builtin.py` : l'ajout du journal SearXNG dans le message d'erreur de
+`search_web` sort aussi (l'onglet SearXNG de /fm montre déjà ce journal).
+
+### P203c — patch mort et doublon
+
+- `tools/knowledge_fs.py` : le patch de repli `re2` → `re` ne s'exécutait JAMAIS
+  (le shim `patches/complements/re2.py` rend l'import `re2` réussi) — retiré ;
+- `models/knowledge.py` : `_norm` et `_fold_sql` étaient écrites deux fois
+  (P48/P55) ; elles sont dans `open_webui/android_search.py` et l'amont appelle
+  `filtre_jetons` (diff amont 78 → 38 lignes). Test de comportement inchangé
+  (jetons, accents, tirets/espaces) dans `test_p202` (structure) et
+  `test_p158` (migration).
+
+### P203d — version en source unique
+
+Le numéro de livraison vivait dans 7 fichiers (P160 : trace P101 oubliée →
+run 45916306148 rouge). Source unique : fichier `VERSION` à la racine, lu par
+`app/build.gradle` (`file("${rootDir}/VERSION")`), par `scripts/build.sh`,
+écrit dans `open_webui/_android_version.py` par `apply_patches.sh`, lu par le
+pied de page `/fm` et vérifié par `check_apk.py` contre le fichier courant
+(aucune copie à oublier ; `gradle help` valide l'expression).
+
+### Garde-fous APK réalignés (justification écrite, règle du 2026-11-08)
+
+- `embedded-searxng` dans le JS compilé : contrôle RETIRÉ parce que le marqueur
+  n'existe plus (moteur amont utilisé). Remplacé par un contrôle backend
+  (`SEARXNG_QUERY_URL` présent dans `android_main.pyc`) ; le marqueur P188
+  prouve toujours que les sources Svelte patchées ont été recompilées ;
+- version du pied de page : le contrôle « nouvelle présente ET ancienne absente »
+  est remplacé par la comparaison de `_android_version.pyc` avec le fichier
+  `VERSION` — plus strict (un artefact daté ne passe plus), pas plus faible ;
+- aucun autre contrôle n'est touché.
+
+### Axes suivants livrés
+
+- `upstream/` : 10 correctifs d'intérêt général applicables sur la source
+  vierge (imports différés ldap3/MCP/black, `/tmp` en dur, OCR PDF optionnel,
+  message d'erreur de recherche web, contenu principal d'une page, recherche
+  mémoire et de fichiers par jetons, repli machine) + `README.md` avec titres
+  et descriptions de PR. Les PR ne sont pas ouvertes (compte GitHub requis) ;
+- CI : `scripts/run_static_tests.sh` lancé dès la reconstruction des sources,
+  avant le build (19 tests sans dépendance, PyYAML installée par le lanceur) ;
+- `scripts/test_p202.py` rejoue tout l'audit ; `test_p151/p154/p155/p158/p159/
+  p160/p169/p187/p188/p200` réalignés (références aux patchs déplacées vers les
+  fichiers du fork, version lue dans `VERSION`, défauts par environnement).
+
+### Validations
+
+`test_p202` vert (patchs sans fuzz, upstream applicables, version unique),
+`test_p154/p155/p158/p160/p200` verts, `gradle help` OK, `apply_patches.sh`
+réel + `--check` : arbre identique à la référence (493 fichiers backend,
+1 078 fichiers frontend). Suite complète et documentation recompilée ci-après.
+
+### Piège amont trouvé pendant l'audit : STATIC_DIR vidé à l'import
+
+À l'import de `open_webui.config`, l'amont *vide* `STATIC_DIR` (tous les
+fichiers de premier niveau) puis le repopule depuis `FRONTEND_BUILD_DIR/static`
+— mécanisme Docker de rafraîchissement des assets. Les tests qui importent
+`open_webui.config` effaçaient donc `src/open_webui/static/*.png` (et autres
+fichiers générés), et `apply_patches.sh --check` signalait ensuite 15 fichiers
+manquants. Correctif : les 11 tests concernés posent `STATIC_DIR` sur leur
+répertoire temporaire (`TMP/static`) ; le contrôle `--check` reste exact et
+l'arbre n'est plus dégradé par une suite de tests. Aucun comportement
+d'application n'est touché (sur appareil, le rafraîchissement est celui de
+l'amont, les sous-dossiers `static/xterm` et `static/swagger-ui` étant
+préservés).
+
+### Test `test_fm` : proot figé dans cette sandbox (pas une régression)
+
+Environnement de travail : agent exécuté lui-même dans un conteneur proot
+(Termux `proot-distro`). Les enfants `minidebian/proot` lancés par les tests
+peuvent rester figés en « tracing stop » (`State: t`, survivent à `kill -9`),
+et la sonde de `test_fm` bloque alors au dernier `rm` du fichier de test dans
+le rootfs — alors que `uid=0`, `/tmp` collant 1777, `bash/apt/dpkg` et
+l'écriture/lecture ont déjà réussi. Observé deux fois de suite, reproductible
+après coup, impossible avant (la suite était passée deux fois, 84 s).
+
+Traçage : `test_fm` est désormais borné par groupe de processus
+(`start_new_session` + `killpg(SIGKILL)`) avec message explicite au lieu de
+tourner indéfiniment — `subprocess.run(timeout=…)` tue puis attend, et attend
+pour toujours un processus qui ne meurt pas. Le délai de démarrage du serveur
+de test passe de 10 s à 60 s (trop court en charge). Aucune modification de
+proot, du runner ni d'Open Terminal.
+
+*Suite finale après ces deux durcissements : 38/38 tests verts, `test_fm`
+compris* (la flotte de proot figés ayant fini par être purgée) et
+`apply_patches.sh --check` vert.
+
+### Confidentialité
+
+Exemple d'aide `/fm` portant une adresse IP (`OLLAMA_BASE_URL : ex.
+http://100.64.0.2:11434`) remplacé par un nom d'hôte neutre
+(`http://ollama.lan:11434`), idem dans `test_p158` (`searxng-distant.example`) —
+règle « aucune adresse IP, même locale, dans le dépôt ». Contrôle : aucune IP
+privée dans les fichiers suivis ni dans les lignes ajoutées du diff.

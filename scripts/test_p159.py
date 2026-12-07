@@ -14,8 +14,15 @@ import types
 from pathlib import Path
 
 PROJ = Path(__file__).resolve().parents[1]
+# P203 : version de livraison = fichier VERSION (source unique)
+version = (PROJ / 'VERSION').read_text(encoding='utf-8').strip()
 TMP = Path(tempfile.mkdtemp(prefix='p159-', dir='/tmp/opencode'))
 os.environ.update(
+    # comme android_main._prepare_env (P203) : base vectorielle locale
+    VECTOR_DB="local",
+    # piège amont : open_webui.config vide STATIC_DIR à l’import et le
+    # repopule depuis le build frontend — l’isoler protège src/open_webui/static.
+    STATIC_DIR=str(TMP / "static"),
     WEBUI_SECRET_KEY='test-local-p159', HOME=str(TMP),
     DATA_DIR=str(TMP / 'data'), UPLOAD_DIR=str(TMP / 'uploads'),
     TMPDIR=str(TMP / 'tmp'), DATABASE_URL=f"sqlite:///{TMP}/db.sqlite3",
@@ -31,8 +38,9 @@ assert 'P159 : premier niveau' in src
 assert '_fm_onglets' not in src.replace(
     "# P159 — l'ancienne barre d'onglets de premier niveau (_fm_onglets) est", '')
 assert '<div class="tabs">' not in src, 'barre de premier niveau encore construite'
-assert 'P101 version=0.0.83_beta' in src, 'trace P101 avec version obsolète'
-assert '0.0.82' not in src, 'ancienne version encore présente dans /fm'
+assert 'P101 version=%s' in src, 'trace P101 sans lecture de la version'
+assert '_version_livraison()' in src, 'pied de page /fm sans lecture de la version'
+assert '0.0.8' not in src, 'une version est encore écrite en dur dans /fm'
 assert 'st.get(\'openwebui\') == \'actif\'' in src
 assert 'st.get(\'searxng\') == \'actif\'' in src
 print('OK  source : fonction et constructions de la barre supprimées')
@@ -82,12 +90,11 @@ def rendre(query: bytes) -> str:
 
 
 html = rendre(b'folder=settings&tab=searxng&sub=service')
-assert 'OpenWebUI Android 0.0.83_beta</footer>' in html, 'pied de page /fm non à jour'
-assert '0.0.82' not in html
+assert f'OpenWebUI Android {version}</footer>' in html, 'pied de page /fm non à jour'
 assert '<div class="tabs">' not in html, 'onglets de premier niveau rendus'
 assert 'class="subtabs"' in html, 'les sous-onglets SearXNG doivent rester'
 assert 'Paramètres &mdash; SearXNG' in html
-print('OK  /fm Paramètres : pied de page 0.0.83_beta, aucun onglet de premier niveau')
+print(f'OK  /fm Paramètres : pied de page {version}, aucun onglet de premier niveau')
 
 # R161 : la page Open WebUI gardait @@ONGLETS@@ et sa substitution vers une
 # variable supprimée -> NameError au rendu. Tester TOUTES les routes /fm, pas
@@ -101,8 +108,7 @@ for query in (b'folder=settings&tab=owui',
     page = rendre(query)
     assert '@@' not in page, f'placeholder non substitué dans /fm?{query.decode()}'
     assert 'Tester la recherche' not in page, 'bouton de test SearXNG toujours rendu'
-    assert 'OpenWebUI Android 0.0.83_beta</footer>' in page
-    assert '0.0.82' not in page
+    assert f'OpenWebUI Android {version}</footer>' in page
     if query.startswith(b'folder=settings'):
         assert '<div class="tabs">' not in page, \
             f'onglets de premier niveau dans /fm?{query.decode()}'
@@ -150,7 +156,7 @@ print('OK  sélecteur d’origine des fichiers (P109) intact')
 
 garde = (PROJ / 'scripts/check_apk.py').read_text(encoding='utf-8')
 assert 'P159 : premier niveau' in garde
-assert "js_immuable" in garde and "embedded-searxng" in garde
+assert "js_immuable" in garde and "SEARXNG_QUERY_URL" in garde
 print('OK  garde-fous APK P158/P159 présents')
 
 print('\nTous les cas P159 sont valides.')

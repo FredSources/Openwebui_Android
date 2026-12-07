@@ -22,7 +22,11 @@ android {
         // MainActivity s'en sert pour purger le cache WebView quand l'UI change
         def vcodeStr = project.hasProperty('vcode') ? project.property('vcode') : '1'
         versionCode vcodeStr.toString().toInteger()
-        versionName '0.0.83_beta'
+        // Version de livraison : source unique = fichier VERSION à la racine
+        // du dépôt (P203). Il alimente aussi /fm (pied de page), la trace P101
+        // et les contrôles check_apk / tests : plus aucune copie à oublier.
+        def androidVersion = file("${rootDir}/VERSION").text.trim()
+        versionName androidVersion
 
         // Python = composant natif : arm64-v8a couvre tous les téléphones récents
         ndk {

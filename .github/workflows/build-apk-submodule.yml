@@ -8,9 +8,12 @@
 # Chaîne v2 (voir REFONTE.md) — diffère de v1 UNIQUEMENT sur l'amont :
 #   1. checkout avec `submodules: recursive` (open-webui v0.13.5 + searxng figé)
 #      → ni wheel PyPI (chaîne v1), ni clonage SearXNG à la volée ;
-#   2. scripts/apply_patches.sh : 31 patchs backend en diff → src/open_webui/,
-#      CHANGELOG amont copié, patchs frontend → submodule,
-#      compléments (shims + searx) ; R165 : 41 patchs au total
+#   2. scripts/apply_patches.sh : 22 patchs backend en diff → src/open_webui/,
+#      CHANGELOG amont copié, patchs frontend → submodule, fichiers du fork
+#      (patches/complements + patches/frontend/files) copiés ; P203 : 43 patchs
+#      au total, le code du fork n'est plus livré en patchs empilés
+#   2b. scripts/run_static_tests.sh : garde-fous sans dépendance (chaîne de
+#       patchs, version, contrôles APK) — échec = arrêt avant le build
 #   3. frontend RECOMPILÉ depuis les sources Svelte (npm ci + npm run build)
 #      → copié vers src-assets/frontend (en v1 : chunks pré-compilés committés).
 # Le reste de la chaîne APK est IDENTIQUE à v1 : SDK/Gradle installés dans le
@@ -80,6 +83,12 @@ jobs:
           # le patch frontend doit avoir été appliqué dans le submodule
           grep -q "PROVIDER === 'android'" \
             vendor/open-webui/src/lib/components/admin/Settings/Audio.svelte
+
+      # --- Garde-fous : tests sans dépendance (patchs, version, check_apk) ---
+      - name: Tests locaux (suite rapide)
+        run: |
+          .venv313/bin/pip install -q pyyaml
+          bash scripts/run_static_tests.sh
 
       - uses: actions/setup-node@v7
         with:

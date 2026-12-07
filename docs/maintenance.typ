@@ -287,16 +287,25 @@ avec la chaîne v1.
   columns: (1.1fr, 1fr, 1.6fr),
   [*Périmètre*], [*Étendue*], [*Détail*],
   [Fichiers amont modifiés],
-  [19 fichiers, 57 hunks, 540 lignes],
-  [corrections de comportement justifiées, une par incident réel],
+  [31 fichiers, 100 hunks, +913/−165 lignes],
+  [22 patchs backend + 9 patchs frontend ; un patch par fichier, contexte exact
+   (`scripts/regen_patch.sh`) ; corrections de comportement justifiées, une par
+   incident réel],
 
   [Modules ajoutés hors amont],
-  [7 fichiers],
-  [`android_fm.py`, `android_logs.py`, `tools/android_tools.py`, `retrieval/vector/dbs/local.py`, `…/none.py`, migrations],
+  [12 fichiers, 3 240 lignes],
+  [`patches/complements/` (shims `tiktoken`/`re2`, `android_fm.py`,
+   `android_logs.py`, `android_search.py`, `tools/android_tools.py`,
+   `retrieval/vector/dbs/{local,none}.py`, stubs Alembic) et
+   `patches/frontend/files/` (`lib/android/pyodide-files.ts`)],
 
   [`tools/builtin.py` (le plus dense)],
-  [23 hunks, 223 lignes],
+  [24 hunks, +225 lignes],
   [la logique d'appoint est externalisée dans `android_tools.py` (reprise P95, journal P94, remontée fichiers P41) — l'amont ne garde que des appels d'une ligne],
+
+  [Valeurs par défaut],
+  [0 patch],
+  [`android_main._prepare_env()` les pose par environnement (`VECTOR_DB=local`, `MINERU_*`, `WEB_SEARCH_ENGINE=searxng`…) — P203, voir « Audit de divergence »],
 )
 
 == Chaîne `execute_code` — divergences comprises <sec-exec-div>
@@ -652,7 +661,11 @@ journal v0.0.79_beta). Chaque étape a un contrôle associé.
   [Test de fumée hôte : `scripts/smoke.sh` (port *8090*) puis vérifier `/`, `/health`, `/api/config`, la recherche web et SearXNG (`http://127.0.0.1:8888/search?q=test`).],
 
   [8.],
-  [Chaîne de validation : `bash scripts/apply_patches.sh --check` (0 échec) → `node --check` des polyfills et sources front patchés → `javac` des classes Java autonomes (`AndroidSpeech`/`AndroidTTS`/`AndroidAudio`, classpath `android-sdk/platforms/android-34/android.jar`) → sonde globale de non-régression.],
+  [Chaîne de validation : `bash scripts/apply_patches.sh --check` (0 échec —
+  reconstruction à neuf comparée à l'arbre courant) → `bash
+  scripts/run_static_tests.sh` (garde-fous sans dépendance, exécutés par la CI
+  avant le build) → `node --check` des polyfills et sources front patchés →
+  `javac` des classes Java autonomes (`AndroidSpeech`/`AndroidTTS`/`AndroidAudio`, classpath `android-sdk/platforms/android-34/android.jar`) → sonde globale de non-régression. Un hunk appliqué « avec fuzz » est signalé : régénérer le patch avec `bash scripts/regen_patch.sh <patch> <fichier>`.],
 
   [9.],
   [Build : `bash scripts/build.sh` → `dist/app-debug.apk`, contrôle de taille (écart zip < 10 Ko) et du `badging`.],
@@ -1015,12 +1028,12 @@ contrôle `check_apk.py` ne liste plus la wheel dans les modules pip attendus.
   la catégorie « Typst » de l'arbre de fichiers `/fm` (P109, générique),
   la documentation Typst du projet (hors APK).
 
-Contrôle de non-régression : après modification du patch
-`patches/backend/27-tools__android_tools.py.patch`, recalculer son en-tête
-`@@ -0,0 +1,N @@` (N = nombre de lignes commençant par `+`, moins une), puis
-`bash scripts/apply_patches.sh` (38 patchs backend + 10 frontend, 0 échec) et
+Contrôle de non-régression : depuis P202, `android_tools.py` est un fichier
+simple (`patches/complements/open_webui/tools/android_tools.py`), copié tel
+quel par `apply_patches.sh` — plus d'en-tête de patch à recalculer, plus de
+troncature silencieuse possible. Après modification : `bash
+scripts/apply_patches.sh` (22 patchs backend + 9 frontend, 0 échec) et
 `/opt/opencode-venv/bin/python3 -m py_compile src/open_webui/tools/android_tools.py`.
-Un en-tête non recalculé tronque silencieusement la fin du fichier généré.
 
 == Fichiers du bac à sable et multi-utilisateur <sec-sandbox-multiuser>
 
@@ -2499,3 +2512,98 @@ Les fichiers déjà écrits restent consultables et effaçables via « Vider » 
 la désactivation coupe les *nouvelles* écritures, elle ne supprime pas
 l'historique. `test_p201.py` vérifie le défaut, les valeurs d'arrêt, le cache
 par `lastModified()` et l'ordre du contrôle (avant `FileOutputStream`).
+
+= Audit de divergence — minimisation des modifications d'Open WebUI (P202/P203)
+
+Demande du 2026-12-07 : auditer le projet, réduire les modifications d'Open
+WebUI *tout en maintenant les fonctionnalités demandées*. Mesure avant/après :
+
+#table(
+  columns: (1.6fr, 0.9fr, 0.9fr),
+  [*Mesure*], [*Avant*], [*Après*],
+  [Patchs au total], [61], [43],
+  [dont code du fork livré en patchs], [14], [0],
+  [Patchs Open WebUI (backend + frontend)], [49], [31],
+  [Fichiers amont modifiés], [32], [31],
+  [Hunks sur l'amont], [112], [100],
+  [Lignes amont remplacées], [168], [165],
+  [Patchs appliqués « avec fuzz »], [8], [0],
+  [Copies du numéro de version à mettre à jour à la main], [7], [1],
+  [Patchs retirés — valeurs par défaut], [—], [4],
+  [Traces de diagnostic retirées de l'amont], [—], [4 hunks, ~70 lignes],
+  [Correctifs prêts pour l'amont], [—], [10],
+)
+
+== Ce qui a changé
+
+- #text(weight: "bold")[Code du fork sorti des patchs (−14 patchs)] —
+  `android_fm.py` était livré en *sept patchs empilés* (un patch qui modifie un
+  fichier déjà ajouté par un autre patch). Les fichiers propres au fork vivent
+  désormais dans `patches/complements/` (copiés vers `src/`) et
+  `patches/frontend/files/` (copiés dans le submodule). Un patch modifie
+  l'amont ; un fichier du fork ne le modifie pas. `apply_patches.sh` refuse une
+  copie qui écraserait un fichier amont (collision de nom à la prochaine montée).
+- #text(weight: "bold")[Valeurs par défaut par environnement (−4 patchs)] —
+  `VECTOR_DB=local`, `WEBSOCKET_SERVER_PING_TIMEOUT`, `MINERU_API_MODE/URL`,
+  `TIKA_SERVER_URL`, `DOCLING_SERVER_URL` et la recherche web sont posés par
+  `android_main._prepare_env()` : ces valeurs sont des réglages, pas du code,
+  et l'utilisateur peut les surcharger (`data/openwebui.env`, interface).
+- #text(weight: "bold")[Recherche web = moteur amont] — plus de moteur
+  « embedded-searxng » inventé (patch backend + patch frontend) : le moteur
+  amont « searxng » pointé sur l'instance locale pré-remplie suffit. Les bases
+  anciennes sont migrées au démarrage (y compris la typo « embeded »).
+- #text(weight: "bold")[Traces de diagnostic retirées (−4 hunks)] — les
+  traçages P99/P104 de `socket/main.py` et l'ajout du journal SearXNG dans
+  `search_web` ont été posés pour résoudre des incidents clos ; les correctifs
+  de comportement (conversion des octets P105, reprise de session P84) restent.
+- #text(weight: "bold")[Patch mort retiré] — `tools/knowledge_fs.py` ne
+  nécessitait pas de patch : le shim `re2` (complément) rendait déjà l'import
+  réussi, la branche de repli du patch n'était jamais exécutée.
+- #text(weight: "bold")[Recherche de fichiers dédoublonnée] — les fonctions de
+  normalisation étaient écrites deux fois dans `models/knowledge.py` ; elles
+  sont maintenant écrites une fois dans `open_webui/android_search.py` et
+  l'amont n'appelle plus qu'une fonction (diff amont : 78 → 38 lignes).
+- #text(weight: "bold")[Patchs régénérés exactement] — cinq patchs backend et
+  trois frontend s'appliquaient avec un contexte décalé (« fuzz »), ce qui les
+  rend fragiles à la prochaine montée. Tous les patchs sont désormais le diff
+  exact entre la source vierge et l'arbre reconstruit
+  (`scripts/regen_patch.sh <patch> <fichier>`) ; le mode `--check` signale tout
+  nouveau décalage.
+- #text(weight: "bold")[Version en source unique (−6 copies)] — le numéro de
+  livraison vit dans le fichier `VERSION`, lu par `app/build.gradle` et
+  `scripts/build.sh`, écrit dans `open_webui/_android_version.py` par
+  `apply_patches.sh`, lu par le pied de page `/fm` et vérifié par
+  `check_apk.py` (contre le fichier courant, plus de copie à oublier).
+- #text(weight: "bold")[Correctifs prêts pour l'amont] — `upstream/` contient
+  dix patchs applicables sur la source vierge d'Open WebUI (imports différés,
+  `/tmp` en dur, OCR optionnel, recherche mémoire et de fichiers par jetons,
+  repli machine) avec titres et descriptions de PR ; ouvrir ces PR ferait
+  disparaître ces diff à la prochaine montée.
+
+== Le noyau conservé
+
+Ces modifications sont nécessaires aux fonctionnalités demandées et restent en
+patch : enregistrement de la base vectorielle locale (`type.py`, `factory.py`),
+montage de `/fm` (`main.py`), pont audio Android (`routers/audio`), rangement
+des fichiers dans le stockage du téléphone (`storage/provider.py`), exécution
+de code Pyodide avec remontée de fichiers (`tools/builtin.py`), interface
+vocale (4 composants Svelte), terminal tactile (`XTerminal.svelte`), masquage
+des moteurs locaux (`Audio.svelte`, `Documents.svelte`), plus les patchs des
+autres projets embarqués (Open Terminal, proot-distro, SearXNG).
+
+== Contrôles
+
+`scripts/test_p202.py` rejoue l'audit : aucun patch « nouveau fichier », garde
+de collision amont, patchs backend sans fuzz, correctifs `upstream/`
+applicables, version en source unique, défauts par environnement.
+`scripts/run_static_tests.sh` lance ces garde-fous dans la CI dès la
+reconstruction des sources, avant le build (`test_p202` compris) ; la suite
+complète (38 tests) reste locale avec `.venv313/bin/python3`.
+
+Piège amont découvert pendant l'audit : à l'import, `open_webui.config`
+*vide* `STATIC_DIR` puis le repopule depuis le build frontend
+(`FRONTEND_BUILD_DIR/static`). Tout test qui importe `open_webui.config`
+effaçait donc les fichiers de `src/open_webui/static/`, et `--check` s'arrêtait
+dessus ensuite ; les tests concernés pointent désormais `STATIC_DIR` vers leur
+répertoire temporaire. Si `--check` signale des fichiers manquants dans
+`static/`, relancer simplement `bash scripts/apply_patches.sh`.

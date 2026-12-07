@@ -1,5 +1,5 @@
 diff --git a/tools/builtin.py b/tools/builtin.py
-index d529c0e..657e549 100644
+index d529c0e..1ab21e9 100644
 --- a/tools/builtin.py
 +++ b/tools/builtin.py
 @@ -75,6 +75,14 @@ from open_webui.utils.access_control.files import has_access_to_note_files
@@ -17,26 +17,7 @@ index d529c0e..657e549 100644
  from open_webui.utils.notifications import notify_target
  from open_webui.utils.sanitize import sanitize_code
  from open_webui.utils.skill_files import SkillFile, SkillFileOperation, skill_content_page, skill_overview
-@@ -317,7 +325,17 @@ async def search_web(
-         )
-     except Exception as e:
-         log.exception(f'search_web error: {e}')
--        return JSONCodec.dumps({'error': str(e)})
-+        detail = str(e)
-+        try:
-+            import os as _os
-+            from open_webui.config import DATA_DIR as _DD
-+            _lp = _os.path.join(str(_DD), 'searxng.log')
-+            if _os.path.exists(_lp):
-+                with open(_lp, encoding='utf-8', errors='replace') as _f:
-+                    detail += '\n--- journal SearXNG ---\n' + _f.read()[-600:]
-+        except Exception:
-+            pass
-+        return JSONCodec.dumps({'error': detail})
- 
- 
- async def fetch_url(
-@@ -335,7 +353,26 @@ async def fetch_url(
+@@ -335,7 +343,26 @@ async def fetch_url(
          return JSONCodec.dumps({'error': 'Request context not available'})
  
      try:
@@ -64,7 +45,7 @@ index d529c0e..657e549 100644
  
          # Truncate if configured (WEB_FETCH_MAX_CONTENT_LENGTH)
          # Guard: content may be None if the web loader silently failed
-@@ -346,7 +383,17 @@ async def fetch_url(
+@@ -346,7 +373,17 @@ async def fetch_url(
          else:
              content = ''
  
@@ -83,7 +64,7 @@ index d529c0e..657e549 100644
      except Exception as e:
          log.warning(f'fetch_url error: {e}')
          return JSONCodec.dumps({'error': str(e)})
-@@ -748,6 +795,7 @@ async def ask_user(
+@@ -748,6 +785,7 @@ async def ask_user(
  
  async def execute_code(
      code: str,
@@ -91,7 +72,7 @@ index d529c0e..657e549 100644
      __request__: Request = None,
      __user__: dict = None,
      __event_emitter__: callable = None,
-@@ -773,6 +821,16 @@ async def execute_code(
+@@ -773,6 +811,16 @@ async def execute_code(
          # Sanitize code (strips ANSI codes and markdown fences)
          code = sanitize_code(code)
  
@@ -108,7 +89,7 @@ index d529c0e..657e549 100644
          # Import blocked modules from config (same as middleware)
          from open_webui.config import CODE_INTERPRETER_BLOCKED_MODULES
  
-@@ -802,6 +860,7 @@ async def execute_code(
+@@ -802,6 +850,7 @@ async def execute_code(
              code = blocking_code + '\n' + code
  
          engine = await Config.get('code_interpreter.engine', 'pyodide')
@@ -116,7 +97,7 @@ index d529c0e..657e549 100644
          if engine == 'pyodide':
              # Execute via frontend pyodide using bidirectional event call
              if __event_call__ is None:
-@@ -809,17 +868,33 @@ async def execute_code(
+@@ -809,17 +858,33 @@ async def execute_code(
                      {'error': 'Event call not available. WebSocket connection required for pyodide execution.'}
                  )
  
@@ -153,7 +134,7 @@ index d529c0e..657e549 100644
  
              # Parse the output - pyodide returns dict with stdout, stderr, result
              if isinstance(output, dict):
-@@ -857,6 +932,12 @@ async def execute_code(
+@@ -857,6 +922,12 @@ async def execute_code(
          else:
              return JSONCodec.dumps({'error': f'Unknown code interpreter engine: {engine}'})
  
@@ -166,7 +147,7 @@ index d529c0e..657e549 100644
          # Handle image outputs (base64 encoded) - replace with uploaded URLs
          # Get actual user object for image upload (upload_image requires user.id attribute)
          if __user__ and __user__.get('id'):
-@@ -895,16 +976,29 @@ async def execute_code(
+@@ -895,16 +966,29 @@ async def execute_code(
                              result_lines[idx] = f'![Output Image]({image_url})'
                  result = '\n'.join(result_lines)
  
@@ -197,7 +178,7 @@ index d529c0e..657e549 100644
          return JSONCodec.dumps({'error': str(e)})
  
  
-@@ -1419,6 +1513,11 @@ async def write_note(
+@@ -1419,6 +1503,11 @@ async def write_note(
  
          user_id = __user__.get('id')
  
@@ -209,7 +190,7 @@ index d529c0e..657e549 100644
          form = NoteForm(
              title=title,
              data={'content': {'md': content}},
-@@ -1433,6 +1532,17 @@ async def write_note(
+@@ -1433,6 +1522,17 @@ async def write_note(
          if not new_note:
              return JSONCodec.dumps({'error': 'Failed to create note'})
  
@@ -227,7 +208,7 @@ index d529c0e..657e549 100644
          return JSONCodec.dumps(
              {
                  'status': 'success',
-@@ -1512,6 +1622,15 @@ async def replace_note_content(
+@@ -1512,6 +1612,15 @@ async def replace_note_content(
          current_content = page['content'].get('md') or ''
          applied_operation_count = 0
          range_operations = []
@@ -243,7 +224,7 @@ index d529c0e..657e549 100644
          if operations is not None:
              if not isinstance(operations, list) or len(operations) == 0:
                  return JSONCodec.dumps({'error': 'operations must be a non-empty list', 'code': 'invalid_operations'})
-@@ -2440,6 +2559,27 @@ async def search_knowledge_bases(
+@@ -2440,6 +2549,27 @@ async def search_knowledge_bases(
                  }
              )
  
@@ -271,7 +252,7 @@ index d529c0e..657e549 100644
          return JSONCodec.dumps(knowledge_bases, ensure_ascii=False)
      except Exception as e:
          log.exception(f'search_knowledge_bases error: {e}')
-@@ -2521,10 +2661,15 @@ async def search_knowledge_files(
+@@ -2521,10 +2651,15 @@ async def search_knowledge_files(
                  ):
                      continue
  
@@ -288,7 +269,7 @@ index d529c0e..657e549 100644
                      skip=0,
                      limit=count + skip,
                  )
-@@ -2578,7 +2723,7 @@ async def search_knowledge_files(
+@@ -2578,7 +2713,7 @@ async def search_knowledge_files(
              result = await Knowledges.search_files_by_id(
                  knowledge_id=knowledge_id,
                  user_id=user_id,
@@ -297,7 +278,7 @@ index d529c0e..657e549 100644
                  skip=skip,
                  limit=count,
              )
-@@ -2586,6 +2731,7 @@ async def search_knowledge_files(
+@@ -2586,6 +2721,7 @@ async def search_knowledge_files(
              result = await Knowledges.search_knowledge_files(
                  filter={
                      'query': query,
@@ -305,7 +286,7 @@ index d529c0e..657e549 100644
                      'user_id': user_id,
                      'group_ids': user_group_ids,
                  },
-@@ -3332,6 +3478,21 @@ async def display_file(
+@@ -3332,6 +3468,21 @@ async def display_file(
      try:
          from open_webui.models.files import Files
  
@@ -327,7 +308,7 @@ index d529c0e..657e549 100644
          if '/' not in path:
              path = f'/api/v1/files/{path}/content'
          parts = path.split('/')
-@@ -3342,6 +3503,14 @@ async def display_file(
+@@ -3342,6 +3493,14 @@ async def display_file(
  
          file = await Files.get_file_by_id(parts[4])
          if not file:
@@ -342,7 +323,7 @@ index d529c0e..657e549 100644
              return JSONCodec.dumps({'error': 'File not found', 'exists': False})
  
          if not await _has_read_access_to_file(file, __user__, __model_knowledge__):
-@@ -3782,6 +3951,22 @@ async def query_knowledge_bases(
+@@ -3782,6 +3941,22 @@ async def query_knowledge_bases(
  
              accessible_ids = [kb.id for kb in accessible_knowledge_bases.items]
  
@@ -365,7 +346,7 @@ index d529c0e..657e549 100644
              search_results = await ASYNC_VECTOR_DB_CLIENT.search(
                  collection_name=KNOWLEDGE_BASES_COLLECTION,
                  vectors=[query_embedding],
-@@ -3825,6 +4010,27 @@ async def query_knowledge_bases(
+@@ -3825,6 +4000,27 @@ async def query_knowledge_bases(
                      }
                  )
  
@@ -393,7 +374,7 @@ index d529c0e..657e549 100644
          return JSONCodec.dumps(matching_knowledge_bases, ensure_ascii=False)
  
      except Exception as e:
-@@ -4064,8 +4270,9 @@ async def create_tool(
+@@ -4064,8 +4260,9 @@ async def create_tool(
      """Create a private Python tool in the workspace.
      Source must define a Tools class with public methods, type hints, and descriptive docstrings.
      Use Valves or UserValves for credentials; do not embed secrets. Saving executes the Python module on the server.
@@ -404,7 +385,7 @@ index d529c0e..657e549 100644
      :param name: Display name.
      :param description: Short description of what the tool does.
      :param content: Complete Python source, without Markdown fences.
-@@ -4465,7 +4672,10 @@ async def create_automation(
+@@ -4465,7 +4662,10 @@ async def create_automation(
          except ValueError as e:
              return JSONCodec.dumps({'error': str(e)})
  
@@ -415,7 +396,7 @@ index d529c0e..657e549 100644
              try:
                  await validate_rrule(rrule, tz=user.timezone)
              except ValueError as e:
-@@ -4580,6 +4790,9 @@ async def update_automation(
+@@ -4580,6 +4780,9 @@ async def update_automation(
          new_name = name if name is not None else automation.name
          new_prompt = prompt if prompt is not None else automation.data.get('prompt', '')
          new_model_id = model_id.strip() if model_id and model_id.strip() else automation.data.get('model_id', '')
@@ -425,7 +406,7 @@ index d529c0e..657e549 100644
          new_rrule = rrule if rrule is not None else automation.data.get('rrule', '')
          if folder_id is None:
              new_folder_id = None
-@@ -5105,7 +5318,9 @@ async def update_calendar_event(
+@@ -5105,7 +5308,9 @@ async def update_calendar_event(
  ) -> str:
      """
      Update an existing calendar event. Only provided fields are changed;

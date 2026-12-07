@@ -79,13 +79,18 @@ for pur in ('aiohappyeyeballs-2.7.1', 'aiosignal-1.4.0', 'attrs-26.1.0', 'idna-3
     assert (PROJ / 'wheels' / f'{pur}-py3-none-any.whl').exists(), pur
 print('OK  wheels : 5 natifs Android + 4 purs, tags et suffixes conformes')
 
-# 5. Version de livraison : prerelease v0.0.83_beta (P200), la stable 0.0.82
-#    reste la dernière release « Latest ».
+# 5. Version de livraison : source unique = fichier VERSION (P203). La
+#    version n'est plus écrite en dur dans build.gradle ni dans android_fm.py.
+version = (PROJ / 'VERSION').read_text(encoding='utf-8').strip()
 gradle = (PROJ / 'app/build.gradle').read_text(encoding='utf-8')
-assert "versionName '0.0.83_beta'" in gradle, 'versionName pas en v0.0.83_beta'
-fm = (PROJ / 'patches/backend/02-android_fm.py.patch').read_text()
-assert '_FM_VERSION = "0.0.83_beta"' in fm
-assert 'P101 version=0.0.83_beta' in fm
-print('OK  version : v0.0.83_beta dans build.gradle et /fm')
+assert 'file("${rootDir}/VERSION")' in gradle, 'versionName ne lit plus le fichier VERSION'
+gen = (PROJ / 'src/open_webui/_android_version.py').read_text(encoding='utf-8')
+assert f'VERSION = "{version}"' in gen, 'module de version non aligné sur VERSION'
+fm = (PROJ / 'patches/complements/open_webui/android_fm.py').read_text(encoding='utf-8')
+assert '_version_livraison()' in fm, 'pied de page /fm sans lecture de la version'
+assert version not in fm, 'la version est encore écrite en dur dans android_fm.py'
+build = (PROJ / 'scripts/build.sh').read_text(encoding='utf-8')
+assert '"$PROJ/VERSION"' in build, 'build.sh ne lit plus le fichier VERSION'
+print(f'OK  version : source unique VERSION = {version}')
 
 print('\nTous les cas R165 sont valides.')

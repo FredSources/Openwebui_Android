@@ -10,6 +10,7 @@ Contrôles :
 """
 import io
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -17,6 +18,11 @@ from pathlib import Path
 PROJ = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="p151-", dir="/tmp/opencode"))
 os.environ.update(
+    # comme android_main._prepare_env (P203) : base vectorielle locale
+    VECTOR_DB="local",
+    # piège amont : open_webui.config vide STATIC_DIR à l’import et le
+    # repopule depuis le build frontend — l’isoler protège src/open_webui/static.
+    STATIC_DIR=str(TMP / "static"),
     WEBUI_SECRET_KEY="test-local-p151",
     HOME=str(TMP),
     DATA_DIR=str(TMP),
@@ -29,16 +35,36 @@ sys.path = [str(PROJ / "src")] + [
 
 print("=== P151 — extraction sans service local ===")
 
-# 1. Défauts neutralisés dans la configuration générée.
+# 1. P203 — plus de patch de valeurs par défaut : les défauts sont posés par
+#    l'environnement dans android_main.py et l'amont reste intact.
 cfg = (PROJ / "src/open_webui/config.py").read_text(encoding="utf-8")
-for attendu in (
-    "MINERU_API_MODE = os.getenv('MINERU_API_MODE', 'cloud')",
-    "MINERU_API_URL = os.getenv('MINERU_API_URL', '')",
-    "TIKA_SERVER_URL = os.getenv('TIKA_SERVER_URL', '')",
-    "DOCLING_SERVER_URL = os.getenv('DOCLING_SERVER_URL', '')",
-):
-    assert attendu in cfg, attendu
-    print(f"OK  défaut neutralisé : {attendu.split(' = ')[0]}")
+pristine = (PROJ / "vendor/open-webui/backend/open_webui/config.py").read_text(
+    encoding="utf-8")
+assert "MINERU_API_MODE = os.getenv('MINERU_API_MODE', 'local')" in pristine, \
+    "le défaut amont n'est pas celui attendu"
+assert "MINERU_API_MODE = os.getenv('MINERU_API_MODE', 'local')" in cfg, \
+    "config.py a été modifié alors que l'environnement suffit (patch 34 ?)"
+amain = (PROJ / "app/src/main/python/android_main.py").read_text(encoding="utf-8")
+for cle, valeur in (("MINERU_API_MODE", '"cloud"'), ("MINERU_API_URL", '""'),
+                    ("TIKA_SERVER_URL", '""'), ("DOCLING_SERVER_URL", '""')):
+    attendu = f'os.environ.setdefault("{cle}", {valeur})'
+    assert attendu in amain, attendu
+    print(f"OK  défaut neutralisé par environnement : {cle}")
+
+# Comportement : avec ces valeurs en environnement, la configuration lue par
+# Open WebUI (config.py amont, inchangé) est bien neutralisée.
+env = dict(os.environ)
+env.update(MINERU_API_MODE="cloud", MINERU_API_URL="",
+           TIKA_SERVER_URL="", DOCLING_SERVER_URL="")
+env["PYTHONPATH"] = str(PROJ / "src")
+code = ("import open_webui.config as c;"
+        "print(repr((c.MINERU_API_MODE, c.MINERU_API_URL, "
+        "c.TIKA_SERVER_URL, c.DOCLING_SERVER_URL)))")
+res = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                     text=True, env=env, cwd=str(PROJ))
+assert res.returncode == 0, res.stderr[-2000:]
+assert "('cloud', '', '', '')" in res.stdout, res.stdout
+print("OK  la configuration amont lit bien ces valeurs (aucun service local)")
 
 # 2. Patch frontend appliqué au source Svelte (CI recompile ce source).
 svelte = (PROJ / "vendor/open-webui/src/lib/components/admin/Settings/Documents.svelte").read_text(

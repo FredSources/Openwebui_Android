@@ -1,5 +1,5 @@
 diff --git a/lib/components/chat/MessageInput/CallOverlay.svelte b/lib/components/chat/MessageInput/CallOverlay.svelte
-index f6cdfd1..88676dd 100644
+index 4fb680b31..047799c57 100644
 --- a/lib/components/chat/MessageInput/CallOverlay.svelte
 +++ b/lib/components/chat/MessageInput/CallOverlay.svelte
 @@ -248,31 +248,61 @@

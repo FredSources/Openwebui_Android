@@ -1,6 +1,8 @@
+diff --git a/app.html b/app.html
+index bd7f250cf..1cfe5ff3b 100644
 --- a/app.html
 +++ b/app.html
-@@ -209,7 +209,10 @@
+@@ -233,7 +233,10 @@
  				Footer content
  			</span> -->
  		</div>

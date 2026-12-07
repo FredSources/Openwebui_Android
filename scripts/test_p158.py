@@ -1,63 +1,87 @@
-"""Validation locale P158 : `embedded-searxng` dans le menu « Moteur de recherche web ».
+"""Validation locale P158 : recherche web SearXNG embarquée (moteur amont).
 
-Usage : /opt/opencode-venv/bin/python3 scripts/test_p158.py
+Usage : .venv313/bin/python3 scripts/test_p158.py
 
-Le correctif P10 (liste des moteurs du dropdown) avait été appliqué autrefois
-sur les chunks JS précompilés. Depuis que la CI recompile le frontend depuis
-les sources Svelte, l'option a disparu : ce test vérifie que le patch source
-`09-WebSearch.svelte.patch` l'ajoute bien à `webSearchEngines`, que le backend
-sait traiter la valeur et qu'aucun nouveau libellé n'est inventé.
+P10 puis P158 ajoutaient un moteur « embedded-searxng » au dropdown du frontend
+(patch du composant WebSearch) et l'alias correspondant dans le backend. P203 :
+ce moteur inventé disparaît — le moteur amont « searxng » suffit, réglé sur
+l'instance locale embarquée par `android_main.py` (défaut d'environnement +
+migration des valeurs déjà enregistrées, l'ancienne typo « embeded » comprise).
+Aucun patch frontend ni alias backend n'est nécessaire ; la fonctionnalité
+recherche reste inchangée (instance locale, aucun réglage requis).
 """
-import shutil
-import subprocess
+import os
+import sqlite3
+import sys
 import tempfile
 from pathlib import Path
 
 PROJ = Path(__file__).resolve().parents[1]
-SUB = PROJ / 'vendor/open-webui'
-PATCH = PROJ / 'patches/frontend/09-WebSearch.svelte.patch'
-CIBLE = 'src/lib/components/admin/Settings/WebSearch.svelte'
+print('=== P158 — moteur SearXNG amont, réglé par l’environnement ===')
 
-print('=== P158 — embedded-searxng dans le dropdown web search ===')
-assert PATCH.exists(), f'patch absent : {PATCH}'
-contenu_patch = PATCH.read_text(encoding='utf-8')
-assert '+		\'embedded-searxng\',' in contenu_patch, 'option absente du patch'
-assert contenu_patch.count("'embedded-searxng'") == 1, 'option dupliquée dans le patch'
-assert 'a/lib/components/admin/Settings/WebSearch.svelte' in contenu_patch
-print('OK  patch source présent, une seule occurrence de embedded-searxng')
-
-pristine = subprocess.run(['git', '-C', str(SUB), 'show', f'HEAD:{CIBLE}'],
-                          capture_output=True, text=True, check=True).stdout
-assert "'embedded-searxng'" not in pristine, "l'amont contient déjà l'option"
-
-with tempfile.TemporaryDirectory(dir='/tmp/opencode', prefix='p158-') as tmp:
-    racine = Path(tmp) / 'src'
-    destination = racine / Path(CIBLE).relative_to('src')
-    destination.parent.mkdir(parents=True)
-    destination.write_text(pristine, encoding='utf-8')
-    appli = subprocess.run(['patch', '-p1', '--forward'], cwd=racine,
-                           input=contenu_patch, capture_output=True, text=True)
-    assert appli.returncode == 0, appli.stdout + appli.stderr
-    modifie = destination.read_text(encoding='utf-8')
-
-liste = modifie.split('let webSearchEngines = [', 1)[1].split('];', 1)[0]
-options = [l.strip().strip("',") for l in liste.splitlines() if l.strip()]
-assert options.count('embedded-searxng') == 1
-assert options[options.index('searxng') + 1] == 'embedded-searxng', \
-    "l'option doit être voisine de searxng"
-assert len(options) == len(set(options)), 'liste du dropdown avec doublons'
-assert 'searngx_local' not in modifie, 'libellé inexistant inventé'
-print('OK  dropdown : embedded-searxng ajouté une fois, juste après searxng')
-
+# 1. Plus de patch frontend dédié, plus d'alias backend.
+assert not (PROJ / 'patches/frontend/09-WebSearch.svelte.patch').exists(), \
+    'patch 09-WebSearch.svelte encore présent'
+web = (PROJ / 'vendor/open-webui/src/lib/components/admin/Settings/WebSearch.svelte'
+       ).read_text(encoding='utf-8')
+assert 'embedded-searxng' not in web, 'le composant amont porte encore le moteur inventé'
+assert "'searxng'" in web, 'le moteur amont searxng a disparu du dropdown'
 retrieval = (PROJ / 'src/open_webui/routers/retrieval.py').read_text(encoding='utf-8')
-assert "engine in ('embedded-searxng', 'embeded-searxng')" in retrieval
-android = (PROJ / 'app/src/main/python/android_main.py').read_text(encoding='utf-8')
-assert '"embedded-searxng"' in android
-print('OK  backend et android_main.py connaissent déjà la valeur')
+assert 'embedded-searxng' not in retrieval and 'embeded-searxng' not in retrieval, \
+    'alias backend encore présent'
+assert "elif engine == 'searxng':" in retrieval, 'branche searxng amont disparue'
+print('OK  aucun alias : le moteur amont « searxng » est utilisé tel quel')
 
-garde = (PROJ / 'scripts/check_apk.py').read_text(encoding='utf-8')
-assert 'embedded-searxng' in garde and 'js_immuable' in garde, \
-    'garde-fou APK absent'
-print('OK  garde-fou APK : marqueur embedded-searxng contrôlé dans le frontend')
+# 2. android_main.py règle l'instance locale et migre les anciennes valeurs.
+android = (PROJ / 'app/src/main/python/android_main.py').read_text(encoding='utf-8')
+assert 'os.environ.setdefault("WEB_SEARCH_ENGINE", "searxng")' in android
+assert 'os.environ.setdefault("SEARXNG_QUERY_URL", "http://127.0.0.1:8888/search?q=<query>")' in android
+assert 'also_replace=("embedded-searxng", "embeded-searxng")' in android
+print('OK  android_main : défaut searxng + URL locale + migration des anciennes valeurs')
+
+# 3. Comportement : la migration réécrit une base ancienne (typo comprise) et
+#    laisse intacte une URL choisie par l'utilisateur.
+sys.path = [str(PROJ / 'app/src/main/python')] + [
+    p for p in sys.path if p not in ('', str(PROJ))]
+import android_main as am  # noqa: E402
+
+URL_LOCALE = "http://127.0.0.1:8888/search?q=<query>"
+with tempfile.TemporaryDirectory(dir='/tmp/opencode', prefix='p158-') as tmp:
+    base = Path(tmp)
+    con = sqlite3.connect(base / 'webui.db')
+    con.execute('CREATE TABLE config (key TEXT, value TEXT, updated_at INTEGER)')
+    for cle, valeur in (('web.search.engine', '"embedded-searxng"'),
+                        ('web.search.searxng_query_url', '""')):
+        con.execute('INSERT INTO config (key, value, updated_at) VALUES (?, ?, 0)',
+                    (cle, valeur))
+    con.commit()
+    con.close()
+
+    am._force_config_value(base, 'web.search.engine', 'searxng',
+                           also_replace=('embedded-searxng', 'embeded-searxng'))
+    am._force_config_value(base, 'web.search.searxng_query_url', URL_LOCALE)
+
+    con = sqlite3.connect(base / 'webui.db')
+    moteur = con.execute("SELECT value FROM config WHERE key='web.search.engine'").fetchone()[0]
+    url = con.execute(
+        "SELECT value FROM config WHERE key='web.search.searxng_query_url'").fetchone()[0]
+    con.close()
+    assert moteur == '"searxng"', moteur
+    assert url == f'"{URL_LOCALE}"', url
+    print('OK  migration : embedded-searxng -> searxng, URL locale remplie')
+
+    # Une URL choisie à la main n'est jamais écrasée.
+    con = sqlite3.connect(base / 'webui.db')
+    con.execute("UPDATE config SET value='\"http://searxng-distant.example:8888/search?q=<query>\"' "
+                "WHERE key='web.search.searxng_query_url'")
+    con.commit()
+    con.close()
+    am._force_config_value(base, 'web.search.searxng_query_url', URL_LOCALE)
+    con = sqlite3.connect(base / 'webui.db')
+    url = con.execute(
+        "SELECT value FROM config WHERE key='web.search.searxng_query_url'").fetchone()[0]
+    con.close()
+    assert 'searxng-distant.example' in url, 'l’URL choisie par l’utilisateur a été écrasée'
+    print('OK  l’URL choisie par l’utilisateur est préservée')
 
 print('\nTous les cas P158 sont valides.')

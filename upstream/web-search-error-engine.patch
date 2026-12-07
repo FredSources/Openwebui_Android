@@ -1,0 +1,15 @@
+diff --git a/backend/open_webui/routers/retrieval.py b/routers/retrieval.py
+index b6430fb..78e9444 100644
+--- a/backend/open_webui/routers/retrieval.py
++++ b/backend/open_webui/routers/retrieval.py
+@@ -2637,7 +2637,9 @@ async def search_web(
+         else:
+             raise Exception('No LINKUP_API_KEY found in environment variables')
+     else:
+-        raise Exception('No search engine API key found in environment variables')
++        raise Exception(
++            f'No search engine API key found in environment variables (moteur configure : {engine!r})'
++        )
+ 
+ 
+ @router.post('/process/web/search')

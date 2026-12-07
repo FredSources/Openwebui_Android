@@ -35,6 +35,11 @@ key = DATA / 'open-terminal-api.key'
 key.write_text('p167-key', encoding='utf-8')
 key.chmod(0o600)
 os.environ.update(
+    # comme android_main._prepare_env (P203) : base vectorielle locale
+    VECTOR_DB="local",
+    # piège amont : open_webui.config vide STATIC_DIR à l’import et le
+    # repopule depuis le build frontend — l’isoler protège src/open_webui/static.
+    STATIC_DIR=str(TMP / "static"),
     WEBUI_SECRET_KEY='test-local-p167', HOME=str(HOME),
     DATA_DIR=str(DATA), UPLOAD_DIR=str(TMP / 'uploads'),
     TMPDIR=str(TMP / 'tmp'), DATABASE_URL=f"sqlite:///{TMP}/db.sqlite3",

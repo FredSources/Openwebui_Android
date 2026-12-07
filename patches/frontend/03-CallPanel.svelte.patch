@@ -1,5 +1,5 @@
 diff --git a/lib/components/chat/MessageInput/CallPanel.svelte b/lib/components/chat/MessageInput/CallPanel.svelte
-index d9a0224..7aad481 100644
+index d9a02246d..7aad4818a 100644
 --- a/lib/components/chat/MessageInput/CallPanel.svelte
 +++ b/lib/components/chat/MessageInput/CallPanel.svelte
 @@ -25,12 +25,19 @@

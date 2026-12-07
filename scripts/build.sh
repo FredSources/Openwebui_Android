@@ -52,7 +52,7 @@ GRADLE="$PROJ/tools/gradle/gradle-8.10.2/bin/gradle"
 
 # 5. Copie vers dist/ avec nom explicite : OpenWebUI_Android-<versionName>-<variante>.apk
 mkdir -p "$PROJ/dist"
-VNAME=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" "$PROJ/app/build.gradle" | head -1)
+VNAME=$(tr -d ' \t\r\n' < "$PROJ/VERSION")   # source unique (P203)
 find "$PROJ/app/build/outputs/apk" -name '*.apk' | while read -r f; do
   variant=$(basename "$f" .apk)
   variant=${variant#app-}

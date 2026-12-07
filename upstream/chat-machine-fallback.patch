@@ -1,0 +1,54 @@
+diff --git a/src/lib/components/chat/Chat.svelte b/lib/components/chat/Chat.svelte
+index 6c7f4ca3b..92c0ecb34 100644
+--- a/src/lib/components/chat/Chat.svelte
++++ b/src/lib/components/chat/Chat.svelte
+@@ -1316,6 +1316,15 @@
+ 		selectedMachineId.set(null);
+ 	}
+ 
++	// A machine that left the configuration is no longer a valid selection: drop it
++	// and fall back to the code interpreter (Pyodide) instead of sending an obsolete
++	// machine_id (the backend would answer 503 « Machine not found »).
++	$: if ($machines && $selectedMachineId && !isMachineAvailable($selectedMachineId)) {
++		selectedMachineId.set(null);
++		codeInterpreterEnabled = true;
++		void setDefaults(true);
++	}
++
+ 	let lastMachineSkillSelector: string | null = null;
+ 
+ 	let appliedFolderDefaults: FolderDetails['data'] = null;
+@@ -1529,7 +1538,9 @@
+ 					isMachineAvailable(machineId) &&
+ 					currentModels.every((model) => metaMachineIdOf(model.info?.meta) === machineId)
+ 						? machineId
+-						: $selectedMachineId
++						: isMachineAvailable($selectedMachineId) || $machines === null
++							? $selectedMachineId
++							: null
+ 			};
+ 
+ 			if (preserveSelections) {
+@@ -1543,7 +1554,7 @@
+ 					codeInterpreterEnabled,
+ 					selectedImageModelId,
+ 					selectedVideoModelId,
+-					machineId: $selectedMachineId
++					machineId: isMachineAvailable($selectedMachineId) ? $selectedMachineId : null
+ 				};
+ 				if (!modelDefaults) {
+ 					modelDefaults = structuredClone(defaults);
+@@ -5392,7 +5403,12 @@
+ 						: $config?.features?.enable_tools
+ 				),
+ 				skill_ids: skillIds.length > 0 ? skillIds : undefined,
+-				machine_id: machineEnabled && requestMachineId ? requestMachineId : null,
++				machine_id:
++					machineEnabled &&
++					requestMachineId &&
++					($machines === null || isMachineAvailable(requestMachineId))
++						? requestMachineId
++						: null,
+ 				machine_cwd: !_chatId ? requestMachineCwd : undefined,
+ 				features: getFeatures(),
+ 				variables: {

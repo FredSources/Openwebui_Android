@@ -83,7 +83,7 @@ print('OK  rootfs absent toléré')
 
 # /fm : la page Service expose la configuration Open WebUI et la clé à la
 # demande, sans jamais écrire le secret dans le HTML rendu.
-patch10 = (PROJ / 'patches/backend/10-android_fm-ot-config.patch').read_text(
+patch10 = (PROJ / 'patches/complements/open_webui/android_fm.py').read_text(
     encoding='utf-8')
 assert "@app.get('/fm/ot/key')" in patch10, 'route de consultation absente'
 assert "id=\"ot-key\"" in patch10 and 'ot-key-show' in patch10

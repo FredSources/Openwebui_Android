@@ -2597,8 +2597,9 @@ autres projets embarqués (Open Terminal, proot-distro, SearXNG).
 de collision amont, patchs backend sans fuzz, correctifs `upstream/`
 applicables, version en source unique, défauts par environnement.
 `scripts/run_static_tests.sh` lance ces garde-fous dans la CI dès la
-reconstruction des sources, avant le build (`test_p202` compris) ; la suite
-complète (38 tests) reste locale avec `.venv313/bin/python3`.
+reconstruction des sources, avant le build (`test_p202` et `test_p204`
+compris) ; la suite complète (39 tests) reste locale avec
+`.venv313/bin/python3`.
 
 Piège amont découvert pendant l'audit : à l'import, `open_webui.config`
 *vide* `STATIC_DIR` puis le repopule depuis le build frontend
@@ -2607,3 +2608,43 @@ effaçait donc les fichiers de `src/open_webui/static/`, et `--check` s'arrêtai
 dessus ensuite ; les tests concernés pointent désormais `STATIC_DIR` vers leur
 répertoire temporaire. Si `--check` signale des fichiers manquants dans
 `static/`, relancer simplement `bash scripts/apply_patches.sh`.
+
+= P204 — le redimensionnement du terminal n'est pas un outil du modèle
+
+Signalement du 2026-12-07 : dans une conversation, l'outil
+`resize_user_terminal` apparaît puis échoue avec
+`404 No connected user shell` — aucun shell utilisateur connecté.
+
+== Cause
+
+Open WebUI construit les outils d'une machine à partir de son schéma OpenAPI
+(`/openapi.json`). La route `POST /api/terminals/user/resize`, ajoutée par le
+patch Android pour l'iframe `/fm` (« Shell root »), y figurait donc comme
+opération `resize_user_terminal` et devenait un outil proposé au modèle. Or un
+modèle n'a aucune raison de redimensionner un terminal : la taille vient du
+`FitAddon` d'xterm.js. Quand le modèle l'appelait sans terminal de chat ouvert,
+Open Terminal répondait légitimement 404 (aucune session pour ce couple
+utilisateur/conversation) — mais l'échec s'affichait dans la conversation.
+
+Les deux outils réellement destinés au modèle — `read_user_terminal` et
+`send_user_terminal_input` — sont, eux, filtrés par disponibilité à la
+construction de la liste d'outils (`filter_user_terminal_tools`).
+
+== Correctif
+
+La route reste servie (iframe `/fm`, appel direct de l'app) mais est masquée du
+schéma : `include_in_schema=False` dans
+`patches/open-terminal/02-android-proot-main.patch`. Elle disparaît donc des
+outils de la machine, sans changement du comportement du terminal. Lecture et
+saisie restent exposées : si l'utilisateur ouvre le terminal natif d'Open WebUI
+dans une conversation, le modèle peut toujours lire le shell et y écrire.
+
+== Contrôles
+
+- `scripts/test_p204.py` (suite rapide, sans dépendance) : le patch et la source
+  générée masquent `resize`, les deux outils du modèle restent exposés, la
+  documentation et le journal sont à jour.
+- `scripts/test_p178.py` (serveur réel) : `/openapi.json` ne contient plus
+  `/api/terminals/user/resize`, contient toujours `output` et `input`, et la
+  route masquée répond encore `200` sur une session vivante.
+

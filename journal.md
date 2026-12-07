@@ -8242,3 +8242,24 @@ sortie 0). Vérifiés ici en exécution complète (machine arm64) : verts.
   `…-release.apk` (262 Mo) ; `check_apk.py` a validé l'APK en CI (version
   `0.0.83_beta_ef4f93e` = fichier `VERSION`, patchs et contrôles OK).
 - `v0.0.82` et `v0.0.83_beta` intactes.
+
+## 2026-12-07 — P204 : `resize_user_terminal` retiré des outils du modèle
+
+Signalement : dans une conversation, l'outil `resize_user_terminal` échoue en
+`404 No connected user shell`. Cause : Open WebUI construit les outils d'une
+machine à partir de son schéma OpenAPI ; notre route interne
+`POST /api/terminals/user/resize` (ajoutée pour l'iframe `/fm`) y figurait donc
+comme outil. Un modèle n'a rien à redimensionner (la taille vient du `FitAddon`
+d'xterm.js), et sans terminal de chat ouvert la route répond 404 — à raison.
+
+Correctif : `include_in_schema=False` sur la route, dans
+`patches/open-terminal/02-android-proot-main.patch` (régénération de
+`src/open_terminal/main.py`). La route reste servie à l'iframe et à l'app ;
+`read_user_terminal` et `send_user_terminal_input` restent exposés (filtrés par
+disponibilité à la construction de la liste d'outils), donc le terminal natif
+d'Open WebUI garde ses outils de lecture/saisie.
+
+Contrôles : nouveau `scripts/test_p204.py` (statique, ajouté à
+`run_static_tests.sh` — la CI le joue) et `scripts/test_p178.py` étendu
+(`/openapi.json` sans l'opération, avec `output`/`input`, route masquée toujours
+`200` sur session vivante). Suite complète : 39 tests.

@@ -782,3 +782,5 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] Prerelease vérifiée : `isPrerelease=true`, jamais « Latest » (`v0.0.82`
       reste Latest), notes avec diff `v0.0.83_beta..v0.0.83_beta_ef4f93e`,
       2 assets, `v0.0.82` et `v0.0.83_beta` intactes
+- [x] P204 — `resize_user_terminal` hors des outils du modèle
+      (`include_in_schema=False`), tests P204/P178, doc et `--check`

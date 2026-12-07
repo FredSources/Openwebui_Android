@@ -74,11 +74,15 @@
                  process = subprocess.Popen(
                      shell_cmd,
                      stdin=slave_fd,
-@@ -2448,6 +2484,31 @@
+@@ -2448,6 +2484,35 @@
          return {"status": "ok"}
  
  
-+    @app.post("/api/terminals/user/resize", operation_id="resize_user_terminal", dependencies=[Depends(verify_api_key)])
++    # P204 — opération interne au client (xterm.js/iframe /fm uniquement) :
++    # masquée du schéma OpenAPI, sinon Open WebUI l'expose au modèle comme
++    # outil « resize_user_terminal » et celui-ci échoue en 404 « No connected
++    # user shell » quand aucun terminal de chat n'est ouvert.
++    @app.post("/api/terminals/user/resize", operation_id="resize_user_terminal", dependencies=[Depends(verify_api_key)], include_in_schema=False)
 +    async def resize_user_terminal(request: Request, body: dict):
 +        """P162 — resize the active user shell from the xterm.js FitAddon."""
 +        session = _user_terminal(request)

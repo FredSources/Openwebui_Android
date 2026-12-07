@@ -111,6 +111,18 @@ for _ in range(100):
     time.sleep(0.1)
 assert serveur.started, 'serveur de test 8090 non démarré'
 
+# P204 — le redimensionnement est une opération du client xterm.js, pas un
+# outil du modèle : masqué du schéma OpenAPI (sinon le modèle l'appelle et
+# reçoit 404 « No connected user shell » quand aucun terminal de chat est
+# ouvert). Lecture et saisie restent, elles, des outils légitimes.
+with urllib.request.urlopen(f'http://127.0.0.1:{PORT}/openapi.json', timeout=20) as rep:
+    schema = json.loads(rep.read().decode())
+chemins = schema.get('paths', {})
+assert '/api/terminals/user/resize' not in chemins, 'resize exposé au modèle'
+assert '/api/terminals/user/output' in chemins, 'lecture retirée du schéma'
+assert '/api/terminals/user/input' in chemins, 'saisie retirée du schéma'
+print('OK  resize absent du schéma OpenAPI, lecture/saisie conservées (P204)')
+
 
 def appeler(chemin, charge=None, methode='GET'):
     donnees = json.dumps(charge).encode() if charge is not None else None
@@ -138,6 +150,10 @@ try:
     assert session.get('backend') == 'pipe', session
     assert captures and '--kill-on-exit' in captures[0], captures
     print('OK  option transmise au proot du repli pipe')
+
+    taille = appeler('/api/terminals/user/resize', {'rows': 40, 'cols': 120}, 'POST')
+    assert taille.get('status') == 'ok' and taille.get('rows') == 40, taille
+    print('OK  route interne de redimensionnement toujours servie (P204)')
 
     appeler('/api/terminals/user/input', {'input': 'echo P178\n'}, 'POST')
     sortie = ''

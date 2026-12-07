@@ -8217,3 +8217,12 @@ avant de lancer les tests (aucune modification de test, aucun garde-fou
 affaibli). Le tag `v0.0.83_beta_ef4f93e` est donc supprimé puis recréé sur le
 commit corrigé (jamais `--tags`) — aucune release n'avait encore été publiée
 pour ce tag.
+
+### CI `47928365754` : 18/20 — deux tests exécutaient le proot arm64
+
+L'étape de tests progresse : `/tmp/opencode` créé, 18 tests verts. Restaient
+`test_p180` et `test_p181`, qui *exécutent* le binaire `proot` embarqué
+(arm64 Android) — le runner GitHub est x86_64 : « Exec format error ».
+Les deux tests jouent désormais leur partie statique partout et leur partie
+dynamique seulement là où le binaire s'exécute (message « IGNORÉ » explicite,
+sortie 0). Vérifiés ici en exécution complète (machine arm64) : verts.

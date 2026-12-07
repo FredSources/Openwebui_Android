@@ -55,6 +55,18 @@ journal = (PROJ / 'journal.md').read_text(encoding='utf-8')
 assert 'P181' in journal and 'PT_INTERP' in journal
 print('OK  garde-fou APK et journal P181 présents')
 
+# P203 : le proot embarqué est un binaire Android (arm64). La CI (x86_64) ne
+# peut pas l'exécuter — la partie dynamique ci-dessous n'est jouée que sur une
+# machine cible ; les contrôles statiques ci-dessus le sont partout.
+import subprocess  # noqa: E402
+try:
+    subprocess.run([str(PROJ / 'minidebian' / 'proot'), '--help'],
+                   capture_output=True, timeout=20)
+except OSError as _e:
+    print('IGNORÉ : proot arm64 non exécutable ici (%s) — partie dynamique non jouée'
+          % (_e.strerror or _e))
+    raise SystemExit(0)
+
 base = Path(tempfile.mkdtemp(prefix='p181-', dir='/tmp/opencode'))
 exec_home = base / 'files'
 mini = exec_home / 'minidebian'

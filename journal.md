@@ -8187,3 +8187,20 @@ http://100.64.0.2:11434`) remplacé par un nom d'hôte neutre
 (`http://ollama.lan:11434`), idem dans `test_p158` (`searxng-distant.example`) —
 règle « aucune adresse IP, même locale, dans le dépôt ». Contrôle : aucune IP
 privée dans les fichiers suivis ni dans les lignes ajoutées du diff.
+
+## 2026-12-07 — Livraison v0.0.83_beta_ef4f93e
+
+Demande : « version v0.0.83_beta_(id) ». L'identifiant retenu (choix
+utilisateur) est le SHA du commit de l'audit, `ef4f93e` — la version porte donc
+`0.0.83_beta_ef4f93e` : même base que `v0.0.83_beta` (déjà publiée le 2026-12-05,
+qu'on ne déplace pas), suffixe de traçabilité. Le tag est posé sur le commit de
+livraison (qui porte la mise à jour de `VERSION`) ; l'identifiant désigne
+explicement le code audité `ef4f93e`.
+
+- `VERSION` = `0.0.83_beta_ef4f93e` (source unique), `_android_version.py`
+  régénéré, pied de page `/fm`, trace P101 et contrôles `check_apk`/tests
+  suivent automatiquement ;
+- classification de release inchangée : `_beta` → prerelease, jamais « Latest »
+  (c'est `v0.0.82` qui reste « Latest ») ;
+- validations : tests p154/p158/p159/p200/p201/p202 verts avec la nouvelle
+  version, `apply_patches.sh --check` vert (reconstruction identique).

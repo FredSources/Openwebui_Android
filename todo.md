@@ -771,7 +771,12 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       `apply_patches.sh --check` vert + `gradle help` + PDF recompilés
 - [x] Piège amont corrigé : les tests importants `open_webui.config` vidaient
       `STATIC_DIR` — `STATIC_DIR` isolé dans les 11 tests concernés
-- [ ] Commit + push master (sans `--tags`)
+- [x] Commit + push master (sans `--tags`) — `ef4f93e` puis commit de livraison
 - [ ] PR amont : ouvrir les 10 pull requests de `upstream/` (compte GitHub)
 - [ ] À la prochaine montée amont : retirer de `patches/` les correctifs
       acceptés en amont
+- [x] Version `0.0.83_beta_ef4f93e` (id = SHA du commit audité, choix
+      utilisateur) posée dans `VERSION`, tests et `--check` verts
+- [ ] Tag annoté `v0.0.83_beta_ef4f93e`, push nommé, CI verte
+- [ ] Vérifier la prerelease (jamais « Latest »), notes avec diff depuis
+      `v0.0.83_beta`, assets et `v0.0.82` intacte

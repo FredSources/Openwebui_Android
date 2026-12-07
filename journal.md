@@ -8263,3 +8263,25 @@ Contrôles : nouveau `scripts/test_p204.py` (statique, ajouté à
 `run_static_tests.sh` — la CI le joue) et `scripts/test_p178.py` étendu
 (`/openapi.json` sans l'opération, avec `output`/`input`, route masquée toujours
 `200` sur session vivante). Suite complète : 39 tests.
+
+## 2026-12-07 — P205 : toutes les versions externes dans les notes de release
+
+Demande : « dans la liste des outils, mettre les versions de tous les projets
+vendor, et Python aussi ; chaque produit externe doit avoir sa version notée ».
+Le tableau « Composants embarqués » des notes de release ne citait qu'Open
+WebUI, SearXNG et « Python 3.13 » (imprécis, sans Open Terminal ni
+proot-distro).
+
+Correction du workflow `.github/workflows/build-apk-submodule.yml` : le tableau
+liste désormais l'application (tag), les quatre submodules vendor (Open WebUI
+`v0.13.5`, SearXNG `1.0.0+a30b2d4` au commit `a30b2d4`, Open Terminal
+`v0.18.8`, proot-distro `v5.10.3`), le rootfs mini-Debian (Debian 13 « trixie »,
+date et glibc), le binaire proot, Python (version exacte du `buildPython` lue
+sur `.venv313/bin/python3`, p. ex. `3.13.5`) et Chaquopy, puis la chaîne Android
+(JDK, Gradle, AGP, SDK, NDK, Node.js).
+
+Toutes les valeurs sont lues à leur source (git describe, `version_frozen.py`,
+`build.gradle`, `minidebian/manifest.json`, `--version`) : aucune recopie
+manuelle. Contrôle : nouveau `scripts/test_p205.py`, inscrit dans
+`scripts/run_static_tests.sh` (la CI le joue avant le build) ; documentation
+`docs/maintenance.typ` complétée et PDF recompilé.

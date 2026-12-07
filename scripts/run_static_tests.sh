@@ -7,7 +7,7 @@
 # version. Ils tournent donc dans la CI juste après `apply_patches.sh`, avant
 # le build — un patch cassé ou une version oubliée s'arrête là.
 #
-# La suite COMPLÈTE (39 tests, environ 13 min) exige en plus les dépendances
+# La suite COMPLÈTE (40 tests, environ 13 min) exige en plus les dépendances
 # d'Open WebUI (fastapi, sqlalchemy, PIL…) et parfois un serveur local ; elle
 # reste locale : `.venv313/bin/python3 scripts/test_*.py`.
 #
@@ -47,6 +47,7 @@ test_p200
 test_p201
 test_p202
 test_p204
+test_p205
 "
 
 echec=0

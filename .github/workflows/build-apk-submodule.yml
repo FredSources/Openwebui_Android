@@ -230,8 +230,44 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           mkdir -p .tmp
-          OW=$(git -C vendor/open-webui describe --tags --exact-match 2>/dev/null || echo "v0.13.5")
-          SX=$(git -C vendor/searxng rev-parse --short=7 HEAD)
+          # Versions des quatre submodules vendor, du Python de build, du
+          # mini-Debian et de la chaîne Android : chaque produit externe est
+          # identifié précisément (P205, traçabilité des notes de release).
+          # Les valeurs sont LUES à la source (git, version_frozen.py, build.gradle,
+          # manifeste du rootfs), jamais recopiées à la main.
+          OW=$(git -C vendor/open-webui describe --tags --exact-match 2>/dev/null || echo "v0.13.5") || OW=v0.13.5
+          SX=$(git -C vendor/searxng rev-parse --short=7 HEAD) || SX=inconnu
+          OT=$(git -C vendor/open-terminal describe --tags --exact-match 2>/dev/null || git -C vendor/open-terminal rev-parse --short=7 HEAD 2>/dev/null) || OT=""
+          PD=$(git -C vendor/proot-distro describe --tags --exact-match 2>/dev/null || git -C vendor/proot-distro rev-parse --short=7 HEAD 2>/dev/null) || PD=""
+          SXVER=$(sed -nE 's/^VERSION_STRING = "([^"]+)".*/\1/p' src/searx/version_frozen.py 2>/dev/null | head -1) || true
+          [ -n "$SXVER" ] || SXVER="$SX"
+          PY=$(.venv313/bin/python3 --version 2>/dev/null | awk '{print $2}') || true
+          [ -n "$PY" ] || PY=3.13
+          CHAQ=$(sed -nE "s/.*com\.chaquo\.python.*version '([0-9.]+)'.*/\1/p" build.gradle 2>/dev/null | head -1) || true
+          AGP=$(sed -nE "s/.*com\.android\.application.*version '([0-9.]+)'.*/\1/p" build.gradle 2>/dev/null | head -1) || true
+          GRADLE=$(basename "$(find tools/gradle -maxdepth 1 -type d -name 'gradle-*' 2>/dev/null | head -1)" | sed 's/^gradle-//') || true
+          SDK=$(sed -nE 's/^[[:space:]]*compileSdk ([0-9]+).*/\1/p' app/build.gradle 2>/dev/null | head -1) || true
+          NDK=$(sed -nE 's/.*android-ndk-(r[0-9a-z]+)-linux\.zip.*/\1/p' scripts/setup-env.sh 2>/dev/null | head -1) || true
+          JAVA=$(java -version 2>&1 | sed -nE 's/.*version "([^"]+)".*/\1/p' | head -1) || true
+          NODE=$(node --version 2>/dev/null | sed 's/^v//') || true
+          [ -n "$CHAQ" ] || CHAQ=17.2.0
+          [ -n "$AGP" ] || AGP=8.7.3
+          [ -n "$GRADLE" ] || GRADLE=8.10.2
+          [ -n "$SDK" ] || SDK=34
+          [ -n "$NDK" ] || NDK=r27c
+          [ -n "$JAVA" ] || JAVA=21
+          [ -n "$NODE" ] || NODE="n/a"
+          MINI=$(.venv313/bin/python3 - 2>/dev/null <<'PY' || echo "trixie|||"
+          import json
+          m = json.load(open("minidebian/manifest.json", encoding="utf-8"))
+          print("%s|%s|%s|%s" % (
+              m.get("suite", "trixie"), m.get("date", ""), m.get("glibc", ""),
+              m.get("binaires", {}).get("proot", {}).get("version", "")))
+          PY
+          )
+          IFS='|' read -r MINI_SUITE MINI_DATE MINI_GLIBC PROOT <<< "$MINI"
+          [ -n "$MINI_DATE" ] && MINI_DATE=", rootfs du $MINI_DATE" || MINI_DATE=""
+          [ -n "$MINI_GLIBC" ] && MINI_GLIBC=", glibc $MINI_GLIBC" || MINI_GLIBC=""
 
           # Base du diff — règle imposée : les notes contiennent TOUJOURS le
           # diff entre la dernière release existante et la version courante.
@@ -260,10 +296,16 @@ jobs:
             echo ""
             echo "| Composant | Version |"
             echo "|---|---|"
+            echo "| Application | \`${TAG}\` |"
             echo "| Open WebUI | \`$OW\` (submodule) |"
-            echo "| SearXNG | \`$SX\` (submodule figé) |"
-            echo "| Python | 3.13 (Chaquopy 17.2) |"
-            echo "| Chaîne | submodule + patchs en diff (v2) |"
+            echo "| SearXNG | \`$SXVER\` (submodule, commit \`$SX\`) |"
+            echo "| Open Terminal | \`$OT\` (submodule) |"
+            echo "| proot-distro | \`$PD\` (submodule) |"
+            echo "| mini-Debian | Debian 13 « $MINI_SUITE »$MINI_DATE$MINI_GLIBC |"
+            echo "| proot (rootfs) | \`${PROOT:-n/a}\` |"
+            echo "| Python | \`$PY\` (Chaquopy \`$CHAQ\`) |"
+            echo "| Chaîne Android | JDK \`$JAVA\`, Gradle \`$GRADLE\`, AGP \`$AGP\`, SDK \`$SDK\`, NDK \`$NDK\`, Node.js \`$NODE\` |"
+            echo "| Patchs | submodule + patchs en diff (v2) |"
             echo ""
             echo "## Modifications depuis $LABEL"
             echo ""

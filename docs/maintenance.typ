@@ -1004,6 +1004,33 @@ reproduire (tag lu depuis `GITHUB_REF` sous Actions, repli
 chaîne v1 : le `versionCode` daté du CI v2 (voir plus haut) assure la
 progressivité des builds.
 
+== Inventaire des versions dans les notes de release (P205)
+
+Demande du 2026-12-07 : la liste des composants publiée avec chaque release
+doit nommer *chaque produit externe* et sa version exacte, Python compris. Le
+tableau « Composants embarqués » du workflow ne se limite donc plus à Open
+WebUI, SearXNG et « Python 3.13 » :
+
+#table(
+  columns: (1.4fr, 2.6fr),
+  [*Composant*], [*Version publiée*],
+  [Application], [tag poussé (`v*`)],
+  [Open WebUI], [tag du submodule (`v0.13.5` à ce jour)],
+  [SearXNG], [`VERSION_STRING` de `version_frozen.py` + commit court],
+  [Open Terminal], [tag du submodule (`v0.18.8`)],
+  [proot-distro], [tag du submodule (`v5.10.3`)],
+  [mini-Debian], [suite, date du rootfs et version de glibc (`manifest.json`)],
+  [proot], [version du binaire embarqué (`manifest.json`)],
+  [Python], [version exacte du `buildPython` (`3.13.5` sur la chaîne actuelle) et Chaquopy],
+  [Chaîne Android], [JDK, Gradle, AGP, SDK, NDK, Node.js],
+)
+
+Chaque valeur est *lue à sa source* au moment de la publication — `git describe`
+pour les submodules, `pyproject.toml`, `build.gradle`, `minidebian/manifest.json`,
+`src/searx/version_frozen.py`, `.venv313/bin/python3 --version` — et non recopiée
+à la main : une montée de version ne peut laisser les notes en retard.
+Contrôle : `scripts/test_p205.py` (suite rapide de la CI).
+
 == Outil Typst retiré (P196)
 
 L'outil `compile_typst` (P11) et le compilateur Typst embarqué (wheel `typst`,
@@ -2598,7 +2625,7 @@ de collision amont, patchs backend sans fuzz, correctifs `upstream/`
 applicables, version en source unique, défauts par environnement.
 `scripts/run_static_tests.sh` lance ces garde-fous dans la CI dès la
 reconstruction des sources, avant le build (`test_p202` et `test_p204`
-compris) ; la suite complète (39 tests) reste locale avec
+compris) ; la suite complète (40 tests) reste locale avec
 `.venv313/bin/python3`.
 
 Piège amont découvert pendant l'audit : à l'import, `open_webui.config`

@@ -784,3 +784,6 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       2 assets, `v0.0.82` et `v0.0.83_beta` intactes
 - [x] P204 — `resize_user_terminal` hors des outils du modèle
       (`include_in_schema=False`), tests P204/P178, doc et `--check`
+- [x] P205 — versions de tous les produits externes dans les notes de release
+      (4 submodules vendor, mini-Debian, proot, Python exact, chaîne Android),
+      test `test_p205.py` dans la suite rapide

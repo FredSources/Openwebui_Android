@@ -8204,3 +8204,16 @@ explicement le code audité `ef4f93e`.
   (c'est `v0.0.82` qui reste « Latest ») ;
 - validations : tests p154/p158/p159/p200/p201/p202 verts avec la nouvelle
   version, `apply_patches.sh --check` vert (reconstruction identique).
+
+### CI `47926617918` : la nouvelle étape de tests a fait son travail
+
+Première exécution de l'étape « Tests locaux » : **11 tests sur 20 en échec**,
+tous pour la même cause environnementale — les tests créent leurs répertoires
+temporaires dans `/tmp/opencode`, absent d'un runner GitHub neuf (choix du
+projet : règle d'isolation, « hors /tmp/opencode transitoire »). Ce type
+d'échec au démarrage de l'étape est exactement ce qu'on lui demandait de
+détecter avant de builder. Correctif : `run_static_tests.sh` crée le dossier
+avant de lancer les tests (aucune modification de test, aucun garde-fou
+affaibli). Le tag `v0.0.83_beta_ef4f93e` est donc supprimé puis recréé sur le
+commit corrigé (jamais `--tags`) — aucune release n'avait encore été publiée
+pour ce tag.

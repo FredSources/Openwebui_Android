@@ -21,6 +21,9 @@ PYTHON="${PYTHON:-}"
 [ -n "$PYTHON" ] || PYTHON="$PROJ/.venv313/bin/python3"
 [ -x "$PYTHON" ] || PYTHON="$(command -v python3)" || { echo "python3 requis"; exit 1; }
 "$PYTHON" -c 'import yaml' 2>/dev/null || "$PYTHON" -m pip install -q pyyaml
+# Les tests y écrivent leurs répertoires temporaires (choix du projet, voir la
+# règle d'isolation) : le dossier doit exister — absent d'un runner de CI neuf.
+mkdir -p /tmp/opencode
 
 TESTS="
 test_p154

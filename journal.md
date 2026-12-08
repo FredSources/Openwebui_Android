@@ -8365,3 +8365,15 @@ Release prerelease `v0.0.83_beta_6f92e70` (isPrerelease=true, jamais Latest :
 avec le tableau P205 complet ; SearXNG y vaut `1.0.0+4101794` (lecture
 dynamique). Aucune release fantôme `v0.0.84` (le 1er build avait échoué avant
 l'étape release).
+
+## 2026-12-08 (stable) — promotion v0.0.83 + nettoyage des beta
+
+Validation sur appareil OK → promotion en release stable. VERSION = `0.0.83`
+(sans suffixe `_beta` ni SHA : la release stable seule porte un numéro nu).
+Commit `aa1607f`, tag annoté `v0.0.83` poussé → CI `48179417063` (release
+stable, `isPrerelease=false` → devient « Latest », `v0.0.82` rétrogradé).
+
+Nettoyage des beta 0.0.83 (demande utilisateur) : release GitHub
+`v0.0.83_beta_6f92e70` supprimée ; tags git `v0.0.83_beta`,
+`v0.0.83_beta_11480f9`, `v0.0.83_beta_6f92e70`, `v0.0.83_beta_ef4f93e`
+supprimés (distant + local). Il ne reste que le tag stable `v0.0.83`.

@@ -41,13 +41,10 @@ def main() -> int:
     tmp = whl + ".tmp"
 
     entries = []  # (name, data)
-    dist_info = None
     with zipfile.ZipFile(whl) as z:
         for item in z.infolist():
             name = item.filename
             data = z.read(name)
-            if name.endswith(".dist-info/") and dist_info is None:
-                dist_info = name.rstrip("/")
             if name.endswith("-aarch64-linux-gnu.so"):
                 name = name.replace("-aarch64-linux-gnu.so", "-aarch64-linux-android.so")
             if name.endswith("WHEEL"):
@@ -58,6 +55,13 @@ def main() -> int:
                               r"\1-android_24_arm64_v8a", text)
                 data = text.encode()
             entries.append((name, data))
+
+    # dist_info : dérivé d'un FICHIER du wheel (les wheels n'ont pas d'entrée
+    # de répertoire `*.dist-info/`) — sinon RECORD écrirait `None/RECORD`.
+    dist_info = next((n.rsplit("/", 1)[0] for n, _ in entries
+                      if n.endswith(".dist-info/METADATA")), None)
+    if dist_info is None:
+        raise SystemExit("wheel sans *.dist-info/METADATA : " + whl)
 
     # RECORD : hash sha256 de chaque fichier (sauf RECORD lui-même), chemin final.
     rec = []

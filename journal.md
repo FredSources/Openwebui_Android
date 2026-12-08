@@ -8341,3 +8341,18 @@ test : /healthz 200, / 200, /config 200. Suite rapide : 22 tests verts.
 Reste (alignement complet Open WebUI 0.13.5) : `cryptography 48`, `lxml 6`,
 `numpy 2`, `bcrypt 5`, `argon2 25`, `pillow 13`, `regex`, `psutil`, `Brotli` —
 `cffi` était le prérequis commun, désormais levé.
+
+## 2026-12-08 (suite) — correction RECORD + version 0.0.83
+
+Premier build `v0.0.84_beta_6f92e70` (CI 48173596292) : ÉCHEC au build APK.
+Chaquopy `pip_install.py` (post-traitement des dist-info) → `ValueError:
+int('')` sur `msgspec-0.23.0.dist-info`. Cause : `fix-android-wheel.py`
+dérivait `dist_info` d'une entrée de répertoire `*.dist-info/` — or les wheels
+n'en contiennent pas → RECORD écrivait `None/RECORD,,`, dont la taille vide
+faisait planter `int(size_str)` (chaquopy/pip_install.py, ~l.195).
+
+Correction : `dist_info` dérivé d'un fichier `*.dist-info/METADATA`. Wheel
+`msgspec 0.23.0` régénéré. Version ramenée à `0.0.83_beta_6f92e70`
+(demande : beta reste 0.0.83, pas 0.0.84 ; la release seule bump). Tag cassé
+`v0.0.84_beta_6f92e70` supprimé (local + distant), jamais publié (build
+échoué, aucune release). Commit `191b6cd`, tag `v0.0.83_beta_6f92e70` poussé.

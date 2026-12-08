@@ -8377,3 +8377,9 @@ Nettoyage des beta 0.0.83 (demande utilisateur) : release GitHub
 `v0.0.83_beta_6f92e70` supprimée ; tags git `v0.0.83_beta`,
 `v0.0.83_beta_11480f9`, `v0.0.83_beta_6f92e70`, `v0.0.83_beta_ef4f93e`
 supprimés (distant + local). Il ne reste que le tag stable `v0.0.83`.
+
+## 2026-12-08 (stable, suite) — v0.0.83 verte et « Latest »
+
+CI 48179417063 verte. Release `v0.0.83` (isPrerelease=false, jamais draft) avec
+2 APK (debug 283,3 Mo, release 273,2 Mo). `v0.0.83` est désormais « Latest » ;
+`v0.0.82` rétrogradé. Plus aucune beta 0.0.83 (releases + tags).

@@ -8356,3 +8356,12 @@ Correction : `dist_info` dérivé d'un fichier `*.dist-info/METADATA`. Wheel
 (demande : beta reste 0.0.83, pas 0.0.84 ; la release seule bump). Tag cassé
 `v0.0.84_beta_6f92e70` supprimé (local + distant), jamais publié (build
 échoué, aucune release). Commit `191b6cd`, tag `v0.0.83_beta_6f92e70` poussé.
+
+## 2026-12-08 (fin) — v0.0.83_beta_6f92e70 PUBLIÉE
+
+CI 48176320852 verte (9m13s) : suite rapide, build, check_apk, notes, release.
+Release prerelease `v0.0.83_beta_6f92e70` (isPrerelease=true, jamais Latest :
+`v0.0.82` reste Latest). Deux APK (debug 283,3 Mo, release 273,2 Mo). Notes
+avec le tableau P205 complet ; SearXNG y vaut `1.0.0+4101794` (lecture
+dynamique). Aucune release fantôme `v0.0.84` (le 1er build avait échoué avant
+l'étape release).

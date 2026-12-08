@@ -27,7 +27,7 @@ qrcode==8.2
 bcrypt==3.2.2                # [PIN-REPO] slim: 5.0.0
 argon2-cffi==23.1.0          # [PIN-REPO] versions Android dispo : 21.2.0, 21.3.0, 23.1.0, 25.1.0
 argon2-cffi-bindings==21.2.0 # [PIN-REPO]
-cffi==1.17.1                 # [PIN-REPO]
+cffi==2.1.1                  # [WHEEL-LOCAL] cross-buildé (libffi statique) — exigé par curl_cffi & cryptography 48
 PyJWT[crypto]==2.13.0
 authlib==1.6.4               # [PIN-REPO] 1.7+ tire joserfc>=1.6 (→ cryptography>=45, hors Android)
 joserfc==1.5.0               # [PIN-REPO] 1.6+ exige cryptography>=45 (plafond Android : 42.0.8)
@@ -86,9 +86,9 @@ langchain-text-splitters==1.1.2
 # « embeded-searxng » (cf. PATCHES.md P9/P10). ddgs/primp retirés : le natif
 # Rust aws-lc-sys de primp ne cross-build pas en API 24 (getentropy = API 28+).
 
-# ---------- SearXNG embarqué (commit a30b2d4749, avant curl_cffi dans l'amont ;
-#             wheels Android disponibles mais non intégrés à cette chaîne) ----------
-babel==2.18.0
+# ---------- SearXNG embarqué (commit 41017942909e, curl_cffi intégré ; cffi 2.1.1
+#             et curl_cffi cross-buildés/fournis via wheels/) ----------
+babel==2.19.0
 flask==3.1.3
 flask-babel==4.0.0
 jinja2==3.1.6
@@ -96,10 +96,12 @@ pygments==2.21.0
 httpx-socks[asyncio]==0.13.1
 sniffio==1.3.1
 valkey==6.1.1
-markdown-it-py==4.2.0
+markdown-it-py==4.3.0
 linkify-it-py==2.0.3        # importé au chargement par markdown_it (sinon SearXNG meurt au démarrage)
 tzdata==2026.2              # Android n'a pas /usr/share/zoneinfo : zoneinfo/UTC sinon introuvable
-msgspec==0.21.1             # [WHEEL-LOCAL] C ext cross-buildée (setuptools + clang)
+certifi==2026.11.20         # exigé par curl_cffi (>= 2026.10.19)
+curl_cffi==0.17.0           # [WHEEL-LOCAL] wheel Android cp313/arm64 (bundled libcurl-impersonate)
+msgspec==0.23.0             # [WHEEL-LOCAL] C ext cross-buildée (setuptools + clang)
 isodate==0.7.2
 whitenoise==6.12.0
 pycrdt==0.14.8              # [WHEEL-LOCAL] CRDT réel des notes (yrs/Rust) — remplace le stub

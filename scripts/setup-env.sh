@@ -24,7 +24,7 @@ cd "$PROJ"
 [ -f "$PROJ/AGENTS.md" ] || { echo "ERREUR : à lancer depuis le dépôt du projet"; exit 1; }
 
 MODE="${1:-}"
-VENDOR_COMMIT="a30b2d47492ab46ae82ce25ee62a31626565cf67"   # SearXNG figé (avant curl_cffi ; wheel Android non intégré)
+VENDOR_COMMIT="41017942909eb759cf3f0ed820d7b8001582ef0a"   # SearXNG HEAD 2026-12-06 (curl_cffi intégré ; cffi/curl_cffi/msgspec en wheels/)
 PYTHON_MVN="3.13.8"                                          # Python Android (PyO3)
 DEBIAN_POOL="https://deb.debian.org/debian/pool"
 
@@ -197,6 +197,7 @@ echo "  SearXNG    : $(cd vendor/searxng && git log -1 --format='%h %ad' --date=
 # ============================================================================
 log "10/10 — Wheels natifs cross-buildés (Rust → Android)"
 bash scripts/build-wheels.sh
+bash scripts/build-cffi-wheel.sh   # cffi 2.1.1 (libffi statique) — curl_cffi/cryptography 48
 
 # ============================================================================
 log "Sources patchées (chaîne v2 : submodule + diffs)"

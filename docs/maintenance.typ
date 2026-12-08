@@ -76,7 +76,7 @@ flowchart LR
   [UI SvelteKit compilée, livrée dans le wheel amont (`open_webui/frontend/`)],
 
   [Recherche web],
-  [SearXNG figé sur un commit 2026-08-28 (`src/searx/`), instance locale port 8888],
+  [SearXNG à HEAD `41017942909e` (`src/searx/`), instance locale port 8888],
 
   [RAG],
   [Embeddings *par API* (obligatoire) + base vectorielle *locale* `LocalVectorDB`],
@@ -102,7 +102,7 @@ qemu et Python vivent dans le dépôt (règle d'isolation, @sec-iso).
   [Dépendances Python embarquées, avec justifications de pin],
 
   [`vendor/open-webui/`], [Submodule Open WebUI v0.13.5 (source vierge des patchs)],
-  [`vendor/searxng/`], [Dépôt SearXNG figé sur un commit précis],
+  [`vendor/searxng/`], [Dépôt SearXNG à HEAD `41017942909e` (2026-12-06)],
   [`patches/`], [Patchs en diff (backend, frontend, complements, searx)],
   [`src/`],
   [Sources embarquées : `open_webui/` patché, `searx/`, shims `tiktoken`/`pycrdt`],
@@ -135,11 +135,9 @@ rencontré et sa solution, dans l'ordre chronologique.
 - Cible *Python 3.13* (les wheels Android du dépôt Chaquopy existent en cp313).
   Le blocage `<3.13` amont vient de `pydub`/`audioop` (retiré de la stdlib en
   3.13) : neutralisé par le patch P5.
-- SearXNG figé sur le commit `a30b2d4749` (2026-08-28) : dernier état *avant*
-  l'adoption amont de `curl_cffi`. Ce n'était pas un natif « inembarquable » :
-  `curl_cffi` est une liaison C/cffi vers `curl-impersonate`, et des wheels
-  Android cp313 existent (Termux fournit `python-curl-cffi`). Le gel venait de
-  notre chaîne, qui n'avait pas encore intégré ces wheels ni relevé `cffi`.
+- SearXNG à HEAD (commit `41017942909e`, 2026-12-06) — voir la section « Dégel
+  SearXNG et `cffi` 2.x » : `cffi 2.1.1` cross-buildé (libffi statique),
+  `curl_cffi 0.17.0` en wheel Android cp313, `msgspec 0.23.0` cross-buildé.
 
 == Phase B — Patchs du code amont
 
@@ -694,7 +692,7 @@ journal v0.0.79_beta). Chaque étape a un contrôle associé.
 
   [SearXNG],
   [`vendor/searxng/`],
-  [avancer le *submodule* : `git -C vendor/searxng fetch && git -C vendor/searxng checkout <commit>`, puis `git add vendor/searxng` — *vérifier avant* que `requirements.txt` n'introduit pas une dépendance non intégrée à la chaîne (`curl_cffi`, `fasttext-predict`, `uvloop`) ni une version de `msgspec` incompatible. Pour `curl_cffi`, prévoir le wheel Android cp313 et la mise à jour de `cffi` (Termux : `python-curl-cffi`) ; rejouer `bash scripts/apply_patches.sh` (diffs `patches/searx/` + compléments).],
+  [avancer le *submodule* : `git -C vendor/searxng fetch && git -C vendor/searxng checkout <commit>`, puis `git add vendor/searxng` — *vérifier avant* que `requirements.txt` n'introduit pas une dépendance non intégrée à la chaîne (`fasttext-predict`, `uvloop`) ni une version de `msgspec` incompatible. `curl_cffi` est désormais intégré (wheel Android cp313 + `cffi 2.1.1` cross-buildé via `scripts/build-cffi-wheel.sh`) ; pour `msgspec`, re-cross-builder la nouvelle version. Rejouer `bash scripts/apply_patches.sh` (diffs `patches/searx/` + compléments) et mettre à jour `patches/complements/searx/version_frozen.py`.],
 
   [Chaquopy],
   [`build.gradle` (plugin) + `tools/python312`],
@@ -936,8 +934,10 @@ d'entrée unique.
   [Open WebUI], [0.13.4],
   [Python cible (Chaquopy)], [3.13],
   [Chaquopy / AGP / Gradle], [17.2.0 / 8.7.3 / 8.10.2],
-  [SearXNG], [commit `a30b2d4749` (2026-08-28)],
-  [msgspec], [0.21.1],
+  [SearXNG], [commit `41017942909e` (2026-12-06)],
+  [msgspec], [0.23.0 (cross-buildé)],
+  [cffi], [2.1.1 (cross-buildé, libffi statique)],
+  [curl_cffi], [0.17.0 (wheel Android cp313)],
   [pydantic / pydantic-core], [2.13.4 / 2.46.4],
   [SDK Android / build-tools], [platform 34 / 34.0.0],
   [NDK (sysroot)], [r27c],
@@ -1927,10 +1927,11 @@ livrée conservait l'ancien comportement. Aucun contrôle existant n'est assoupl
 Note de rigueur — `curl_cffi` : les formulations précédentes (« natif
 inembarquable », « pré-curl_cffi ») étaient inexactes. `curl_cffi` est une
 liaison C/cffi vers `curl-impersonate`, et Termux distribue
-`python-curl-cffi` ; PyPI fournit des wheels Android cp313. Le retard de notre
-chaîne vient de l'épinglage de `cffi` et de l'absence d'intégration de ces
-wheels, pas d'une impossibilité technique. Le commit SearXNG reste figé tant
-que cette intégration n'est pas validée sur l'appareil.
+`python-curl-cffi` ; PyPI fournit des wheels Android cp313. Le vrai verrou
+n'était pas `curl_cffi` lui-même mais sa dépendance `cffi >= 2.0` (aucun wheel
+Android : Chaquopy plafonne à 1.17.1). `cffi` est en outre une dépendance
+partagée d'Open WebUI (`cryptography`, `bcrypt`, `argon2`). Le dégel est décrit
+dans la section « Dégel SearXNG et `cffi` 2.x ».
 
 = Shell root : rootfs glibc vérifié et sortie propre (P178/P179)
 
@@ -2677,4 +2678,76 @@ dans une conversation, le modèle peut toujours lire le shell et y écrire.
   route masquée répond encore `200` sur une session vivante.
 
 Livraison : prerelease `v0.0.83_beta_11480f9` (CI `47942138893`).
+
+= Dégel SearXNG et `cffi` 2.x (P206)
+
+== Pourquoi SearXNG était figé
+
+SearXNG était épinglé sur `a30b2d4749` (2026-08-28), dernier état *avant*
+l'adoption amont de `curl_cffi` (nouveau client HTTP). La cause n'était pas
+`curl_cffi` lui-même — un wheel Android `cp313/arm64` existe sur PyPI — mais sa
+dépendance : `curl_cffi 0.15+` exige `cffi >= 2.0`. Or :
+
+#table(
+  columns: (2.4fr, 1.4fr, 2.2fr),
+  [*Paquet*], [*Exigence*], [*Dispo Android cp313/arm64*],
+  [`cffi`], [≥ 2.0 (curl_cffi) ; ≥ 2.0 via `cryptography 48`], [Chaquopy plafonne à `1.17.1` ; aucun wheel PyPI],
+  [`curl_cffi`], [`0.17.0`], [wheel PyPI *existe*],
+  [`msgspec`], [`0.23.0`], [cross-buildé (setuptools + clang)],
+)
+
+`cffi` est de surcroît une dépendance *partagée* : Open WebUI 0.13.5 l'exige
+aussi en 2.x via `cryptography 48.0.1` (notre `requirements-min.txt`, basé sur
+0.13.0, l'épinglait à 1.17.1 pour suivre le repo Chaquopy). Le dégel de
+SearXNG et l'alignement sur Open WebUI 0.13.5 partagent donc le même verrou :
+`cffi` 2.x.
+
+== Décision de cohérence des versions
+
+Un seul `requirements-min.txt` sert Open WebUI *et* SearXNG (le
+`requirements.txt` amont de SearXNG n'est pas installé). Règle appliquée : les
+pins *partagées* restent celles d'Open WebUI (`typer 0.25.1`, `lxml 5.3.0`,
+`python-dateutil 2.9.0.post0`, `PyYAML 6.0.3`) — SearXNG HEAD tourne avec ces
+versions, vérifié au smoke test. Les paquets *propres à SearXNG* suivent HEAD
+(`babel 2.19.0`, `markdown-it-py 4.3.0`, `certifi 2026.11.20`, `msgspec
+0.23.0`). Seule exception : `cffi`, monté à 2.1.1 car exigé par les deux.
+
+== Cross-build de `cffi` 2.1.1
+
+Le sdist de `cffi` n'embarque qu'un libffi *Windows* (`ffi.lib` COFF) :
+inutilisable. `scripts/build-cffi-wheel.sh` :
+
+1. cross-compile `libffi 3.8.0` en statique (`tools/libffi`) avec le wrapper
+   clang (`--target aarch64-linux-android24` + sysroot NDK) ;
+2. compile `_cffi_backend.c` et le lie *statiquement* à libffi — le `.so` final
+   ne dépend que de `libpython3.13` + bionic ;
+3. re-tague le wheel `cp313-cp313-android_24_arm64_v8a` (nouveau
+   `scripts/fix-android-wheel.py` : renommage du `.so` `-linux-gnu` →
+   `-android`, réécriture du tag WHEEL et régénération du RECORD).
+
+== Validation
+
+- `cryptography 42.0.8` (wheel Chaquopy, compilé contre cffi 1.x) *importe et
+  fonctionne* avec `cffi 2.1.1` — l'ABI `_cffi_backend` est stable : le hash
+  `bcrypt`/`argon2` et `_openssl` passent. Le montage de `cffi` ne casse pas la
+  stack auth d'Open WebUI.
+- `curl_cffi 0.17.0` : requête réelle `impersonate="chrome"` → `200`.
+- SearXNG HEAD : `import searx.webapp` OK ; smoke test `/healthz` `200`,
+  `/` `200`, `/config` `200` (le `403` sur `/search` sans en-tête
+  `X-Forwarded-For` est le botdetection attendu, neutralisé par notre proxy).
+- Suite rapide : 22 tests verts (dont `test_p205`, versions lues à la source).
+
+== Fichiers touchés
+
+- `vendor/searxng` : `a30b2d4749` → `41017942909e` (HEAD 2026-12-06) ;
+- `scripts/setup-env.sh` : `VENDOR_COMMIT` ;
+- `patches/complements/searx/version_frozen.py` : version `1.0.0+4101794` ;
+- `requirements-min.txt` : `cffi 2.1.1`, `curl_cffi 0.17.0`, `msgspec 0.23.0`,
+  `babel 2.19.0`, `markdown-it-py 4.3.0`, `certifi 2026.11.20` ;
+- `wheels/` : `cffi-2.1.1`, `curl_cffi-0.17.0`, `msgspec-0.23.0` (android) ;
+- nouveaux scripts : `scripts/build-cffi-wheel.sh`, `scripts/fix-android-wheel.py`.
+
+Le reste de l'alignement Open WebUI 0.13.5 (`cryptography 48`, `lxml 6`,
+`numpy 2`, `bcrypt 5`, `argon2 25`, `pillow 13`, `regex`, `psutil`, `Brotli`)
+reste à cross-builder : `cffi` était le prérequis commun, désormais levé.
 

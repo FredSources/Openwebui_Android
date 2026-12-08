@@ -23,7 +23,7 @@ Le **LLM reste distant** : Ollama ou API OpenAI-compatible sur ton PC/serveur.
 | `requirements-min.txt` | Dépendances Python embarquées (slim, RAG léger `LocalVectorDB`) |
 | `vendor/open-webui/` | Submodule Open WebUI v0.13.5 (source vierge des patchs) |
 | `patches/` | Patchs en diff (backend, frontend, compléments, searx) appliqués par `scripts/apply_patches.sh` |
-| `vendor/searxng/` | SearXNG figé (commit `a30b2d4749`) — copié dans `src/searx/` |
+| `vendor/searxng/` | SearXNG (commit `41017942909e`, 2026-12-06) — copié dans `src/searx/` |
 | `src/` | Code Python embarqué (Open WebUI patché + SearXNG + shims) |
 | `app/` | Projet Android (Java + Chaquopy) |
 | `wheels/` | Wheels Android cross-buildés (Rust, C et Cython — dont aiohttp 3.14.5) |
@@ -126,11 +126,12 @@ provider **`embedded-searxng`** dans *Réglages → Admin → Recherche web* (mo
 par défaut). Aucun réglage requis : les résultats web alimentent la recherche
 des conversations et l'outil de recherche intégré.
 
-- SearXNG figé sur le commit `a30b2d4749` (2026-08-28, avant l'adoption amont
-  de `curl_cffi`). Ce n'est pas une impossibilité technique : des wheels
-  Android cp313 existent et Termux fournit `python-curl-cffi`, mais notre
-  chaîne ne les a pas encore intégrés (`cffi` reste épinglé à `1.17.1`).
-  `msgspec` (C) est cross-buildé dans `wheels/`.
+- SearXNG à HEAD (commit `41017942909e`, 2026-12-06), `curl_cffi` intégré :
+  `cffi 2.1.1` et `msgspec 0.23.0` sont cross-buildés dans `wheels/`
+  (`scripts/build-cffi-wheel.sh` — libffi statique ; `fix-android-wheel.py`
+  re-tague le wheel), `curl_cffi` fourni en wheel Android cp313. Les pins
+  partagées restent celles d'Open WebUI (`typer`, `lxml`, `python-dateutil`,
+  `PyYAML`) — SearXNG tourne avec.
 - Réglages générés au premier lancement dans `data/searxng-settings.yml`
   (clé secrète propre à l'appareil, API JSON activée) — modifiable.
 - Un SearXNG distant reste possible : choisir le provider `searxng` et renseigner

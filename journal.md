@@ -8300,3 +8300,44 @@ assets (`OpenWebUI_Android-0.0.83_beta_11480f9-debug.apk` 273,1 Mo ;
 tableau P205 complet ; Python y vaut `3.13.18` (version exacte du
 `buildPython` du runner, lue dynamiquement) et la chaîne Android JDK
 `21.0.13.1`, Node.js `22.23.5`.
+
+## 2026-12-08 — P206 : dégel SearXNG (HEAD) + cross-build cffi 2.1.1
+
+Demande : « vas y » (dégeler SearXNG), puis « monte les versions au niveau min
+d'Open WebUI » et « oui cross compile ». Verrou identifié précisément : le
+dégel de SearXNG et l'alignement sur Open WebUI 0.13.5 partagent le même
+prérequis — `cffi` 2.x, dont aucun wheel Android n'existe (Chaquopy pypi-13.1
+plafonne à 1.17.1, PyPI n'en publie pas). `curl_cffi 0.15+` exige `cffi>=2.0` ;
+`cryptography 48.0.1` (vraie pin Open WebUI 0.13.5) exige `cffi>=2.0`.
+
+Cross-builds réalisés :
+- `libffi 3.8.0` statique (tools/libffi) — le sdist de cffi n'embarque qu'un
+  libffi Windows (ffi.lib COFF). Configure `--host=aarch64-linux-android` +
+  wrapper clang (`-L tools/ndk-cc/lib` pour libunwind).
+- `cffi 2.1.1` : `_cffi_backend.c` compilé et lié statiquement à libffi →
+  wheel `cffi-2.1.1-cp313-cp313-android_24_arm64_v8a.whl` (NEEDED =
+  libpython3.13/libdl/libc seulement). Nouveau `scripts/build-cffi-wheel.sh`.
+- `msgspec 0.23.0` (SearXNG HEAD) : même recette setuptools+clang que 0.21.1.
+- `curl_cffi 0.17.0` : wheel Android cp313/arm64 téléchargé (PyPI), bundle
+  libcurl-impersonate statique + libc++.
+
+Nouveau `scripts/fix-android-wheel.py` : renomme le `.so` `-linux-gnu` →
+`-android`, réécrit le tag WHEEL et régénère le RECORD (hashes recalculés) —
+plus robuste que la normalisation inline de build-wheels.sh (qui ne touchait
+pas le RECORD). `cffi` et `msgspec` passent par lui.
+
+SearXNG avancé : `a30b2d4749` → `41017942909e` (HEAD 2026-12-06, 262 commits,
+516 fichiers). `01-version.py.patch` s'applique sans fuzz ; `version_frozen.py`
+→ `1.0.0+4101794`. `requirements-min.txt` : `cffi 2.1.1`, `curl_cffi 0.17.0`,
+`msgspec 0.23.0`, `babel 2.19.0`, `markdown-it-py 4.3.0`, `certifi 2026.11.20`.
+Les pins partagées restent Open WebUI (`typer 0.25.1`, `lxml 5.3.0`,
+`python-dateutil 2.9.0.post0`, `PyYAML 6.0.3`).
+
+Validation : `cryptography 42.0.8` (wheel Chaquopy compilé contre cffi 1.x)
+importe et fonctionne avec cffi 2.1.1 (ABI `_cffi_backend` stable) — hash
+bcrypt/argon2 et `_openssl` OK. `curl_cffi` requête réelle 200. SearXNG smoke
+test : /healthz 200, / 200, /config 200. Suite rapide : 22 tests verts.
+
+Reste (alignement complet Open WebUI 0.13.5) : `cryptography 48`, `lxml 6`,
+`numpy 2`, `bcrypt 5`, `argon2 25`, `pillow 13`, `regex`, `psutil`, `Brotli` —
+`cffi` était le prérequis commun, désormais levé.

@@ -10,7 +10,7 @@ patchs en diff** versionné, au lieu de l'ancien mode v1 (wheel PyPI +
 
 ```
 vendor/open-webui/     SUBMODULE git (open-webui, tag v0.13.4) — source vierge
-vendor/searxng/        SUBMODULE git (searxng, SHA a30b2d4749) — source vierge
+vendor/searxng/        SUBMODULE git (searxng, SHA 41017942909e) — source vierge
 patches/backend/       33 patchs en diff (git format) → src/open_webui/
 patches/frontend/      patchs en diff sur le SOURCE Svelte/TS → vendor/open-webui/src/
 patches/complements/   fichiers ajoutés (shims tiktoken/re2, searx/version_frozen.py)

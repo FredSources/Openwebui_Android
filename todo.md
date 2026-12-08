@@ -789,3 +789,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       test `test_p205.py` dans la suite rapide
 - [x] v0.0.83_beta_11480f9 — P204/P205 : CI 47942138893 verte, prerelease
       publiée (2 APK, `v0.0.82` toujours Latest), notes avec versions vérifiées
+- [x] P206 — dégel SearXNG HEAD 41017942909e : cross-build cffi 2.1.1 (libffi
+      statique), curl_cffi 0.17.0 (wheel), msgspec 0.23.0 ; validation
+      cryptography 42.0.8 + cffi 2.1.1 OK ; 22 tests verts
+- [ ] P206 suite — alignement Open WebUI 0.13.5 : cryptography 48, lxml 6,
+      numpy 2, bcrypt 5, argon2 25, pillow 13, regex, psutil, Brotli (cross-build)

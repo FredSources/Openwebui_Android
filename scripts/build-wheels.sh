@@ -125,9 +125,12 @@ build_one 'pycrdt'
 # le SOABI « aarch64-linux-android » (cf. le renommage msgspec)
 "$PROJ/.venv313/bin/python" "$PROJ/scripts/fix-pycrdt-suffix.py" "$PROJ/wheels"
 
-# msgspec : extension C (setuptools, pas maturin) — build via clang wrapper
+# msgspec : extension C (setuptools, pas maturin) — build via clang wrapper.
+# P206 : le flux est robuste pour 0.23.0 — `setup.cfg` fige l'include Python
+# Android (sinon `bdist_wheel` recompile avec /usr/include hôte), et
+# `fix-android-wheel.py` renomme le .so + re-tague + régénère le RECORD.
 build_msgspec() {
-  if ls "$PROJ/wheels"/msgspec-*.whl >/dev/null 2>&1; then
+  if ls "$PROJ/wheels"/msgspec-*-android_24_arm64_v8a.whl >/dev/null 2>&1; then
     echo "[wheels] msgspec déjà construit — sauté"
     return 0
   fi
@@ -139,21 +142,24 @@ build_msgspec() {
   tar -xzf "$src_tar" -C "$dir"
   echo "[wheels] build de $name (extension C setuptools)…"
   (cd "$dir/$name" && \
+    printf '[build_ext]\ninclude_dirs = %s\n' "$PYO3_ROOT/include/python3.13" >> setup.cfg && \
     CC="$WRAP/aarch64-linux-android24-clang" \
     CXX="$WRAP/aarch64-linux-android24-clang++" \
     LDSHARED="$WRAP/aarch64-linux-android24-clang -shared" \
     LDFLAGS="-L$PYO3_ROOT/lib -lpython3.13 -L$WRAP/lib" \
     CFLAGS="-fPIC" \
-    "$PROJ/.venv313/bin/python" setup.py -q build_ext \
-      --include-dirs="$PYO3_ROOT/include/python3.13" && \
-    # suffixe d'import Android : -gnu.so → -android.so (sinon le module n'est pas trouvé)
-    find build/lib.* -name '*-gnu.so' -exec bash -c 'mv "$1" "${1%-gnu.so}-android.so"' _ {} \; && \
+    "$PROJ/.venv313/bin/python" setup.py -q build_ext && \
     "$PROJ/.venv313/bin/python" setup.py -q bdist_wheel --dist-dir "$PROJ/wheels")
-  # setuptools_scm sans git produit une version 0.0.0 : on la corrige
+  # setuptools_scm sans git produit une version 0.0.0 : on la corrige, puis
+  # re-tag Android (renommage du .so -gnu → -android + tag + RECORD).
   local ver="${name#msgspec-}"
   for w in "$PROJ/wheels"/msgspec-0.0.0-*.whl; do
     [ -e "$w" ] || continue
     "$PROJ/.venv313/bin/python" "$PROJ/scripts/fix-wheel-version.py" "$w" "$ver"
+  done
+  for w in "$PROJ/wheels"/msgspec-*-cp313-cp313-linux_aarch64.whl; do
+    [ -e "$w" ] || continue
+    "$PROJ/.venv313/bin/python" "$PROJ/scripts/fix-android-wheel.py" "$w"
   done
 }
 build_msgspec

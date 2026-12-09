@@ -8403,3 +8403,12 @@ Patch régénéré : `patches/backend/30-utils__memory.py.patch` (3 hunks).
 `scripts/test_p207.py` : garde-fou statique + test bout en bout SQLite
 (conservation, effacement explicite, déplacement). `apply_patches.sh --check`
 = 0 échec. `VERSION` = `0.0.84_beta` (nouvelle beta après la stable `0.0.83`).
+
+## 2026-12-09 (suite) — v0.0.84_beta verte et publiée
+
+CI 48351104028 verte en 7 min 41 s (suite rapide 23 tests, build, check_apk,
+notes, release). Release `v0.0.84_beta` : `isPrerelease=true`, `isDraft=false`,
+2 APK (debug 283,3 Mo, release 273,2 Mo). Notes : composants lus à la source
+(Open WebUI `v0.13.5`, SearXNG `1.0.0+4101794`, commit `4101794`) et diff
+`v0.0.83 → v0.0.84_beta` contenant le commit P207 `f72cb5d`.
+« Latest » reste `v0.0.83` (une beta ne peut jamais le devenir).

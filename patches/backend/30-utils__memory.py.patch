@@ -1,8 +1,7 @@
 diff --git a/utils/memory.py b/utils/memory.py
-index 6492d5a..0856b5a 100644
 --- a/utils/memory.py
 +++ b/utils/memory.py
-@@ -82,11 +82,18 @@ def _path_rank(memory_path: str | None, lookup_path: str | None) -> tuple | None
+@@ -82,11 +82,18 @@
      return None
  
  
@@ -23,7 +22,7 @@ index 6492d5a..0856b5a 100644
  
  
  def search_memory_rows(
-@@ -119,7 +126,21 @@ def search_memory_rows(
+@@ -119,7 +126,21 @@
          rows = [memory for memory in rows if related(memory)]
  
      if query:
@@ -46,3 +45,40 @@ index 6492d5a..0856b5a 100644
  
      def sort_key(memory):
          rank = _path_rank(memory.path, lookup_path) if lookup_path else None
+@@ -254,24 +275,32 @@
+ 
+     operations = []
+     for operation in form_data.operations:
+-        op = operation.model_dump()
++        # P207 : exclude_unset distingue « path absent » de « path: null ».
++        # Avec un model_dump complet, path=None était toujours présent ; un
++        # replace sans path écrasait alors le chemin existant (mémoire
++        # orpheline, adressable par id mais plus par path). Désormais, path
++        # absent = chemin conservé ; path: "" = chemin effacé (NULL).
++        op = operation.model_dump(exclude_unset=True)
+         action = op.get('action')
+ 
+         if action == 'add':
+             op['content'] = clean_memory_content(op.get('content'))
+             op['type'] = Memories.normalize_memory_type(op.get('type'))
+-            op['path'] = clean_memory_path(op.get('path'))
++            if 'path' in op:
++                op['path'] = clean_memory_path(op.get('path'))
+         elif action == 'replace':
+             if not op.get('id'):
+                 raise HTTPException(status_code=400, detail='Memory id is required for replace')
+             op['content'] = clean_memory_content(op.get('content'))
+             if op.get('type') is not None:
+                 op['type'] = Memories.normalize_memory_type(op.get('type'))
+-            op['path'] = clean_memory_path(op.get('path'))
++            if 'path' in op:
++                op['path'] = clean_memory_path(op.get('path'))
+         elif action == 'move':
+             if not op.get('id'):
+                 raise HTTPException(status_code=400, detail='Memory id is required for move')
+-            op['path'] = clean_memory_path(op.get('path'))
++            if 'path' in op:
++                op['path'] = clean_memory_path(op.get('path'))
+         elif action == 'remove':
+             if not op.get('id'):
+                 raise HTTPException(status_code=400, detail='Memory id is required for remove')

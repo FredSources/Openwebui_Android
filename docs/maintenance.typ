@@ -2751,3 +2751,76 @@ Le reste de l'alignement Open WebUI 0.13.5 (`cryptography 48`, `lxml 6`,
 `numpy 2`, `bcrypt 5`, `argon2 25`, `pillow 13`, `regex`, `psutil`, `Brotli`)
 reste à cross-builder : `cffi` était le prérequis commun, désormais levé.
 
+
+= `update_memory` : un `replace` sans `path` effaçait le chemin (P207)
+
+== Symptôme observé
+
+Constaté sur appareil lors des campagnes de test des outils des 2026-12-08 et
+2026-12-09 : après un `update_memory` en action `replace` *sans* champ `path`,
+la mémoire conservait son contenu mais perdait son adresse. Elle restait
+visible dans `list_memories` (par identifiant) tout en devenant introuvable
+via `read_memory_path` et absente de `list_memory_paths` : une mémoire
+orpheline, « à demi supprimée ». Le contournement manuel consistait à toujours
+fournir `path` (et `type`) dans un `replace`.
+
+== Cause racine
+
+La validation des opérations (`validate_memory_operations`, dans
+`utils/memory.py`) faisait `operation.model_dump()`. Pydantic matérialise alors
+*tous* les champs du modèle, y compris ceux non fournis par le client : `path`
+devenait `None` même quand la clé était absente de la requête. Plus loin,
+`Memories.apply_memory_operations` teste `if 'path' in operation` — la clé
+étant désormais toujours présente, le chemin existant était écrasé par `None`.
+
+Le défaut tenait donc à une confusion entre « champ absent » et « champ
+explicitement vide », pas à la couche de stockage.
+
+== Correctif
+
+`validate_memory_operations` utilise désormais
+`model_dump(exclude_unset=True)`, qui ne conserve que les champs réellement
+transmis. La normalisation du chemin est en outre conditionnée à sa présence :
+
+```python
+op = operation.model_dump(exclude_unset=True)
+...
+if 'path' in op:
+    op['path'] = clean_memory_path(op.get('path'))
+```
+
+Sémantique obtenue, pour `replace` comme pour `add` :
+
+#table(
+  columns: (1.6fr, 2.4fr),
+  [*Requête*], [*Effet sur le chemin*],
+  [`replace` sans `path`], [chemin existant *conservé*],
+  [`replace` avec `path: ""`], [chemin *effacé* (NULL) — effacement explicite],
+  [`replace` avec `path: "projets/alpha"`], [chemin normalisé et appliqué (déplacement)],
+  [`move` sans `path`], [comportement inchangé : détachement à la racine],
+)
+
+Aucune migration de données n'est nécessaire : le correctif empêche seulement
+la perte future du chemin. Les mémoires déjà orphelines restent récupérables
+par identifiant (une opération `move` avec un `path` explicite les ré-adresse).
+
+== Validation
+
+`scripts/test_p207.py` couvre les deux niveaux :
+
+- *statique* : le patch `patches/backend/30-utils__memory.py.patch` et l'arbre
+  `src/` contiennent `exclude_unset=True` et la garde `if 'path' in op:` ;
+- *bout en bout* : sur une base SQLite temporaire, une mémoire créée avec
+  `path = "projets/alpha"` conserve ce chemin après un `replace` sans `path`,
+  le perd sur `path: ""` et le déplace sur un nouveau `path`.
+
+La reconstruction `scripts/apply_patches.sh --check` reste identique à l'arbre
+courant (0 échec), et la suite rapide exécute le garde-fou statique même sans
+les dépendances d'Open WebUI.
+
+== Fichiers touchés
+
+- `patches/backend/30-utils__memory.py.patch` : hunks P207 ;
+- `src/open_webui/utils/memory.py` (généré) : `validate_memory_operations` ;
+- `scripts/test_p207.py` : garde-fou statique + test comportemental ;
+- `VERSION` : `0.0.84_beta`.

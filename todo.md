@@ -792,5 +792,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] P206 — dégel SearXNG HEAD 41017942909e : cross-build cffi 2.1.1 (libffi
       statique), curl_cffi 0.17.0 (wheel), msgspec 0.23.0 ; validation
       cryptography 42.0.8 + cffi 2.1.1 OK ; 22 tests verts
+- [x] P207 — `update_memory`/`replace` sans `path` ne l'efface plus :
+      `model_dump(exclude_unset=True)` + garde `if 'path' in op`,
+      `patches/backend/30-utils__memory.py.patch` régénéré,
+      `scripts/test_p207.py` (statique + bout en bout SQLite) ; `--check` 0 échec
+- [x] v0.0.84_beta — P207 : version `VERSION` = `0.0.84_beta`, doc/journal à jour
 - [ ] P206 suite — alignement Open WebUI 0.13.5 : cryptography 48, lxml 6,
       numpy 2, bcrypt 5, argon2 25, pillow 13, regex, psutil, Brotli (cross-build)

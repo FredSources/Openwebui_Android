@@ -8383,3 +8383,23 @@ supprimés (distant + local). Il ne reste que le tag stable `v0.0.83`.
 CI 48179417063 verte. Release `v0.0.83` (isPrerelease=false, jamais draft) avec
 2 APK (debug 283,3 Mo, release 273,2 Mo). `v0.0.83` est désormais « Latest » ;
 `v0.0.82` rétrogradé. Plus aucune beta 0.0.83 (releases + tags).
+
+## 2026-12-09 — P207 : `update_memory`/replace ne perd plus le `path`
+
+Demande : « corrige en v0.0.84_beta update_memory path:null ». Le bug avait été
+relevé aux campagnes d'outils des 2026-12-08 et 2026-12-09 : un `replace` sans
+`path` réécrivait `path = NULL`, rendant la mémoire orpheline (visible par
+identifiant, absente de `list_memory_paths`/`read_memory_path`).
+
+Cause : `validate_memory_operations` (`utils/memory.py`) appelait
+`operation.model_dump()` ; Pydantic y matérialise `path: None` même absent.
+Comme `apply_memory_operations` teste `if 'path' in operation`, le chemin
+existant était écrasé.
+
+Correctif (P207) : `model_dump(exclude_unset=True)` + normalisation
+conditionnée à `if 'path' in op`. Sémantique : `path` absent → conservé ;
+`path: ""` → effacé (NULL) ; `path` fourni → déplacé. `move` inchangé.
+Patch régénéré : `patches/backend/30-utils__memory.py.patch` (3 hunks).
+`scripts/test_p207.py` : garde-fou statique + test bout en bout SQLite
+(conservation, effacement explicite, déplacement). `apply_patches.sh --check`
+= 0 échec. `VERSION` = `0.0.84_beta` (nouvelle beta après la stable `0.0.83`).

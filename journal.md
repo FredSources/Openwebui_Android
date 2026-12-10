@@ -8530,3 +8530,12 @@ Ancienne prerelease et tag supprimés (`gh release delete --cleanup-tag`), tag
 (debug 283,3 Mo, release 273,2 Mo), notes avec composants et diff
 `v0.0.83 → v0.0.84_beta` (P207 `f72cb5d`, P209/P210 `222ec7a`, simplification
 `6e35734`). « Latest » reste `v0.0.83`.
+
+## 2026-12-10 (suite) — lien /fm des préférences SearXNG
+
+Le lien « Préférences SearXNG (/fm) » de la page admin pointe désormais sur
+`/fm?folder=settings&tab=searxng&sub=engine` : l'onglet SearXNG est sélectionné,
+et le sous-onglet « Moteur de recherche » ouvre l'iframe sur la page de
+préférences de SearXNG (`http://127.0.0.1:8888/preferences`, langue, safe
+search, catégories, moteurs). `android_fm.py` (complement) : iframe et bouton
+Actualiser passent sur `/preferences`. `test_p155`/`test_p210` alignés.

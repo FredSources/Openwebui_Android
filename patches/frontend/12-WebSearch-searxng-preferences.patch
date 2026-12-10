@@ -1,5 +1,5 @@
 diff --git a/lib/components/admin/Settings/WebSearch.svelte b/lib/components/admin/Settings/WebSearch.svelte
-index 6c69bce96..21fc3f548 100644
+index 6c69bce96..1eeac6679 100644
 --- a/lib/components/admin/Settings/WebSearch.svelte
 +++ b/lib/components/admin/Settings/WebSearch.svelte
 @@ -22,6 +22,7 @@
@@ -28,7 +28,7 @@ index 6c69bce96..21fc3f548 100644
 +					{:else if webConfig.WEB_SEARCH_ENGINE === 'embedded-searxng'}
 +						<div class="mb-2.5 flex w-full flex-col">
 +							<a
-+								href="/fm"
++								href="/fm?folder=settings&tab=searxng&sub=engine"
 +								target="_blank"
 +								class="self-left text-xs text-blue-500 hover:underline dark:text-blue-400"
 +							>

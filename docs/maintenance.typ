@@ -1306,11 +1306,14 @@ renvoyait un 404. Il a ensuite été *supprimé* à la demande de l'utilisateur
 (R162) : la carte Service ne conserve que les actions de service.
 
 À la demande suivante de l'utilisateur (P157), le sous-onglet « *Moteur de
-recherche* » ne contient *que* l'iframe intégrée de `http://127.0.0.1:8888/`
-— ni titre, ni état, ni boutons de service, ni lien d'ouverture, ni messages.
+recherche* » ne contient *que* l'iframe intégrée de l'instance locale — ni
+titre, ni état, ni boutons de service, ni lien d'ouverture, ni messages.
 Tous ces éléments sont regroupés dans « *Service* », y compris quand le service
 est arrêté. Seules les deux barres d'onglets restent visibles dans la vue
-Moteur, afin de pouvoir revenir à Service.
+Moteur, afin de pouvoir revenir à Service. Depuis P210, cette iframe ouvre
+directement la page de préférences de SearXNG (`http://127.0.0.1:8888/preferences`)
+— langue, safe search, catégories, moteurs — car c'est la cible du lien
+« Préférences SearXNG (/fm) » de la page admin.
 
 La sélection passe par le paramètre `sub` (`service` ou `engine`). Une valeur
 inconnue revient à `service`, si bien qu'un signet ancien continue d'ouvrir la
@@ -2910,8 +2913,10 @@ n'est jamais converti et le choix ultérieur de l'utilisateur est respecté.
 
 Aucun champ pour l'embarqué : ni URL (connue, `127.0.0.1:8888`), ni langue, ni
 safe search, ni catégories, ni plage temporelle. Ces réglages vivent dans `/fm`
-et un lien « Préférences SearXNG (/fm) » y mène. Le tableau ci-dessous récapitule
-les champs retirés et leur raison.
+et un lien « Préférences SearXNG (/fm) » y mène — cible
+`/fm?folder=settings&tab=searxng&sub=engine` : l'onglet SearXNG est sélectionné,
+le sous-onglet « Moteur de recherche » ouvre l'iframe sur la page de préférences
+de SearXNG. Le tableau ci-dessous récapitule les champs retirés et leur raison.
 
 #table(
   columns: (2.2fr, 2.8fr),

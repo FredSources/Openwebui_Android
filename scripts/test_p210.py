@@ -102,7 +102,8 @@ print('OK  config, routeur et outil : options du modèle toujours actives')
 # 7. Frontend : bloc embarqué sans champ + lien /fm, distant avec URL + langue.
 patch = (PROJ / 'patches/frontend/12-WebSearch-searxng-preferences.patch').read_text(encoding='utf-8')
 assert 'searxngPreferencesLink.label' in patch, 'lien vers /fm absent'
-assert 'href="/fm"' in patch, 'lien /fm absent du composant'
+assert ('href="/fm?folder=settings&tab=searxng&sub=engine"' in patch), \
+    'lien /fm absent ou sans cible moteur de recherche'
 assert "WEB_SEARCH_ENGINE === 'embedded-searxng'" in patch
 assert "WEB_SEARCH_ENGINE === 'searxng'" in patch
 for champ in ('SEARXNG_SAFESEARCH', 'SEARXNG_CATEGORIES', 'SEARXNG_TIME_RANGE',

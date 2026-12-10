@@ -1,7 +1,8 @@
 """OpenWebUI Android — navigateur de fichiers /fm + maintenance (P27/P31/P36).
 
 P155 : /fm SearXNG expose deux sous-onglets — « Service » (page historique)
-et « Moteur de recherche » (webview intégrée de l'instance locale 127.0.0.1:8888).
+et « Moteur de recherche » (webview intégrée de l'instance locale 127.0.0.1:8888,
+ouverte sur sa page de préférences depuis P210).
 P156 : le test de recherche pointe sur le service SearXNG, pas sur /search (404).
 P157 : le sous-onglet Moteur ne contient que l'iframe ; tout le reste est dans Service.
 P159 : premier niveau d'onglets supprimé ; état des services dans la sidebar.
@@ -931,7 +932,10 @@ def register_fm(app) -> None:
                         # P155/P157 — le sous-onglet « Moteur de recherche »
                         # garde l'iframe du service local et les barres
                         # d'onglets ; P169 ajoute seulement le bouton Actualiser
-                        # demandé après un redémarrage de l'application.
+                        # demandé après un redémarrage de l'application. P210 :
+                        # l'iframe ouvre directement la page de préférences de
+                        # SearXNG (langue, safe search, catégories, moteurs) —
+                        # c'est la cible du lien de la page admin.
                         page = (
                             sous_onglets
                             + '<div style="display:flex;align-items:center;gap:10px;'
@@ -940,8 +944,8 @@ def register_fm(app) -> None:
                             'onclick="fmRefreshSx()">&#8635; Actualiser</button>'
                             + '<span class="sub" id="sx-refresh-msg"></span></div>'
                             + '<iframe id="sx-frame" class="sxframe" '
-                            'src="http://127.0.0.1:8888/" '
-                            'title="Moteur de recherche SearXNG" loading="lazy"></iframe>'
+                            'src="http://127.0.0.1:8888/preferences" '
+                            'title="Préférences SearXNG" loading="lazy"></iframe>'
                             + '<script>function fmRefreshSx(){'
                             'var f=document.getElementById("sx-frame");'
                             'var b=document.getElementById("sx-refresh");'
@@ -949,7 +953,7 @@ def register_fm(app) -> None:
                             'if(!f)return;'
                             'if(b){b.disabled=true;b.textContent="⏳ Actualisation…";}'
                             'if(m)m.textContent="Rechargement du moteur local…";'
-                            'f.src="http://127.0.0.1:8888/?_="+Date.now();'
+                            'f.src="http://127.0.0.1:8888/preferences?_="+Date.now();'
                             'setTimeout(function(){'
                             'if(b){b.disabled=false;b.textContent="↻ Actualiser";}'
                             'if(m)m.textContent="";},1200);}</script>'

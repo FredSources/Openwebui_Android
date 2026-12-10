@@ -1,46 +1,53 @@
-"""Validation locale P158 : recherche web SearXNG embarquée (moteur amont).
+"""Validation locale P158/P210 : recherche web SearXNG embarquée.
 
 Usage : .venv313/bin/python3 scripts/test_p158.py
 
-P10 puis P158 ajoutaient un moteur « embedded-searxng » au dropdown du frontend
-(patch du composant WebSearch) et l'alias correspondant dans le backend. P203 :
-ce moteur inventé disparaît — le moteur amont « searxng » suffit, réglé sur
-l'instance locale embarquée par `android_main.py` (défaut d'environnement +
-migration des valeurs déjà enregistrées, l'ancienne typo « embeded » comprise).
-Aucun patch frontend ni alias backend n'est nécessaire ; la fonctionnalité
-recherche reste inchangée (instance locale, aucun réglage requis).
+P158 avait retiré le moteur inventé « embedded-searxng » (P203 : le moteur
+amont « searxng », réglé sur l'URL locale, suffit). P210 le RÉINTRODUIT comme
+alias explicite de l'instance embarquée : il déclenche les préférences de
+l'iframe /fm (cookies) et les surcharges admin, alors qu'un « searxng »
+distant garde le comportement amont strictement inchangé.
+
+Ce test couvre : la présence des deux moteurs dans le menu, les branches
+backend, les défauts d'environnement et la migration (typo seule).
 """
-import os
 import sqlite3
 import sys
 import tempfile
 from pathlib import Path
 
 PROJ = Path(__file__).resolve().parents[1]
-print('=== P158 — moteur SearXNG amont, réglé par l’environnement ===')
+print('=== P158/P210 — moteur SearXNG embarqué ===')
 
-# 1. Plus de patch frontend dédié, plus d'alias backend.
+# 1. Menu : les deux moteurs, un seul libellé convivial pour l'alias.
 assert not (PROJ / 'patches/frontend/09-WebSearch.svelte.patch').exists(), \
-    'patch 09-WebSearch.svelte encore présent'
+    'patch 09 historique encore présent'
+assert (PROJ / 'patches/frontend/12-WebSearch-searxng-preferences.patch').exists(), \
+    'patch frontend P210 absent'
 web = (PROJ / 'vendor/open-webui/src/lib/components/admin/Settings/WebSearch.svelte'
        ).read_text(encoding='utf-8')
-assert 'embedded-searxng' not in web, 'le composant amont porte encore le moteur inventé'
-assert "'searxng'" in web, 'le moteur amont searxng a disparu du dropdown'
-retrieval = (PROJ / 'src/open_webui/routers/retrieval.py').read_text(encoding='utf-8')
-assert 'embedded-searxng' not in retrieval and 'embeded-searxng' not in retrieval, \
-    'alias backend encore présent'
-assert "elif engine == 'searxng':" in retrieval, 'branche searxng amont disparue'
-print('OK  aucun alias : le moteur amont « searxng » est utilisé tel quel')
+assert "'searxng'" in web and "'embedded-searxng'" in web, \
+    'les moteurs searxng / embedded-searxng doivent figurer au menu'
+assert 'searxngEmbedded.label' in web, 'libellé convivial de l’alias absent'
+print('OK  menu : searxng + embedded-searxng (libellé dédié)')
 
-# 2. android_main.py règle l'instance locale et migre les anciennes valeurs.
+# 2. Backend : branche amont + alias explicite, une seule graphie.
+retrieval = (PROJ / 'src/open_webui/routers/retrieval.py').read_text(encoding='utf-8')
+assert "elif engine == 'searxng':" in retrieval, 'branche searxng amont disparue'
+assert 'EMBEDDED_SEARXNG_ENGINE' in retrieval, 'alias embedded-searxng absent'
+assert 'embedded_searxng' not in retrieval, 'graphie à souligné interdite (cohérence : « - »)'
+print('OK  backend : searxng amont + alias embedded-searxng')
+
+# 3. android_main : défaut searxng, URL locale, migration de la seule typo.
 android = (PROJ / 'app/src/main/python/android_main.py').read_text(encoding='utf-8')
 assert 'os.environ.setdefault("WEB_SEARCH_ENGINE", "searxng")' in android
 assert 'os.environ.setdefault("SEARXNG_QUERY_URL", "http://127.0.0.1:8888/search?q=<query>")' in android
-assert 'also_replace=("embedded-searxng", "embeded-searxng")' in android
-print('OK  android_main : défaut searxng + URL locale + migration des anciennes valeurs')
+assert 'also_replace=("embeded-searxng",)' in android
+assert 'also_replace=("embedded-searxng", "embeded-searxng")' not in android, \
+    'l’alias valide ne doit pas être écrasé au démarrage'
+print('OK  android_main : défaut searxng + URL locale + migration de la typo')
 
-# 3. Comportement : la migration réécrit une base ancienne (typo comprise) et
-#    laisse intacte une URL choisie par l'utilisateur.
+# 4. Comportement de la migration sur une base ancienne.
 sys.path = [str(PROJ / 'app/src/main/python')] + [
     p for p in sys.path if p not in ('', str(PROJ))]
 import android_main as am  # noqa: E402
@@ -50,7 +57,7 @@ with tempfile.TemporaryDirectory(dir='/tmp/opencode', prefix='p158-') as tmp:
     base = Path(tmp)
     con = sqlite3.connect(base / 'webui.db')
     con.execute('CREATE TABLE config (key TEXT, value TEXT, updated_at INTEGER)')
-    for cle, valeur in (('web.search.engine', '"embedded-searxng"'),
+    for cle, valeur in (('web.search.engine', '"embeded-searxng"'),
                         ('web.search.searxng_query_url', '""')):
         con.execute('INSERT INTO config (key, value, updated_at) VALUES (?, ?, 0)',
                     (cle, valeur))
@@ -58,7 +65,7 @@ with tempfile.TemporaryDirectory(dir='/tmp/opencode', prefix='p158-') as tmp:
     con.close()
 
     am._force_config_value(base, 'web.search.engine', 'searxng',
-                           also_replace=('embedded-searxng', 'embeded-searxng'))
+                           also_replace=('embeded-searxng',))
     am._force_config_value(base, 'web.search.searxng_query_url', URL_LOCALE)
 
     con = sqlite3.connect(base / 'webui.db')
@@ -68,7 +75,20 @@ with tempfile.TemporaryDirectory(dir='/tmp/opencode', prefix='p158-') as tmp:
     con.close()
     assert moteur == '"searxng"', moteur
     assert url == f'"{URL_LOCALE}"', url
-    print('OK  migration : embedded-searxng -> searxng, URL locale remplie')
+    print('OK  migration : embeded-searxng (typo) -> searxng, URL locale remplie')
+
+    # L'alias valide est conservé (plus de réécriture forcée).
+    con = sqlite3.connect(base / 'webui.db')
+    con.execute("UPDATE config SET value='\"embedded-searxng\"' WHERE key='web.search.engine'")
+    con.commit()
+    con.close()
+    am._force_config_value(base, 'web.search.engine', 'searxng',
+                           also_replace=('embeded-searxng',))
+    con = sqlite3.connect(base / 'webui.db')
+    moteur = con.execute("SELECT value FROM config WHERE key='web.search.engine'").fetchone()[0]
+    con.close()
+    assert moteur == '"embedded-searxng"', 'l’alias embedded-searxng a été écrasé'
+    print('OK  l’alias embedded-searxng choisi par l’utilisateur est préservé')
 
     # Une URL choisie à la main n'est jamais écrasée.
     con = sqlite3.connect(base / 'webui.db')
@@ -84,4 +104,4 @@ with tempfile.TemporaryDirectory(dir='/tmp/opencode', prefix='p158-') as tmp:
     assert 'searxng-distant.example' in url, 'l’URL choisie par l’utilisateur a été écrasée'
     print('OK  l’URL choisie par l’utilisateur est préservée')
 
-print('\nTous les cas P158 sont valides.')
+print('\nTous les cas P158/P210 sont valides.')

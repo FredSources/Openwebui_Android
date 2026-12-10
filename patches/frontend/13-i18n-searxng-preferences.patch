@@ -1,0 +1,54 @@
+diff --git a/lib/i18n/locales/en-US/translation.json b/lib/i18n/locales/en-US/translation.json
+index 0a7ac8ea8..85ee80fa5 100644
+--- a/lib/i18n/locales/en-US/translation.json
++++ b/lib/i18n/locales/en-US/translation.json
+@@ -4050,6 +4050,22 @@
+ 	"settings.admin.web.searchResultCount.label": "Search Result Count",
+ 	"settings.admin.web.searxngQueryUrl.label": "Searxng Query URL",
+ 	"settings.admin.web.searxngSearchLanguageAllEnEsDeFrEtc.label": "Searxng search language (all, en, es, de, fr, etc.)",
++	"settings.admin.web.searxngEmbedded.label": "SearXNG (embedded)",
++	"settings.admin.web.searxngPreferences.label": "Use embedded instance preferences",
++	"settings.admin.web.searxngPreferences.description": "Apply the language, safe search, categories and engines set on the embedded SearXNG page (/fm). An empty field defers to it.",
++	"settings.admin.web.searxngSafesearch.label": "Safe search",
++	"settings.admin.web.searxngSafesearch.off": "Off",
++	"settings.admin.web.searxngSafesearch.moderate": "Moderate",
++	"settings.admin.web.searxngSafesearch.strict": "Strict",
++	"settings.admin.web.searxngCategories.label": "Categories",
++	"settings.admin.web.searxngCategories.placeholder": "Auto (embedded default), e.g. general,news",
++	"settings.admin.web.searxngTimeRange.label": "Time range",
++	"settings.admin.web.searxngTimeRange.day": "Past day",
++	"settings.admin.web.searxngTimeRange.week": "Past week",
++	"settings.admin.web.searxngTimeRange.month": "Past month",
++	"settings.admin.web.searxngTimeRange.year": "Past year",
++	"settings.admin.web.searxngModelOptions.label": "Let the model choose search options",
++	"settings.admin.web.searxngModelOptions.description": "Allow the model to override language, safe search, time range and categories per request.",
+ 	"settings.admin.web.sections.loader.title": "Loader",
+ 	"settings.admin.web.sections.search.title": "Search",
+ 	"settings.admin.web.serpapiApiKey.label": "SerpApi API Key",
+diff --git a/lib/i18n/locales/fr-FR/translation.json b/lib/i18n/locales/fr-FR/translation.json
+index 2af71ae96..a73e3b4ec 100644
+--- a/lib/i18n/locales/fr-FR/translation.json
++++ b/lib/i18n/locales/fr-FR/translation.json
+@@ -4074,6 +4074,22 @@
+ 	"settings.admin.web.searchResultCount.label": "Nombre de résultats de recherche",
+ 	"settings.admin.web.searxngQueryUrl.label": "URL de recherche SearXNG",
+ 	"settings.admin.web.searxngSearchLanguageAllEnEsDeFrEtc.label": "Langue de recherche SearXNG (all, en, es, de, fr, etc.)",
++	"settings.admin.web.searxngEmbedded.label": "SearXNG (embarqué)",
++	"settings.admin.web.searxngPreferences.label": "Utiliser les préférences de l'instance embarquée",
++	"settings.admin.web.searxngPreferences.description": "Applique la langue, le safe search, les catégories et les moteurs réglés dans la page SearXNG embarquée (/fm). Un champ vide lui délègue le choix.",
++	"settings.admin.web.searxngSafesearch.label": "Safe search",
++	"settings.admin.web.searxngSafesearch.off": "Désactivé",
++	"settings.admin.web.searxngSafesearch.moderate": "Modéré",
++	"settings.admin.web.searxngSafesearch.strict": "Strict",
++	"settings.admin.web.searxngCategories.label": "Catégories",
++	"settings.admin.web.searxngCategories.placeholder": "Auto (défaut de l'instance), ex. general,news",
++	"settings.admin.web.searxngTimeRange.label": "Plage temporelle",
++	"settings.admin.web.searxngTimeRange.day": "Dernier jour",
++	"settings.admin.web.searxngTimeRange.week": "Dernière semaine",
++	"settings.admin.web.searxngTimeRange.month": "Dernier mois",
++	"settings.admin.web.searxngTimeRange.year": "Dernière année",
++	"settings.admin.web.searxngModelOptions.label": "Laisser le modèle choisir les options",
++	"settings.admin.web.searxngModelOptions.description": "Autorise le modèle à surcharger, requête par requête, la langue, le safe search, la plage temporelle et les catégories.",
+ 	"settings.admin.web.sections.loader.title": "Chargeur",
+ 	"settings.admin.web.sections.search.title": "Recherche",
+ 	"settings.admin.web.serpapiApiKey.label": "Clé API SerpApi",

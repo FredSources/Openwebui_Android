@@ -1,8 +1,81 @@
 diff --git a/retrieval/web/searxng.py b/retrieval/web/searxng.py
-index a4b3139..58afc4c 100644
 --- a/retrieval/web/searxng.py
 +++ b/retrieval/web/searxng.py
-@@ -72,6 +72,7 @@ async def search_searxng(
+@@ -4,6 +4,7 @@
+ import ssl
+ from functools import lru_cache
+ 
++from open_webui import android_cookies
+ from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, SEARXNG_CLIENT_CERT_FILE, SEARXNG_CLIENT_KEY_FILE
+ from open_webui.retrieval.web.main import SearchResult, get_filtered_results
+ from open_webui.utils.session_pool import get_session
+@@ -46,23 +47,60 @@
+     """Query a SearXNG instance and return results sorted by relevance score.
+ 
+     Optional keyword arguments (language, safesearch, time_range, categories)
+-    are forwarded directly as SearXNG query parameters.
++    are forwarded directly as SearXNG query parameters. ``use_webview_preferences``
++    (P210) activates the local instance's WebView cookies for the embedded
++    SearXNG only; a remote instance keeps the upstream behaviour.
+     """
+     # Normalise legacy ``<query>``-style URLs by stripping any query string.
+     if '<query>' in query_url:
+         query_url = query_url.split('?')[0]
+ 
++    # P210 — l'iframe /fm règle l'instance embarquée : langue, safe search,
++    # catégories, moteurs. Ces préférences vivent dans les cookies de la
++    # WebView ; on les relaie au format officiel `preferences=` (base64 zlib),
++    # seul transport des moteurs. Portée stricte : instance locale seulement.
++    utiliser_preferences = bool(kwargs.get('use_webview_preferences')) and android_cookies.est_url_locale(query_url)
++    prefs_blob = android_cookies.preferences_param() if utiliser_preferences else None
++    prefs_jetons = android_cookies.jetons_cookies() if utiliser_preferences else {}
++
+     params = {
+         'q': query,
+         'format': 'json',
+         'pageno': 1,
+-        'safesearch': kwargs.get('safesearch', '1'),
+-        'language': kwargs.get('language', 'all').strip().rstrip(','),
+-        'time_range': kwargs.get('time_range', ''),
+-        'categories': ''.join(kwargs.get('categories', [])),
+         'theme': 'simple',
+         'image_proxy': 0,
+     }
++    if prefs_blob:
++        params['preferences'] = prefs_blob
++
++    # Priorité : option explicite (modèle, puis config) > cookie SearXNG >
++    # valeur actuelle de l'application. Une valeur absente ou « auto » délègue
++    # au cookie quand il existe, sinon à la valeur de repli.
++    def _option(nom: str, defaut):
++        valeur = kwargs.get(nom)
++        if valeur is not None and valeur != '' and valeur != 'auto':
++            return valeur
++        if nom in prefs_jetons:
++            return None  # le cookie s'applique via `preferences=`
++        return defaut
++
++    safesearch = _option('safesearch', '1')
++    if safesearch is not None:
++        params['safesearch'] = str(safesearch)
++
++    language = _option('language', 'all')
++    if language is not None:
++        params['language'] = str(language).strip().rstrip(',')
++
++    categories = _option('categories', '')
++    if isinstance(categories, (list, tuple)):
++        categories = ','.join(str(c) for c in categories)
++    if categories:
++        params['categories'] = categories
++
++    time_range = _option('time_range', '')
++    if time_range:
++        params['time_range'] = str(time_range)
+ 
+     log.debug('searching %s', query_url)
+ 
+@@ -72,6 +110,7 @@
          headers=_SEARXNG_HEADERS,
          params=params,
          ssl=_get_ssl_context(),

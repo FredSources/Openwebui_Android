@@ -419,6 +419,20 @@ def check_apk(apk: pathlib.Path) -> None:
                                 b"SEARXNG_QUERY_URL" in o for o in am_pyc):
                             err(f"{label} : réglage SEARXNG_QUERY_URL absent de "
                                 f"android_main.pyc (recherche web sans instance locale)")
+                        # P210 — préférences de l'iframe /fm : le pont Java
+                        # (appelé par reflection depuis Python) et le module
+                        # Python doivent être livrés ensemble ; sans eux, la
+                        # recherche ignore les réglages de la page embarquée.
+                        if dex and b"WebViewCookies" not in dex:
+                            err(f"{label} : pont WebViewCookies absent des dex "
+                                f"(préférences /fm ignorées)")
+                        ac_pyc = [bundle.read(n) for n in noms_b
+                                  if n.endswith("android_cookies.pyc")]
+                        if not ac_pyc or not any(
+                                b"preferences" in o and b"normaliser_options" in o
+                                for o in ac_pyc):
+                            err(f"{label} : android_cookies.pyc absent ou incomplet "
+                                f"(blob preferences= / options du modèle)")
                         # P189 — relais WebSocket du terminal : sans la
                         # désactivation du délai de lecture, une session muette
                         # est fermée au bout de 300 s et le client affiche

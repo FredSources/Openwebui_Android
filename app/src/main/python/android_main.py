@@ -215,19 +215,25 @@ def _prepare_env(files_dir: str | None = None, exec_dir: str | None = None) -> P
     _force_config_value(data_dir, "audio.stt.engine", "web")
 
     # Recherche web : moteur « searxng » de l'amont, pointé sur l'instance
-    # SearXNG locale embarquée (aucun réglage requis). P203 : plus de moteur
-    # « embedded-searxng » inventé — l'URL locale pré-remplie suffit ; les
-    # valeurs déjà enregistrées sont migrées (l'ancienne typo « embeded »
-    # comprise).
+    # SearXNG locale embarquée (aucun réglage requis). P203 : l'URL locale
+    # pré-remplie suffit ; P210 : l'alias explicite « embedded-searxng » reste
+    # accepté (même instance locale), seule l'ancienne typo est migrée.
     os.environ.setdefault("WEB_SEARCH_ENGINE", "searxng")
     os.environ.setdefault("SEARXNG_QUERY_URL", "http://127.0.0.1:8888/search?q=<query>")
     _force_config_value(
         data_dir, "web.search.engine", "searxng",
-        also_replace=("embedded-searxng", "embeded-searxng"),
+        also_replace=("embeded-searxng",),
     )
     _force_config_value(
         data_dir, "web.search.searxng_query_url",
         "http://127.0.0.1:8888/search?q=<query>",
+    )
+    # P210 — langue « automatique » par défaut : vide = laisser le cookie de
+    # l'iframe /fm décider (repli `all`). Migration UNIQUE de l'ancienne valeur
+    # `all` ; ensuite l'utilisateur peut la choisir sans être réécrit.
+    _force_config_value(
+        data_dir, "web.search.searxng_language", "",
+        also_replace=("all",), once_key="web.search.searxng_language.auto",
     )
 
     # P203 — réglages dont l'amont suppose un service local (MinerU/Tika/
@@ -272,13 +278,18 @@ def _prepare_env(files_dir: str | None = None, exec_dir: str | None = None) -> P
     os.environ.setdefault("ENABLE_OLLAMA_API", os.environ.get("ENABLE_OLLAMA_API", "true"))
 
 
-def _force_config_value(data_dir: Path, key: str, value, also_replace: tuple = ()) -> None:
+def _force_config_value(
+    data_dir: Path, key: str, value, also_replace: tuple = (), once_key: str = ''
+) -> None:
     """Force une valeur de config en base si la clé est absente, vide, ou obsolète.
 
     `value` est sérialisé en JSON (`str` → chaîne, `bool` → vrai booléen JSON).
     Les réglages sont stockés dans la table `config` (JSON) : les valeurs déjà
     semées ('') ne sont pas remplacées par la simple variable d'environnement.
     `also_replace` liste les anciennes valeurs à migrer (ex. typo « embeded »).
+    `once_key` : migration UNIQUE — si ce marqueur existe déjà, la fonction ne
+    touche à rien (l'utilisateur peut ensuite revenir à l'ancienne valeur sans
+    qu'elle soit réécrite au démarrage suivant).
     Écrit en SQLite direct, avant le démarrage du serveur (pas de course).
     """
     import json
@@ -291,6 +302,10 @@ def _force_config_value(data_dir: Path, key: str, value, also_replace: tuple = (
     try:
         con = sqlite3.connect(db_path, timeout=5)
         try:
+            if once_key and con.execute(
+                "SELECT 1 FROM config WHERE key=?", (once_key,)
+            ).fetchone():
+                return
             row = con.execute("SELECT value FROM config WHERE key=?", (key,)).fetchone()
             current = None
             if row is not None:
@@ -315,6 +330,12 @@ def _force_config_value(data_dir: Path, key: str, value, also_replace: tuple = (
                     log.info("config %s migré : %r → %r", key, current, value)
                 else:
                     log.info("config %s forcé à %r", key, value)
+            if once_key:
+                con.execute(
+                    "INSERT OR REPLACE INTO config (key, value, updated_at) VALUES (?, ?, ?)",
+                    (once_key, json.dumps(True), int(time.time())),
+                )
+                con.commit()
         finally:
             con.close()
     except Exception as exc:  # table absente, DB verrouillée… : non bloquant

@@ -98,9 +98,9 @@ base = b'folder=settings&tab=searxng'
 html_service = rendre(base)
 assert 'Paramètres &mdash; SearXNG' in html_service
 assert 'SX_json' in html_service and 'Enregistrer les réglages' in html_service
-assert 'Moteur : <code>searxng</code>' in html_service
+assert 'Moteur : <code>searxng</code> ou <code>embedded-searxng</code>' in html_service
 assert 'instance locale embarquée' in html_service
-assert 'embedded-searxng' not in html_service, 'ancien moteur inventé encore affiché'
+assert 'embeded-searxng' not in html_service, 'ancienne typo encore affichée'
 assert 'http://127.0.0.1:8888/search?q=&lt;query&gt;' in html_service
 assert 'subtab on' in html_service and 'sub=service' in html_service
 assert 'sub=engine' in html_service

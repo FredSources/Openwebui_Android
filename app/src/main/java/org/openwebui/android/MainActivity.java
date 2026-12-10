@@ -1055,6 +1055,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        // P210 — les préférences SearXNG de l'iframe /fm vivent dans les
+        // cookies de la WebView : on force leur écriture sur disque pour que
+        // la recherche web du modèle les voie même après mise en arrière-plan.
+        WebViewCookies.flush();
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
         // P145 — garde-fou : jamais de canal notification bloqué en muet
         // si l'activité meurt pendant une session de reconnaissance.

@@ -973,8 +973,9 @@ def register_fm(app) -> None:
                             # Open WebUI pour le moteur SearXNG embarqué.
                             + '<div class="sxcfg">'
                             + '<p class="sub">À configurer dans Open WebUI &rarr; Réglages &rarr; Web :</p>'
-                            + '<p class="sub">Moteur : <code>searxng</code> '
-                            + '(instance locale embarquée, réglé automatiquement)</p>'
+                            + '<p class="sub">Moteur : <code>searxng</code> ou '
+                            + '<code>embedded-searxng</code> (instance locale '
+                            + 'embarquée, réglé automatiquement)</p>'
                             + '<p class="sub">URL de requête SearXNG : <code>'
                             + _html.escape('http://127.0.0.1:8888/search?q=<query>')
                             + '</code></p></div>'

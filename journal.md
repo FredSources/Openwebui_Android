@@ -8412,3 +8412,62 @@ notes, release). Release `v0.0.84_beta` : `isPrerelease=true`, `isDraft=false`,
 (Open WebUI `v0.13.5`, SearXNG `1.0.0+4101794`, commit `4101794`) et diff
 `v0.0.83 → v0.0.84_beta` contenant le commit P207 `f72cb5d`.
 « Latest » reste `v0.0.83` (une beta ne peut jamais le devenir).
+
+## 2026-12-10 — P209/P210 : préférences SearXNG de /fm et options du modèle
+
+Demandes : « les recherches web du modèle doivent appliquer les préférences
+réglées dans l'iframe /fm », « les options de la page admin Web Search sont
+prioritaires », « P209 : le modèle peut choisir ponctuellement des options ».
+Contrainte : ne rien changer pour un SearXNG non local.
+
+Constat : la WebView conserve bien les cookies SearXNG posés par `/fm`, mais
+`search_searxng` utilise un `CookieJar` aiohttp séparé — les préférences
+(langue, safe search, catégories, moteurs, plugins) n'atteignaient jamais la
+recherche du backend. `search_web(query, count)` n'offrait en outre aucun choix
+d'option au modèle.
+
+Solution en trois briques :
+
+- `WebViewCookies.java` (nouveau) : lecture du `CookieManager` sur le thread
+  principal avec verrou court, `flush()` sur `onPause()` de `MainActivity` ;
+- `patches/complements/open_webui/android_cookies.py` (nouveau) : détection de
+  l'URL locale, liste blanche des cookies SearXNG (`token`, `owui-session`,
+  `oauth_id`… ignorés — le cookie de l'hôte 127.0.0.1 est partagé avec le port
+  8080), encodage officiel `preferences=` (base64 urlsafe + zlib + `urlencode`),
+  normalisation des options du modèle ;
+- `searxng.py` / `routers/retrieval.py` : blob conditionnel et surcharges.
+
+Priorité : option du modèle (P209) > réglage admin > cookie `/fm` > repli amont
+(`all`, `1`, catégories par défaut). Une valeur admin vide = « auto » (le cookie
+décide). `embedded-searxng` est réintroduit comme alias explicite (graphie unique
+avec trait d'union), tandis qu'un `searxng` pointé sur une URL locale détecte
+aussi le mode embarqué ; un SearXNG distant garde le comportement amont strict.
+La typo `embeded-searxng` est migrée seule ; l'alias valide n'est plus écrasé.
+La langue passe à `''` par défaut avec migration UNIQUE de `'all'`
+(`web.search.searxng_language.auto`).
+
+Réglages admin ajoutés (`DEFAULT_CONFIG`) : `SEARXNG_SAFESEARCH`,
+`SEARXNG_CATEGORIES`, `SEARXNG_TIME_RANGE`, `SEARXNG_USE_WEBVIEW_PREFERENCES`,
+`SEARXNG_MODEL_OPTIONS` ; champs correspondants dans `WebConfig`, les réponses
+get/update et `WebSearch.svelte` (patchs frontend 12 et 13, i18n en-US/fr-FR).
+
+P209 : l'outil `search_web` accepte `language`, `safesearch`, `time_range` et
+`categories`, avec validation puis normalisation (`1` → `'1'`, `WEEK` → `week`,
+liste ou virgules pour les catégories, valeurs invalides ignorées). Un premier
+essai en `Literal['0','1','2']` rejetait l'entier `1` émis par les modèles :
+corrigé en `int | str` et déplacé dans `android_cookies.normaliser_options()`.
+L'interrupteur admin `SEARXNG_MODEL_OPTIONS` coupe la fonctionnalité.
+
+Corrigé au passage : `''.join(categories)` → `','.join(...)` (bug de jointure
+historique) et la page `/fm` annonce désormais `searxng` ou `embedded-searxng`.
+
+Tests : `scripts/test_p210.py` (nouveau : portée, liste blanche, blob,
+priorités, normalisation, garde-fous, i18n) ; `test_p158.py` réécrit (menu,
+branches, migration, alias préservé) ; `test_p155.py` aligné sur les deux
+valeurs de moteur ; `check_apk.py` vérifie désormais le pont `WebViewCookies`
+dans les dex et le module `android_cookies.pyc` ; suite rapide 24 tests verts.
+Patches backend 04, 16, 23 et 28 régénérés ; `docs/maintenance.typ` complété
+(section P210) et PDF/TXT recompilés. Décision utilisateur : le tag
+`v0.0.84_beta` est RÉUTILISÉ — l'ancienne prerelease (P207 seul, publiée le
+2026-12-09) est supprimée puis recréée sur ce commit, avec P207 + P209/P210.
+`VERSION` = `0.0.84_beta`.

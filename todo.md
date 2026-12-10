@@ -797,5 +797,20 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       `patches/backend/30-utils__memory.py.patch` régénéré,
       `scripts/test_p207.py` (statique + bout en bout SQLite) ; `--check` 0 échec
 - [x] v0.0.84_beta — P207 : version `VERSION` = `0.0.84_beta`, doc/journal à jour
+- [x] P210 — préférences SearXNG de `/fm` appliquées aux recherches du modèle :
+      pont `WebViewCookies` (+ `flush()` sur `onPause`), module
+      `android_cookies.py` (liste blanche, blob `preferences=`, priorités),
+      surcharges admin (`SEARXNG_SAFESEARCH/CATEGORIES/TIME_RANGE/
+      USE_WEBVIEW_PREFERENCES/MODEL_OPTIONS`, vide = auto), alias
+      `embedded-searxng` réintroduit (typographie unique), migration unique de
+      la langue `all` → `''` ; patchs 04/16/23/28 + frontend 12/13, `test_p210`
+      (statique/comportemental), `test_p158`/`test_p155` revus
+- [x] P209 — l'outil `search_web` accepte `language`, `safesearch`,
+      `time_range`, `categories` ; normalisation des formes proches
+      (`int`, casse, liste) dans `android_cookies.normaliser_options()`
+- [x] v0.0.84_beta (tag réutilisé) — P209/P210 : `VERSION` = `0.0.84_beta`,
+      suite rapide 24 tests verte, `apply_patches.sh --check` 0 échec, doc
+      PDF/TXT recompilés ; l'ancienne prerelease du 2026-12-09 (P207 seul) est
+      supprimée puis recréée avec P207 + P209/P210
 - [ ] P206 suite — alignement Open WebUI 0.13.5 : cryptography 48, lxml 6,
       numpy 2, bcrypt 5, argon2 25, pillow 13, regex, psutil, Brotli (cross-build)

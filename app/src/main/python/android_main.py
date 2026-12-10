@@ -1057,7 +1057,7 @@ def _run_minidebian_init(exec_home: Path, tools: str = "") -> tuple[bool, str]:
     echec = (resultat.returncode != 0
              or "ÉCHEC" in sortie or "échec" in sortie
              or "Permission denied" in sortie)
-    return (not echec), sortie[-1200:]
+    return (not echec), sortie[-6000:]
 
 
 def minidebian_init(tools: str = "") -> str:

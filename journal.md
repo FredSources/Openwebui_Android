@@ -8609,3 +8609,12 @@ Suite rapide 25/25, `--check` 0 échec. Docs recompilées.
 Commit `ec3df5f`. CI 48659193737 verte en 8 min 59 s. Release `v0.0.84_beta`
 recréée : `isPrerelease=true`, `isDraft=false`, 2 APK (debug 283,3 Mo, release
 273,2 Mo). « Latest » reste `v0.0.83`.
+
+## 2026-12-10 (suite) — P211 : retour à la ligne du résultat + texte /fm
+
+- `/fm` Open Terminal → Service : retiré « — confinement P194 » du texte du
+  Shell root (le confinement reste documenté dans les docs).
+- Résultat de l'initialisation : le message affiché garde désormais ses retours
+  à la ligne (`white-space: pre-line` sur `#svcmsg` dans `otInit`) ; le contenu
+  renvoyé passe de `sortie[-1200:]` à `sortie[-6000:]` pour ne pas tronquer le
+  début d'un run normal.

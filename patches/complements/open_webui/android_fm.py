@@ -1039,7 +1039,11 @@ def register_fm(app) -> None:
                     init_js = (
                         '<script>function otInit(){'
                         'var e=document.getElementById("svcmsg");'
-                        'if(e)e.textContent="Initialisation en cours (apt update + outils)…";'
+                        # P211 — le résultat multi-ligne doit garder ses
+                        # retours à la ligne (white-space: pre-line) pour être
+                        # lisible ; les autres messages restent sur une ligne.
+                        'if(e){e.style.whiteSpace="pre-line";'
+                        'e.textContent="Initialisation en cours (apt update + outils)…";}'
                         'fetch("/fm/ot/init",{method:"POST"})'
                         '.then(function(r){return r.json();})'
                         '.then(function(d){if(e)e.textContent=(d.detail||d.status||"");})'
@@ -1085,7 +1089,7 @@ def register_fm(app) -> None:
                             + '<p class="sub">Shell root : mini-Debian trixie isolé sous proot. '
                             + '<code>/root/work</code> vit DANS le conteneur mini-Debian '
                             + '(racine <code>/root</code> du rootfs, aucun dossier externe '
-                            + 'monté — confinement P194). Le home <code>/root</code> est '
+                            + 'monté). Le home <code>/root</code> est '
                             + 'visible dans le navigateur via SAF, et <code>/root/work</code> '
                             + 'est la zone de jonction du navigateur de fichiers (open_terminal). '
                             + 'Les binaires restent dans le stockage interne de l’application.</p>'

@@ -8563,3 +8563,16 @@ Embarquement : `apply_patches.sh` copie le script dans
 exige l'asset. Test `scripts/test_p211.py` (contenu, garde de simulation,
 embarquement, entrées, contrôle APK) ajouté à la suite rapide (25 tests).
 Docs `maintenance.typ` (section P211) et `minidebian-android.typ` recompilées.
+
+## 2026-12-10 (suite) — P211 publiée (tag réutilisé)
+
+Commit de livraison `a1be273`. Contrôles locaux : suite rapide 25/25 verte,
+`apply_patches.sh --check` 0 échec (backend 376, frontend 1078, open_terminal
+61, proot_distro 80, SearXNG 617 fichiers identiques), `py_compile` de
+`android_main.py` et `android_fm.py` OK. Docs `maintenance.pdf` et
+`minidebian-android.pdf` recompilées.
+
+Ancienne prerelease/tag supprimés, tag `v0.0.84_beta` recréé sur `a1be273` puis
+poussé. CI 48652046727 verte en 7 min 47 s. Release recréée :
+`isPrerelease=true`, `isDraft=false`, 2 APK (debug 283,3 Mo, release 273,2 Mo).
+« Latest » reste `v0.0.83`.

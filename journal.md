@@ -8603,3 +8603,9 @@ Correctifs :
 
 Tests : `test_p211` étendu (préfixe fake-root, sonde rename, robustesse).
 Suite rapide 25/25, `--check` 0 échec. Docs recompilées.
+
+## 2026-12-10 (suite) — P211 (correction dpkg) publiée
+
+Commit `ec3df5f`. CI 48659193737 verte en 8 min 59 s. Release `v0.0.84_beta`
+recréée : `isPrerelease=true`, `isDraft=false`, 2 APK (debug 283,3 Mo, release
+273,2 Mo). « Latest » reste `v0.0.83`.

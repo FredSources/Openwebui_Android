@@ -8516,3 +8516,17 @@ Patchs backend 04/16/23/28 et frontend 12/13 régénérés depuis l'arbre ;
 `test_p210`/`test_p158`/`test_p202` revus ; `docs/maintenance.typ` section P210
 réécrite (tableau des champs retirés). `VERSION` inchangé (`0.0.84_beta`) : le
 tag est de nouveau réutilisé (« regenere la meme version »).
+
+## 2026-12-10 (suite) — regénération du tag v0.0.84_beta
+
+Commit de livraison `6e35734` (« P210 — instance embarquée réglée par /fm
+seule »). Contrôles locaux : suite rapide 24/24 verte, `test_p155` vert,
+`apply_patches.sh --check` 0 échec (backend 376, frontend 1078, open_terminal
+61, proot_distro 80, SearXNG 617 fichiers identiques). Doc recompilée.
+
+Ancienne prerelease et tag supprimés (`gh release delete --cleanup-tag`), tag
+`v0.0.84_beta` recréé sur `6e35734` puis poussé. CI 48505349286 verte en
+7 min 56 s. Release recréée : `isPrerelease=true`, `isDraft=false`, 2 APK
+(debug 283,3 Mo, release 273,2 Mo), notes avec composants et diff
+`v0.0.83 → v0.0.84_beta` (P207 `f72cb5d`, P209/P210 `222ec7a`, simplification
+`6e35734`). « Latest » reste `v0.0.83`.

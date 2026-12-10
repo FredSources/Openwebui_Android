@@ -175,7 +175,7 @@ def normaliser_options(
     Les modèles produisent volontiers des formes proches de la cible (niveau
     entier, plage en majuscules, catégories en liste) : on accepte ces formes
     et on ne transmet que des valeurs sûres. Une valeur invalide est ignorée
-    (repli sur le réglage admin ou le cookie).
+    (repli sur les préférences de l'iframe `/fm`).
     """
     options: dict[str, str] = {}
     if language:
@@ -207,25 +207,13 @@ def normaliser_options(
     return options
 
 
-def parametres_recherche(config: dict, options: dict | None = None) -> dict:
+def parametres_recherche(options: dict | None = None) -> dict:
     """Paramètres SearXNG de l'instance embarquée (P210).
 
-    Priorité : option ponctuelle du modèle > réglage admin > préférence de
-    l'iframe `/fm` (cookie, appliqué par ``search_searxng``) > repli amont.
-    Une valeur vide ou ``auto`` délègue au cookie / au repli.
-
-    ``config`` est le dictionnaire de configuration d'Open WebUI (clés
-    ``web.search.searxng_*``) ; ``options`` les choix ponctuels du modèle.
+    L'admin n'expose AUCUN réglage pour l'instance embarquée : sa langue, son
+    safe search, ses catégories et ses moteurs viennent uniquement de l'iframe
+    `/fm` (cookie, appliqué par ``search_searxng``). Seules les options
+    ponctuelles du modèle (P209) peuvent surcharger une requête, avec la
+    priorité la plus forte.
     """
-    kwargs = {
-        'language': config['web.search.searxng_language'],
-        'safesearch': config['web.search.searxng_safesearch'],
-        'categories': config['web.search.searxng_categories'],
-        'time_range': config['web.search.searxng_time_range'],
-        'use_webview_preferences': config['web.search.searxng_use_webview_preferences'],
-    }
-    for cle in ('language', 'safesearch', 'categories', 'time_range'):
-        valeur = (options or {}).get(cle)
-        if valeur not in (None, ''):
-            kwargs[cle] = valeur
-    return kwargs
+    return normaliser_options(**(options or {}))

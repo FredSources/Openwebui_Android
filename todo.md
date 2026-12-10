@@ -815,5 +815,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] v0.0.84_beta — publication (tag réutilisé) : CI 48494999911 verte,
       prerelease recréée (2 APK debug 297,1 Mo / release 286,5 Mo),
       `v0.0.83` toujours Latest
+- [ ] v0.0.84_beta (regénération) — P210 simplifié : `embedded-searxng` par
+      défaut, page admin réduite au lien `/fm`, champs safe search / catégories /
+      plage / interrupteurs retirés, priorité modèle > cookie > défaut, bascule
+      unique d'un `searxng` local ; patchs 04/16/23/28 + 12/13 régénérés,
+      test_p158/p202/p210 revus, doc recompilée, tag réutilisé
 - [ ] P206 suite — alignement Open WebUI 0.13.5 : cryptography 48, lxml 6,
       numpy 2, bcrypt 5, argon2 25, pillow 13, regex, psutil, Brotli (cross-build)

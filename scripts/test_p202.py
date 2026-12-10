@@ -105,7 +105,7 @@ amain = (PROJ / 'app/src/main/python/android_main.py').read_text(encoding='utf-8
 for attendu in ('os.environ.setdefault("VECTOR_DB", "local")',
                 'os.environ.setdefault("WEBSOCKET_SERVER_PING_TIMEOUT", "300")',
                 'os.environ.setdefault("MINERU_API_MODE", "cloud")',
-                'os.environ.setdefault("WEB_SEARCH_ENGINE", "searxng")'):
+                'os.environ.setdefault("WEB_SEARCH_ENGINE", "embedded-searxng")'):
     assert attendu in amain, attendu
 for retire in ('patches/backend/05-env.py.patch',
                'patches/backend/29-tools__knowledge_fs.py.patch',

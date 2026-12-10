@@ -9,61 +9,13 @@ diff --git a/routers/retrieval.py b/routers/retrieval.py
  from open_webui.retrieval.web.searxng import search_searxng
  from open_webui.retrieval.web.serpapi import search_serpapi
  from open_webui.retrieval.web.serper import search_serper
-@@ -365,6 +366,11 @@
-     'SEARCHAPI_API_KEY': 'web.search.searchapi_api_key',
-     'SEARCHAPI_ENGINE': 'web.search.searchapi_engine',
-     'SEARXNG_LANGUAGE': 'web.search.searxng_language',
-+    'SEARXNG_SAFESEARCH': 'web.search.searxng_safesearch',
-+    'SEARXNG_CATEGORIES': 'web.search.searxng_categories',
-+    'SEARXNG_TIME_RANGE': 'web.search.searxng_time_range',
-+    'SEARXNG_USE_WEBVIEW_PREFERENCES': 'web.search.searxng_use_webview_preferences',
-+    'SEARXNG_MODEL_OPTIONS': 'web.search.searxng_model_options',
-     'SEARXNG_QUERY_URL': 'web.search.searxng_query_url',
-     'OPENSERP_BASE_URL': 'web.search.openserp_base_url',
-     'SERPAPI_API_KEY': 'web.search.serpapi_api_key',
-@@ -709,6 +715,11 @@
-             'OLLAMA_CLOUD_WEB_SEARCH_API_KEY': config['web.search.ollama_cloud_api_key'],
-             'SEARXNG_QUERY_URL': config['web.search.searxng_query_url'],
-             'SEARXNG_LANGUAGE': config['web.search.searxng_language'],
-+            'SEARXNG_SAFESEARCH': config['web.search.searxng_safesearch'],
-+            'SEARXNG_CATEGORIES': config['web.search.searxng_categories'],
-+            'SEARXNG_TIME_RANGE': config['web.search.searxng_time_range'],
-+            'SEARXNG_USE_WEBVIEW_PREFERENCES': config['web.search.searxng_use_webview_preferences'],
-+            'SEARXNG_MODEL_OPTIONS': config['web.search.searxng_model_options'],
-             'OPENSERP_BASE_URL': config['web.search.openserp_base_url'],
-             'YACY_QUERY_URL': config['web.search.yacy_query_url'],
-             'YACY_USERNAME': config['web.search.yacy_username'],
-@@ -793,6 +804,11 @@
-     OLLAMA_CLOUD_WEB_SEARCH_API_KEY: str | None = None
-     SEARXNG_QUERY_URL: str | None = None
-     SEARXNG_LANGUAGE: str | None = None
-+    SEARXNG_SAFESEARCH: str | None = None
-+    SEARXNG_CATEGORIES: str | None = None
-+    SEARXNG_TIME_RANGE: str | None = None
-+    SEARXNG_USE_WEBVIEW_PREFERENCES: bool | None = None
-+    SEARXNG_MODEL_OPTIONS: bool | None = None
-     OPENSERP_BASE_URL: str | None = None
-     YACY_QUERY_URL: str | None = None
-     YACY_USERNAME: str | None = None
-@@ -1176,6 +1192,11 @@
-             'OLLAMA_CLOUD_WEB_SEARCH_API_KEY': config['web.search.ollama_cloud_api_key'],
-             'SEARXNG_QUERY_URL': config['web.search.searxng_query_url'],
-             'SEARXNG_LANGUAGE': config['web.search.searxng_language'],
-+            'SEARXNG_SAFESEARCH': config['web.search.searxng_safesearch'],
-+            'SEARXNG_CATEGORIES': config['web.search.searxng_categories'],
-+            'SEARXNG_TIME_RANGE': config['web.search.searxng_time_range'],
-+            'SEARXNG_USE_WEBVIEW_PREFERENCES': config['web.search.searxng_use_webview_preferences'],
-+            'SEARXNG_MODEL_OPTIONS': config['web.search.searxng_model_options'],
-             'OPENSERP_BASE_URL': config['web.search.openserp_base_url'],
-             'YACY_QUERY_URL': config['web.search.yacy_query_url'],
-             'YACY_USERNAME': config['web.search.yacy_username'],
-@@ -2261,8 +2282,19 @@
+@@ -2261,8 +2262,19 @@
          )
  
  
-+def _searxng_kwargs(config: dict, options: dict | None = None) -> dict:
-+    """Paramètres SearXNG de l'instance embarquée (P210) — voir le module."""
-+    return android_cookies.parametres_recherche(config, options)
++def _searxng_kwargs(options: dict | None = None) -> dict:
++    """Options du modèle pour l'instance SearXNG embarquée (P210/P209)."""
++    return android_cookies.parametres_recherche(options)
 +
 +
  async def search_web(
@@ -78,16 +30,16 @@ diff --git a/routers/retrieval.py b/routers/retrieval.py
  ) -> list[SearchResult]:
      """Dispatch a web search query to the configured engine and return results.
  
-@@ -2298,9 +2330,16 @@
+@@ -2298,9 +2310,16 @@
              raise Exception('No PERPLEXITY_API_KEY found in environment variables')
      elif engine == 'searxng':
          if config['web.search.searxng_query_url']:
 -            searxng_kwargs = {'language': config['web.search.searxng_language']}
 +            url = config['web.search.searxng_query_url']
 +            if android_cookies.est_url_locale(url):
-+                # P210 — instance embarquée : surcharges admin (priment sur le
-+                # cookie de /fm) puis options ponctuelles du modèle.
-+                searxng_kwargs = _searxng_kwargs(config, options)
++                # P210 — instance embarquée : préférences de /fm (cookie) puis
++                # options ponctuelles du modèle ; aucun réglage admin.
++                searxng_kwargs = _searxng_kwargs(options)
 +            else:
 +                # SearXNG distant : comportement amont strictement inchangé.
 +                searxng_kwargs = {'language': config['web.search.searxng_language']}
@@ -97,7 +49,7 @@ diff --git a/routers/retrieval.py b/routers/retrieval.py
                  query,
                  config['web.search.result_count'],
                  config['web.search.domain.filter_list'],
-@@ -2308,6 +2347,16 @@
+@@ -2308,6 +2327,16 @@
              )
          else:
              raise Exception('No SEARXNG_QUERY_URL found in environment variables')
@@ -109,12 +61,12 @@ diff --git a/routers/retrieval.py b/routers/retrieval.py
 +            query,
 +            config['web.search.result_count'],
 +            config['web.search.domain.filter_list'],
-+            **_searxng_kwargs(config, options),
++            **_searxng_kwargs(options),
 +        )
      elif engine == 'openserp':
          if config['web.search.openserp_base_url']:
              return await search_openserp(
-@@ -2637,7 +2686,9 @@
+@@ -2637,7 +2666,9 @@
          else:
              raise Exception('No LINKUP_API_KEY found in environment variables')
      else:

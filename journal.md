@@ -8481,3 +8481,38 @@ lus à la source (Open WebUI `v0.13.5`, SearXNG `1.0.0+4101794`, commit
 `4101794`) et diff `v0.0.83 → v0.0.84_beta` contenant P207 `f72cb5d` puis
 P209/P210 `222ec7a`. « Latest » reste `v0.0.83` (une beta ne peut jamais le
 devenir).
+
+## 2026-12-10 (suite) — simplification : l'instance embarquée ne règle rien dans l'admin
+
+Retour utilisateur : « entre searxng embarqué et l'autre il n'y a pas de
+différence » et chaque champ ajouté (safe search, catégories, plage, « utiliser
+les préférences », « laisser le modèle choisir ») doit disparaître pour
+l'embarqué. Seul un lien vers `/fm` reste.
+
+Décisions appliquées :
+
+- `embedded-searxng` devient le moteur PAR DÉFAUT (`WEB_SEARCH_ENGINE`) ; sa
+  page admin ne montre qu'un lien « Préférences SearXNG (/fm) ». Ni URL
+  (connue : `127.0.0.1:8888`), ni langue, ni safe search, ni catégories, ni
+  plage temporelle.
+- `searxng` reste le moteur d'une instance DISTANTE : URL + langue seulement
+  (langue vide = `auto`). Un `searxng` local est malgré tout traité comme
+  embarqué (`est_url_locale()`), donc sans champ superflu côté admin.
+- Suppression de `SEARXNG_SAFESEARCH`, `SEARXNG_CATEGORIES`,
+  `SEARXNG_TIME_RANGE`, `SEARXNG_USE_WEBVIEW_PREFERENCES` et
+  `SEARXNG_MODEL_OPTIONS` : plus de clés `DEFAULT_CONFIG`, plus de champs
+  `WebConfig`, plus de lecture de config dans `parametres_recherche`. Il ne
+  reste que `SEARXNG_LANGUAGE` (distant).
+- Priorité : option du modèle (P209, toujours active) > cookie de `/fm` > repli
+  amont (`all`, `1`, catégories par défaut).
+- Migration UNIQUE `web.search.engine.embedded` : un `searxng` pointé sur une
+  URL locale passe à `embedded-searxng` au démarrage ; un SearXNG distant
+  n'est jamais converti et le choix ultérieur de l'utilisateur est respecté.
+- Frontend : bloc `embedded-searxng` = lien `/fm` ; bloc `searxng` = URL +
+  langue (placeholder `Auto`, plus de `required`). Traductions réduites aux
+  libellés utiles (`searxngEmbedded.label`, `searxngPreferencesLink.label`).
+
+Patchs backend 04/16/23/28 et frontend 12/13 régénérés depuis l'arbre ;
+`test_p210`/`test_p158`/`test_p202` revus ; `docs/maintenance.typ` section P210
+réécrite (tableau des champs retirés). `VERSION` inchangé (`0.0.84_beta`) : le
+tag est de nouveau réutilisé (« regenere la meme version »).

@@ -2840,12 +2840,17 @@ ignorait.
 
 Trois attentes ont été regroupées dans ce chantier :
 
-- appliquer les préférences de `/fm` aux requêtes du modèle ;
-- faire primer les réglages explicites de la page admin Open WebUI ;
-- permettre au modèle de choisir ponctuellement ses options (P209).
+- appliquer les préférences de `/fm` aux requêtes du modèle (instance
+  embarquée uniquement) ;
+- ne plus exposer de doublon dans la page admin : pour l'instance embarquée,
+  un lien vers `/fm` remplace les champs URL, langue, safe search, catégories
+  et plage temporelle ;
+- permettre au modèle de choisir ponctuellement ses options (P209), sans
+  interrupteur à couper.
 
 La portée est strictement limitée à l'instance embarquée : un SearXNG distant
-garde le comportement amont, sans lecture de cookie ni pont Java.
+(`searxng` avec une URL non locale) garde le comportement amont, avec son URL
+et sa langue configurables, sans lecture de cookie ni pont Java.
 
 == Trois briques
 
@@ -2857,11 +2862,11 @@ garde le comportement amont, sans lecture de cookie ni pont Java.
    force son écriture sur disque à la mise en pause de l'application],
   [`android_cookies.py`],
   [filtre les cookies SearXNG, les encode au format officiel
-   `preferences=` (base64 urlsafe + zlib d'un `urlencode`) et calcule les
-   surcharges],
+   `preferences=` (base64 urlsafe + zlib d'un `urlencode`) et normalise les
+   options du modèle],
   [`searxng.py` / `retrieval.py`],
   [joignent le blob `preferences=` aux requêtes de l'instance locale et
-   appliquent la priorité des surcharges],
+   appliquent la priorité (modèle > cookie > défaut)],
 )
 
 Le cookie de l'hôte `127.0.0.1` est partagé entre les ports 8080 (Open WebUI)
@@ -2876,48 +2881,52 @@ Les cookies d'authentification Open WebUI (`token`, `owui-session`,
   columns: (1.6fr, 1fr, 2.2fr),
   [*Source*], [*Priorité*], [*Remarque*],
   [Option ponctuelle du modèle (P209)], [1 — la plus forte],
-  [validée et normalisée, désactivable par l'admin],
-  [Réglage de la page admin], [2],
-  [une valeur vide ou `auto` délègue au cookie],
-  [Cookie de `/fm`], [3], [appliqué via le blob `preferences=`],
-  [Repli amont], [4],
+  [validée et normalisée, toujours active],
+  [Cookie de `/fm`], [2], [appliqué via le blob `preferences=`],
+  [Repli amont], [3],
   [langue `all`, safe search `1`, catégories par défaut],
 )
 
 Une valeur explicite est toujours envoyée comme paramètre de requête ; SearXNG
 applique les paramètres de requête après le blob, ce qui garantit la priorité.
-Sans cookie SearXNG, le comportement antérieur est intégralement conservé.
+Sans cookie SearXNG, le comportement antérieur est intégralement conservé. Pour
+l'instance embarquée, l'admin n'expose aucune valeur concurrente : un champ
+saisi ne pourrait que contredire `/fm`.
 
 == Moteurs et portée locale
 
-Le moteur amont `searxng` détecte l'instance embarquée par son URL
-(`est_url_locale()` : `127.0.0.1`, `localhost`, `[::1]`). L'alias explicite
-`embedded-searxng` est réintroduit (une seule graphie, trait d'union) : il force
-l'URL locale et active les préférences. Le menu de la page admin propose les
-deux entrées, avec un libellé dédié pour l'alias. La typo historique
-`embeded-searxng` est migrée une seule fois vers `searxng` ; l'alias valide
-choisi par l'utilisateur n'est jamais écrasé.
+`embedded-searxng` est le moteur par défaut de l'application : instance locale,
+page admin réduite à un lien vers `/fm`. Le moteur amont `searxng` reste proposé
+pour une instance DISTANTE, avec son URL et sa langue. Un `searxng` pointé sur
+`127.0.0.1`, `localhost` ou `[::1]` est de toute façon reconnu comme embarqué
+(`est_url_locale()`) : les préférences de `/fm` s'y appliquent aussi.
 
-== Réglages admin ajoutés
+La typo historique `embeded-searxng` est migrée une seule fois vers l'alias. Un
+`searxng` local des installations antérieures est basculé une fois vers
+`embedded-searxng` (marqueur `web.search.engine.embedded`) ; un SearXNG distant
+n'est jamais converti et le choix ultérieur de l'utilisateur est respecté.
 
-Tous les champs sont vides par défaut, ce qui signifie « automatique » (le
-cookie de `/fm` décide) :
+== Page admin de l'instance embarquée
+
+Aucun champ pour l'embarqué : ni URL (connue, `127.0.0.1:8888`), ni langue, ni
+safe search, ni catégories, ni plage temporelle. Ces réglages vivent dans `/fm`
+et un lien « Préférences SearXNG (/fm) » y mène. Le tableau ci-dessous récapitule
+les champs retirés et leur raison.
 
 #table(
   columns: (2.2fr, 2.8fr),
-  [*Champ*], [*Effet*],
-  [`SEARXNG_LANGUAGE`], [langue des résultats (défaut `''` = auto)],
-  [`SEARXNG_SAFESEARCH`], [`0` / `1` / `2`],
-  [`SEARXNG_CATEGORIES`], [catégories séparées par des virgules],
-  [`SEARXNG_TIME_RANGE`], [`day` / `week` / `month` / `year`],
-  [`SEARXNG_USE_WEBVIEW_PREFERENCES`], [reprendre les cookies de `/fm`],
-  [`SEARXNG_MODEL_OPTIONS`],
-  [autoriser le modèle à surcharger langue, safe search, plage et catégories],
+  [*Champ retiré (embarqué)*], [*Raison*],
+  [URL de recherche SearXNG], [connue et fixe (`127.0.0.1:8888`)],
+  [Langue de recherche SearXNG], [réglée dans `/fm`],
+  [Safe search], [réglé dans `/fm`],
+  [Catégories], [réglées dans `/fm`],
+  [Plage temporelle], [réglée dans `/fm`],
+  [Utiliser les préférences de l’instance], [toujours vrai pour l’embarqué],
+  [Laisser le modèle choisir les options], [toujours actif (P209)],
 )
 
-La migration de la langue est UNIQUE (`web.search.searxng_language.auto`) :
-l'ancienne valeur `all` est convertie en `''` une fois, puis l'utilisateur peut
-revenir à `all` sans être réécrit au démarrage suivant.
+Pour un SearXNG DISTANT, seuls l'URL et la langue subsistent ; une langue vide
+équivaut à `auto` (défaut amont).
 
 == Outil du modèle (P209)
 
@@ -2925,17 +2934,17 @@ L'outil `search_web` accepte quatre options facultatives : `language`,
 `safesearch` (niveau), `time_range` et `categories`. Les formes proches sont
 tolérées puis normalisées : niveau entier (`1` → `'1'`), plage en majuscules
 (`WEEK` → `week`), catégories en liste ou séparées par des virgules. Une valeur
-invalide est ignorée (repli sur le réglage admin, puis sur le cookie). Les
-options ne sont transmises qu'aux moteurs SearXNG ; l'interrupteur admin
-`SEARXNG_MODEL_OPTIONS` les coupe globalement.
+invalide est ignorée (repli sur le cookie de `/fm`, puis sur le défaut amont).
+Les options ne sont transmises qu'aux moteurs SearXNG ; elles sont toujours
+actives, sans interrupteur admin.
 
 == Validation
 
 - `scripts/test_p210.py` : portée locale, liste blanche des cookies, encodage et
-  décodage du blob, priorité admin/modèle, normalisation des options, garde-fous
-  de code et traductions ;
-- `scripts/test_p158.py` : présence des deux moteurs, branches backend, défauts
-  d'environnement, migration de la typo et préservation de l'alias ;
+  décodage du blob, options du modèle seules, normalisation, garde-fous de code
+  et traductions ;
+- `scripts/test_p158.py` : présence des deux moteurs, branches backend, défaut
+  d'environnement, migration de la typo et bascule UNIQUE d'un `searxng` local ;
 - `scripts/test_p155.py` : la page `/fm` annonce les deux valeurs de moteur ;
 - `scripts/apply_patches.sh --check` : reconstruction identique à l'arbre
   courant (0 échec) ; suite rapide verte.
@@ -2943,22 +2952,25 @@ options ne sont transmises qu'aux moteurs SearXNG ; l'interrupteur admin
 == Fichiers touchés
 
 - `patches/complements/open_webui/android_cookies.py` : module ajouté (pont,
-  encodage, normalisation, priorités) ;
+  encodage, normalisation, options du modèle) ;
 - `patches/backend/16-retrieval__web__searxng.py.patch` : blob `preferences=`,
-  surcharges, correction de la jointure des catégories ;
-- `patches/backend/23-routers__retrieval.py.patch` : `_searxng_kwargs`, alias
-  `embedded-searxng`, champs `WebConfig` et clés de configuration ;
+  options du modèle appliquées après le blob, jointure des catégories corrigée ;
+- `patches/backend/23-routers__retrieval.py.patch` : `_searxng_kwargs(options)`,
+  alias `embedded-searxng`, `WebConfig` sans champs embarqués ;
 - `patches/backend/28-tools__builtin.py.patch` : options P209 de `search_web` ;
-- `patches/backend/04-config.py.patch` : variables `SEARXNG_*` ;
-- `patches/frontend/12-WebSearch-searxng-preferences.patch` : champs admin ;
+- `patches/backend/04-config.py.patch` : `SEARXNG_LANGUAGE` (distant) seule ;
+- `patches/frontend/12-WebSearch-searxng-preferences.patch` : bloc embarqué
+  réduit au lien `/fm`, distant avec URL + langue ;
 - `patches/frontend/13-i18n-searxng-preferences.patch` : traductions en-US et
-  fr-FR ;
+  fr-FR (libellé de l'alias, lien `/fm`) ;
 - `app/src/main/java/org/openwebui/android/WebViewCookies.java` : pont Java ;
 - `app/src/main/java/org/openwebui/android/MainActivity.java` : `onPause()`
   force l'écriture des cookies ;
-- `app/src/main/python/android_main.py` : migration unique de la langue ;
+- `app/src/main/python/android_main.py` : migration unique de la langue,
+  bascule UNIQUE d'un `searxng` local vers `embedded-searxng` ;
 - `scripts/check_apk.py` : contrôles P210 (pont `WebViewCookies` dans les dex,
   module `android_cookies.pyc` complet) ;
-- `scripts/test_p155.py`, `scripts/test_p158.py`, `scripts/test_p210.py` ;
+- `scripts/test_p155.py`, `scripts/test_p158.py`, `scripts/test_p202.py`,
+  `scripts/test_p210.py` ;
 - `VERSION` : `0.0.84_beta` (tag réutilisé : la prerelease du 2026-12-09 est
   recréée avec P209/P210 en plus de P207).

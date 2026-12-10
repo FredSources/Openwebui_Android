@@ -9,14 +9,15 @@ diff --git a/retrieval/web/searxng.py b/retrieval/web/searxng.py
  from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, SEARXNG_CLIENT_CERT_FILE, SEARXNG_CLIENT_KEY_FILE
  from open_webui.retrieval.web.main import SearchResult, get_filtered_results
  from open_webui.utils.session_pool import get_session
-@@ -46,23 +47,60 @@
+@@ -46,23 +47,62 @@
      """Query a SearXNG instance and return results sorted by relevance score.
  
      Optional keyword arguments (language, safesearch, time_range, categories)
 -    are forwarded directly as SearXNG query parameters.
-+    are forwarded directly as SearXNG query parameters. ``use_webview_preferences``
-+    (P210) activates the local instance's WebView cookies for the embedded
-+    SearXNG only; a remote instance keeps the upstream behaviour.
++    are forwarded directly as SearXNG query parameters. On the embedded
++    instance (local URL, P210), the preferences set on the ``/fm`` page
++    (session cookies) are relayed as ``preferences=``; the admin has no
++    per-field setting for it. A remote instance keeps the upstream behaviour.
      """
      # Normalise legacy ``<query>``-style URLs by stripping any query string.
      if '<query>' in query_url:
@@ -25,8 +26,9 @@ diff --git a/retrieval/web/searxng.py b/retrieval/web/searxng.py
 +    # P210 — l'iframe /fm règle l'instance embarquée : langue, safe search,
 +    # catégories, moteurs. Ces préférences vivent dans les cookies de la
 +    # WebView ; on les relaie au format officiel `preferences=` (base64 zlib),
-+    # seul transport des moteurs. Portée stricte : instance locale seulement.
-+    utiliser_preferences = bool(kwargs.get('use_webview_preferences')) and android_cookies.est_url_locale(query_url)
++    # seul transport des moteurs. Portée stricte : instance locale seulement,
++    # et aucun réglage admin concurrent (l'admin ne propose que le lien /fm).
++    utiliser_preferences = android_cookies.est_url_locale(query_url)
 +    prefs_blob = android_cookies.preferences_param() if utiliser_preferences else None
 +    prefs_jetons = android_cookies.jetons_cookies() if utiliser_preferences else {}
 +
@@ -44,9 +46,9 @@ diff --git a/retrieval/web/searxng.py b/retrieval/web/searxng.py
 +    if prefs_blob:
 +        params['preferences'] = prefs_blob
 +
-+    # Priorité : option explicite (modèle, puis config) > cookie SearXNG >
-+    # valeur actuelle de l'application. Une valeur absente ou « auto » délègue
-+    # au cookie quand il existe, sinon à la valeur de repli.
++    # Priorité : option explicite du modèle (P209) > cookie SearXNG de /fm >
++    # repli amont. L'admin n'a pas de valeur concurrente pour l'instance
++    # embarquée : toute valeur fournie ici vient du modèle.
 +    def _option(nom: str, defaut):
 +        valeur = kwargs.get(nom)
 +        if valeur is not None and valeur != '' and valeur != 'auto':
@@ -75,7 +77,7 @@ diff --git a/retrieval/web/searxng.py b/retrieval/web/searxng.py
  
      log.debug('searching %s', query_url)
  
-@@ -72,6 +110,7 @@
+@@ -72,6 +112,7 @@
          headers=_SEARXNG_HEADERS,
          params=params,
          ssl=_get_ssl_context(),

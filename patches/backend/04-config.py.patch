@@ -11,35 +11,15 @@ diff --git a/config.py b/config.py
  - If a required library is unavailable, use an alternative approach with available modules. Do not attempt to install anything.
  
  ##### Persistent File System
-@@ -1212,7 +1215,18 @@
+@@ -1212,7 +1215,10 @@
  SEARXNG_QUERY_URL = os.getenv('SEARXNG_QUERY_URL', '')
  OPENSERP_BASE_URL = os.getenv('OPENSERP_BASE_URL', 'http://localhost:7000')
  
 -SEARXNG_LANGUAGE = os.getenv('SEARXNG_LANGUAGE', 'all')
-+# P210 — instance SearXNG embarquée : ces réglages sont les surcharges
-+# explicites de la page admin, prioritaires sur les préférences de l'iframe
-+# `/fm` (cookie). Vide = « automatique » (le cookie décide, sinon repli
-+# historique : langue `all`, safe search `1`, catégories par défaut).
++# P210 — instance SearXNG embarquée : la langue, le safe search, les catégories
++# et les moteurs viennent de l'iframe `/fm` (cookie), sans réglage admin. Seule
++# reste configurable la langue d'un SearXNG DISTANT (vide = défaut amont).
 +SEARXNG_LANGUAGE = os.getenv('SEARXNG_LANGUAGE', '')
-+SEARXNG_SAFESEARCH = os.getenv('SEARXNG_SAFESEARCH', '')
-+SEARXNG_CATEGORIES = os.getenv('SEARXNG_CATEGORIES', '')
-+SEARXNG_TIME_RANGE = os.getenv('SEARXNG_TIME_RANGE', '')
-+# Reprise des préférences de l'iframe /fm (cookie) pour l'instance locale.
-+SEARXNG_USE_WEBVIEW_PREFERENCES = os.getenv('SEARXNG_USE_WEBVIEW_PREFERENCES', 'True').lower() == 'true'
-+# Autorise le modèle à choisir ponctuellement langue/safe search/catégories.
-+SEARXNG_MODEL_OPTIONS = os.getenv('SEARXNG_MODEL_OPTIONS', 'True').lower() == 'true'
  
  YACY_QUERY_URL = os.getenv('YACY_QUERY_URL', '')
  
-@@ -3109,6 +3123,11 @@
-     'web.search.searxng_query_url': SEARXNG_QUERY_URL,
-     'web.search.openserp_base_url': OPENSERP_BASE_URL,
-     'web.search.searxng_language': SEARXNG_LANGUAGE,
-+    'web.search.searxng_safesearch': SEARXNG_SAFESEARCH,
-+    'web.search.searxng_categories': SEARXNG_CATEGORIES,
-+    'web.search.searxng_time_range': SEARXNG_TIME_RANGE,
-+    'web.search.searxng_use_webview_preferences': SEARXNG_USE_WEBVIEW_PREFERENCES,
-+    'web.search.searxng_model_options': SEARXNG_MODEL_OPTIONS,
-     'web.search.yacy_query_url': YACY_QUERY_URL,
-     'web.search.yacy_username': YACY_USERNAME,
-     'web.search.yacy_password': YACY_PASSWORD,

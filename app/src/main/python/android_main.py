@@ -214,20 +214,22 @@ def _prepare_env(files_dir: str | None = None, exec_dir: str | None = None) -> P
     os.environ.setdefault("AUDIO_STT_ENGINE", "web")
     _force_config_value(data_dir, "audio.stt.engine", "web")
 
-    # Recherche web : moteur « searxng » de l'amont, pointé sur l'instance
-    # SearXNG locale embarquée (aucun réglage requis). P203 : l'URL locale
-    # pré-remplie suffit ; P210 : l'alias explicite « embedded-searxng » reste
-    # accepté (même instance locale), seule l'ancienne typo est migrée.
-    os.environ.setdefault("WEB_SEARCH_ENGINE", "searxng")
+    # Recherche web : alias explicite « embedded-searxng » (P210) — instance
+    # locale, page admin sans champ URL/langue : les préférences viennent de
+    # l'iframe /fm. Le moteur amont « searxng » reste disponible pour une
+    # instance DISTANTE (URL + langue). L'ancienne typo est migrée, et un
+    # « searxng » local est basculé une fois vers l'alias.
+    os.environ.setdefault("WEB_SEARCH_ENGINE", "embedded-searxng")
     os.environ.setdefault("SEARXNG_QUERY_URL", "http://127.0.0.1:8888/search?q=<query>")
     _force_config_value(
-        data_dir, "web.search.engine", "searxng",
+        data_dir, "web.search.engine", "embedded-searxng",
         also_replace=("embeded-searxng",),
     )
     _force_config_value(
         data_dir, "web.search.searxng_query_url",
         "http://127.0.0.1:8888/search?q=<query>",
     )
+    _force_embedded_engine(data_dir)
     # P210 — langue « automatique » par défaut : vide = laisser le cookie de
     # l'iframe /fm décider (repli `all`). Migration UNIQUE de l'ancienne valeur
     # `all` ; ensuite l'utilisateur peut la choisir sans être réécrit.
@@ -340,6 +342,62 @@ def _force_config_value(
             con.close()
     except Exception as exc:  # table absente, DB verrouillée… : non bloquant
         log.warning("force config %s impossible : %s", key, exc)
+
+
+def _force_embedded_engine(data_dir: Path) -> None:
+    """P210 — bascule UNE fois « searxng » local vers l'alias embarqué.
+
+    Les installations antérieures ont le moteur amont « searxng » pointé sur
+    l'instance locale : on sélectionne « embedded-searxng », dont la page admin
+    n'affiche ni URL ni langue (préférences de /fm). Un SearXNG distant garde
+    « searxng » et ses champs URL + langue. Marqueur
+    `web.search.engine.embedded` : la bascule n'a lieu qu'une fois, l'utilisateur
+    reste libre de son choix ensuite.
+    """
+    import json
+    import re
+    import sqlite3
+    import time
+
+    db_path = data_dir / "webui.db"
+    if not db_path.exists():
+        return
+    marqueur = "web.search.engine.embedded"
+    try:
+        con = sqlite3.connect(db_path, timeout=5)
+        try:
+            if con.execute("SELECT 1 FROM config WHERE key=?", (marqueur,)).fetchone():
+                return
+            ligne = con.execute(
+                "SELECT value FROM config WHERE key=?", ("web.search.engine",)
+            ).fetchone()
+            moteur = json.loads(ligne[0]) if ligne else None
+            if moteur != "searxng":
+                return
+            ligne = con.execute(
+                "SELECT value FROM config WHERE key=?",
+                ("web.search.searxng_query_url",),
+            ).fetchone()
+            url = json.loads(ligne[0]) if ligne else ""
+            if not re.search(
+                r"^(https?://)?(127\.0\.0\.1|localhost|\[::1\])(:|/|$)", str(url)
+            ):
+                return  # SearXNG distant : ne jamais le convertir
+            now = int(time.time())
+            con.execute(
+                "UPDATE config SET value=?, updated_at=? WHERE key=?",
+                (json.dumps("embedded-searxng"), now, "web.search.engine"),
+            )
+            con.execute(
+                "INSERT OR REPLACE INTO config (key, value, updated_at) VALUES (?, ?, ?)",
+                (marqueur, json.dumps(True), now),
+            )
+            con.commit()
+            log.info("config web.search.engine : searxng local → embedded-searxng")
+        finally:
+            con.close()
+    except Exception as exc:  # table absente, DB verrouillée… : non bloquant
+        log.warning("bascule embedded-searxng impossible : %s", exc)
 
 
 SEARXNG_PORT = 8888

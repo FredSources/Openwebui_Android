@@ -41,36 +41,34 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
      :param query: The search query to look up
      :param count: Number of results to return (default: admin-configured value)
-+    :param language: Optional result language, e.g. ``fr``, ``en``, ``all`` or ``auto`` (default: server preference)
++    :param language: Optional result language, e.g. ``fr``, ``en``, ``all`` or ``auto`` (default: embedded SearXNG preferences)
 +    :param safesearch: Optional safe-search level: ``0`` (off), ``1`` (moderate), ``2`` (strict)
 +    :param time_range: Optional recency filter: ``day``, ``week``, ``month`` or ``year``
 +    :param categories: Optional comma-separated SearXNG categories, e.g. ``general,news``
      :return: JSON with search results containing title, link, and snippet for each result
      """
      if __request__ is None:
-@@ -306,7 +325,20 @@
+@@ -306,7 +325,18 @@
          max_count = 5 if configured is None else configured
          count = max(1, min(count, max_count)) if count is not None else max_count
  
 -        results = await _search_web(__request__, engine, query, user)
 +        # P209 — options ponctuelles choisies par le modèle. Validées puis
-+        # transmises au moteur SearXNG (elles priment sur la config admin et
-+        # sur le cookie de /fm). Désactivables par l'admin.
++        # transmises au moteur SearXNG ; elles priment sur les préférences de
++        # /fm. L'admin n'expose aucun réglage pour l'instance embarquée.
 +        options = android_cookies.normaliser_options(
 +            language, safesearch, time_range, categories
 +        )
 +
-+        if options:
-+            if not await Config.get('web.search.searxng_model_options') or engine not in android_cookies.SEARXNG_ENGINES:
-+                # Réglage admin coupé, ou moteur non-SearXNG (options propres à
-+                # SearXNG) : on ignore les choix du modèle.
-+                options = {}
++        if engine not in android_cookies.SEARXNG_ENGINES:
++            # Options propres à SearXNG : ignorées pour les autres moteurs.
++            options = {}
 +
 +        results = await _search_web(__request__, engine, query, user, options=options or None)
  
          # Limit results
          results = results[:count] if results else []
-@@ -335,7 +367,26 @@
+@@ -335,7 +365,26 @@
          return JSONCodec.dumps({'error': 'Request context not available'})
  
      try:
@@ -98,7 +96,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
          # Truncate if configured (WEB_FETCH_MAX_CONTENT_LENGTH)
          # Guard: content may be None if the web loader silently failed
-@@ -346,7 +397,17 @@
+@@ -346,7 +395,17 @@
          else:
              content = ''
  
@@ -117,7 +115,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      except Exception as e:
          log.warning(f'fetch_url error: {e}')
          return JSONCodec.dumps({'error': str(e)})
-@@ -748,6 +809,7 @@
+@@ -748,6 +807,7 @@
  
  async def execute_code(
      code: str,
@@ -125,7 +123,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      __request__: Request = None,
      __user__: dict = None,
      __event_emitter__: callable = None,
-@@ -773,6 +835,16 @@
+@@ -773,6 +833,16 @@
          # Sanitize code (strips ANSI codes and markdown fences)
          code = sanitize_code(code)
  
@@ -142,7 +140,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          # Import blocked modules from config (same as middleware)
          from open_webui.config import CODE_INTERPRETER_BLOCKED_MODULES
  
-@@ -802,6 +874,7 @@
+@@ -802,6 +872,7 @@
              code = blocking_code + '\n' + code
  
          engine = await Config.get('code_interpreter.engine', 'pyodide')
@@ -150,7 +148,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if engine == 'pyodide':
              # Execute via frontend pyodide using bidirectional event call
              if __event_call__ is None:
-@@ -809,17 +882,33 @@
+@@ -809,17 +880,33 @@
                      {'error': 'Event call not available. WebSocket connection required for pyodide execution.'}
                  )
  
@@ -187,7 +185,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
              # Parse the output - pyodide returns dict with stdout, stderr, result
              if isinstance(output, dict):
-@@ -857,6 +946,12 @@
+@@ -857,6 +944,12 @@
          else:
              return JSONCodec.dumps({'error': f'Unknown code interpreter engine: {engine}'})
  
@@ -200,7 +198,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          # Handle image outputs (base64 encoded) - replace with uploaded URLs
          # Get actual user object for image upload (upload_image requires user.id attribute)
          if __user__ and __user__.get('id'):
-@@ -895,16 +990,29 @@
+@@ -895,16 +988,29 @@
                              result_lines[idx] = f'![Output Image]({image_url})'
                  result = '\n'.join(result_lines)
  
@@ -231,7 +229,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps({'error': str(e)})
  
  
-@@ -1419,6 +1527,11 @@
+@@ -1419,6 +1525,11 @@
  
          user_id = __user__.get('id')
  
@@ -243,7 +241,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          form = NoteForm(
              title=title,
              data={'content': {'md': content}},
-@@ -1433,6 +1546,17 @@
+@@ -1433,6 +1544,17 @@
          if not new_note:
              return JSONCodec.dumps({'error': 'Failed to create note'})
  
@@ -261,7 +259,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps(
              {
                  'status': 'success',
-@@ -1512,6 +1636,15 @@
+@@ -1512,6 +1634,15 @@
          current_content = page['content'].get('md') or ''
          applied_operation_count = 0
          range_operations = []
@@ -277,7 +275,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if operations is not None:
              if not isinstance(operations, list) or len(operations) == 0:
                  return JSONCodec.dumps({'error': 'operations must be a non-empty list', 'code': 'invalid_operations'})
-@@ -2440,6 +2573,27 @@
+@@ -2440,6 +2571,27 @@
                  }
              )
  
@@ -305,7 +303,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps(knowledge_bases, ensure_ascii=False)
      except Exception as e:
          log.exception(f'search_knowledge_bases error: {e}')
-@@ -2521,10 +2675,15 @@
+@@ -2521,10 +2673,15 @@
                  ):
                      continue
  
@@ -322,7 +320,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                      skip=0,
                      limit=count + skip,
                  )
-@@ -2578,7 +2737,7 @@
+@@ -2578,7 +2735,7 @@
              result = await Knowledges.search_files_by_id(
                  knowledge_id=knowledge_id,
                  user_id=user_id,
@@ -331,7 +329,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                  skip=skip,
                  limit=count,
              )
-@@ -2586,6 +2745,7 @@
+@@ -2586,6 +2743,7 @@
              result = await Knowledges.search_knowledge_files(
                  filter={
                      'query': query,
@@ -339,7 +337,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                      'user_id': user_id,
                      'group_ids': user_group_ids,
                  },
-@@ -3332,6 +3492,21 @@
+@@ -3332,6 +3490,21 @@
      try:
          from open_webui.models.files import Files
  
@@ -361,7 +359,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if '/' not in path:
              path = f'/api/v1/files/{path}/content'
          parts = path.split('/')
-@@ -3342,6 +3517,14 @@
+@@ -3342,6 +3515,14 @@
  
          file = await Files.get_file_by_id(parts[4])
          if not file:
@@ -376,7 +374,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              return JSONCodec.dumps({'error': 'File not found', 'exists': False})
  
          if not await _has_read_access_to_file(file, __user__, __model_knowledge__):
-@@ -3782,6 +3965,22 @@
+@@ -3782,6 +3963,22 @@
  
              accessible_ids = [kb.id for kb in accessible_knowledge_bases.items]
  
@@ -399,7 +397,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              search_results = await ASYNC_VECTOR_DB_CLIENT.search(
                  collection_name=KNOWLEDGE_BASES_COLLECTION,
                  vectors=[query_embedding],
-@@ -3825,6 +4024,27 @@
+@@ -3825,6 +4022,27 @@
                      }
                  )
  
@@ -427,7 +425,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps(matching_knowledge_bases, ensure_ascii=False)
  
      except Exception as e:
-@@ -4064,8 +4284,9 @@
+@@ -4064,8 +4282,9 @@
      """Create a private Python tool in the workspace.
      Source must define a Tools class with public methods, type hints, and descriptive docstrings.
      Use Valves or UserValves for credentials; do not embed secrets. Saving executes the Python module on the server.
@@ -438,7 +436,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      :param name: Display name.
      :param description: Short description of what the tool does.
      :param content: Complete Python source, without Markdown fences.
-@@ -4465,7 +4686,10 @@
+@@ -4465,7 +4684,10 @@
          except ValueError as e:
              return JSONCodec.dumps({'error': str(e)})
  
@@ -449,7 +447,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              try:
                  await validate_rrule(rrule, tz=user.timezone)
              except ValueError as e:
-@@ -4580,6 +4804,9 @@
+@@ -4580,6 +4802,9 @@
          new_name = name if name is not None else automation.name
          new_prompt = prompt if prompt is not None else automation.data.get('prompt', '')
          new_model_id = model_id.strip() if model_id and model_id.strip() else automation.data.get('model_id', '')
@@ -459,7 +457,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          new_rrule = rrule if rrule is not None else automation.data.get('rrule', '')
          if folder_id is None:
              new_folder_id = None
-@@ -5105,7 +5332,9 @@
+@@ -5105,7 +5330,9 @@
  ) -> str:
      """
      Update an existing calendar event. Only provided fields are changed;

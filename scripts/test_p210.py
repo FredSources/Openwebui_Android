@@ -5,8 +5,10 @@ Usage : .venv313/bin/python3 scripts/test_p210.py
 Couvre, sans dépendance externe (le module ne lit que la stdlib) :
   - le pont cookie WebView et son encodage `preferences=` officiel SearXNG ;
   - la liste blanche (les cookies Open WebUI comme `token` sont ignorés) ;
-  - la priorité modèle > config admin > cookie > repli (via les paramètres) ;
   - la portée stricte à l'instance locale (aucun effet sur un SearXNG distant) ;
+  - l'absence totale de réglages admin pour l'instance embarquée (un lien /fm
+    remplace les champs URL, langue, safe search, catégories, plage) ;
+  - les options ponctuelles du modèle (P209), toujours actives, normalisées ;
   - les garde-fous de code (config, routeur, outil, frontend, i18n).
 """
 import importlib.util
@@ -47,30 +49,14 @@ assert blob and '=' not in blob, 'blob non urlsafe'
 assert ac.decoder_preferences(blob) == jetons
 print('OK  blob preferences= relu à l’identique')
 
-# 4. Priorité : modèle > admin > cookie (vide = auto).
-base = {
-    'web.search.searxng_language': 'fr',
-    'web.search.searxng_safesearch': '1',
-    'web.search.searxng_categories': 'general',
-    'web.search.searxng_time_range': 'week',
-    'web.search.searxng_use_webview_preferences': True,
-}
-params = ac.parametres_recherche(base)
-assert params == {
-    'language': 'fr', 'safesearch': '1', 'categories': 'general',
-    'time_range': 'week', 'use_webview_preferences': True,
-}, params
-params = ac.parametres_recherche(base, {'language': 'en', 'safesearch': '2'})
-assert params['language'] == 'en' and params['safesearch'] == '2'
-assert params['categories'] == 'general' and params['time_range'] == 'week'
-print('OK  priorité : option du modèle > réglage admin')
-
-auto = {k: '' for k in base if k != 'web.search.searxng_use_webview_preferences'}
-auto['web.search.searxng_use_webview_preferences'] = True
-params = ac.parametres_recherche(auto)
-assert params['language'] == '' and params['safesearch'] == ''
-assert params['categories'] == '' and params['time_range'] == ''
-print('OK  valeurs vides = « auto » (le cookie décide)')
+# 4. Aucun réglage admin : les paramètres ne viennent que du modèle (P209).
+assert ac.parametres_recherche() == {}
+assert ac.parametres_recherche({'language': 'en', 'safesearch': '2'}) == {
+    'language': 'en', 'safesearch': '2',
+}, ac.parametres_recherche({'language': 'en', 'safesearch': '2'})
+assert 'config' not in ac.parametres_recherche.__code__.co_varnames, \
+    'un réglage admin est encore lu par parametres_recherche'
+print('OK  instance embarquée : aucun réglage admin, options du modèle seules')
 
 # 4 bis. Options du modèle : formes proches tolérées, valeurs invalides ignorées.
 assert ac.normaliser_options(safesearch=1) == {'safesearch': '1'}
@@ -84,47 +70,64 @@ assert ac.normaliser_options(
     safesearch=9, time_range='decade', categories='../etc') == {}
 print('OK  options du modèle normalisées (entier, casse, liste, invalides)')
 
-# 5. Garde-fous de code : le module lit le cookie, le routeur l'active.
+# 5. searxng.py : cookie uniquement pour l'URL locale, aucune bascule admin.
 searxng = (PROJ / 'src/open_webui/retrieval/web/searxng.py').read_text(encoding='utf-8')
 assert "params['preferences'] = prefs_blob" in searxng
-assert "use_webview_preferences" in searxng
-assert "est_url_locale(query_url)" in searxng
+assert 'utiliser_preferences = android_cookies.est_url_locale(query_url)' in searxng
+assert 'use_webview_preferences' not in searxng, \
+    'ancien interrupteur admin encore présent dans searxng.py'
 assert "','.join(kwargs.get('categories', []))" not in searxng
 assert "''.join(kwargs.get('categories'" not in searxng, \
     'bug historique de jointure des catégories encore présent'
 print('OK  searxng.py : blob conditionnel + jointure des catégories corrigée')
 
-# 6. Config, routeur et outil du modèle.
+# 6. Config, routeur et outil : plus aucun champ SearXNG embarqué dans l'admin.
 config = (PROJ / 'src/open_webui/config.py').read_text(encoding='utf-8')
-for cle in ('web.search.searxng_safesearch', 'web.search.searxng_categories',
-            'web.search.searxng_time_range', 'web.search.searxng_use_webview_preferences',
-            'web.search.searxng_model_options'):
-    assert f"'{cle}'" in config, f'clé de config absente : {cle}'
+for cle in ('searxng_safesearch', 'searxng_categories', 'searxng_time_range',
+            'searxng_use_webview_preferences', 'searxng_model_options'):
+    assert cle not in config, f'clé de config admin encore présente : {cle}'
 retrieval = (PROJ / 'src/open_webui/routers/retrieval.py').read_text(encoding='utf-8')
 for champ in ('SEARXNG_SAFESEARCH', 'SEARXNG_CATEGORIES', 'SEARXNG_TIME_RANGE',
               'SEARXNG_USE_WEBVIEW_PREFERENCES', 'SEARXNG_MODEL_OPTIONS'):
-    assert f"'{champ}'" in retrieval, f'champ WebConfig/routeur absent : {champ}'
-assert 'options' in retrieval and '_searxng_kwargs' in retrieval
+    assert champ not in retrieval, f'champ WebConfig/routeur encore présent : {champ}'
+assert '_searxng_kwargs(options)' in retrieval
 builtin = (PROJ / 'src/open_webui/tools/builtin.py').read_text(encoding='utf-8')
 for param in ('language', 'safesearch', 'time_range', 'categories'):
     assert f'{param}: Optional[' in builtin, f'option du modèle absente : {param}'
 assert 'android_cookies.normaliser_options(' in builtin
-print('OK  config, routeur et outil search_web couvrent les options')
+assert 'searxng_model_options' not in builtin, \
+    'interrupteur admin des options du modèle encore présent'
+print('OK  config, routeur et outil : options du modèle toujours actives')
 
-# 7. Frontend : champs admin + traductions.
+# 7. Frontend : bloc embarqué sans champ + lien /fm, distant avec URL + langue.
 patch = (PROJ / 'patches/frontend/12-WebSearch-searxng-preferences.patch').read_text(encoding='utf-8')
-for champ in ('SEARXNG_USE_WEBVIEW_PREFERENCES', 'SEARXNG_SAFESEARCH',
-              'SEARXNG_CATEGORIES', 'SEARXNG_TIME_RANGE', 'SEARXNG_MODEL_OPTIONS'):
-    assert champ in patch, f'champ frontend absent : {champ}'
+assert 'searxngPreferencesLink.label' in patch, 'lien vers /fm absent'
+assert 'href="/fm"' in patch, 'lien /fm absent du composant'
+assert "WEB_SEARCH_ENGINE === 'embedded-searxng'" in patch
+assert "WEB_SEARCH_ENGINE === 'searxng'" in patch
+for champ in ('SEARXNG_SAFESEARCH', 'SEARXNG_CATEGORIES', 'SEARXNG_TIME_RANGE',
+              'SEARXNG_USE_WEBVIEW_PREFERENCES', 'SEARXNG_MODEL_OPTIONS'):
+    assert champ not in patch, f'champ admin encore proposé pour l’embarqué : {champ}'
+web = (PROJ / 'vendor/open-webui/src/lib/components/admin/Settings/WebSearch.svelte'
+       ).read_text(encoding='utf-8')
+assert 'settings.admin.web.searxngQueryUrl.label' in web, 'champ URL distant absent'
+assert 'settings.admin.web.searxngSearchLanguageAllEnEsDeFrEtc.label' in web, \
+    'champ langue distant absent'
+print('OK  frontend : embarqué = lien /fm, distant = URL + langue')
+
+# 8. i18n : lien /fm présent, anciennes clés des champs supprimées.
 for locale in ('en-US', 'fr-FR'):
     data = json.loads((PROJ / f'vendor/open-webui/src/lib/i18n/locales/{locale}/translation.json')
                       .read_text(encoding='utf-8'))
+    assert 'settings.admin.web.searxngPreferencesLink.label' in data, \
+        f'{locale} : lien /fm non traduit'
     for cle in ('settings.admin.web.searxngPreferences.label',
+                'settings.admin.web.searxngPreferences.description',
                 'settings.admin.web.searxngSafesearch.label',
                 'settings.admin.web.searxngCategories.label',
                 'settings.admin.web.searxngTimeRange.label',
                 'settings.admin.web.searxngModelOptions.label'):
-        assert cle in data, f'{locale} : clé i18n absente {cle}'
-print('OK  frontend et i18n (en-US, fr-FR)')
+        assert cle not in data, f'{locale} : clé i18n obsolète encore présente {cle}'
+print('OK  i18n (en-US, fr-FR) : lien /fm, clés obsolètes retirées')
 
 print('\nTous les cas P210 sont valides.')

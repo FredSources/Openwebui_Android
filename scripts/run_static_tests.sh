@@ -50,6 +50,7 @@ test_p204
 test_p205
 test_p207
 test_p210
+test_p211
 "
 
 echec=0

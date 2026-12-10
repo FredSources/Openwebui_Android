@@ -10,6 +10,8 @@ R162 : bouton de test SearXNG retiré de la carte Service.
 R163 : surlignement Paramètres aligné sur la page rendue (tab transmis).
 P169 : bouton « Actualiser » dans le sous-onglet Moteur de recherche, état des
 services mesuré sur le port réel, stockage mini-Debian documenté dans Service.
+P211 : bouton « Initialiser l'environnement » (POST /fm/ot/init) qui lance le
+script scripts/init-minidebian.sh via proot (apt update + outils attendus).
 
 Module AJOUTÉ hors amont (audit de divergence 2026-11-09) : ces routes
 vivent ici pour garder main.py identique à l'origine Open WebUI.
@@ -1013,6 +1015,10 @@ def register_fm(app) -> None:
                         '&#9208; Arrêter</button>'
                         '<button type="button" class="ghost" onclick="svc(&quot;open_terminal&quot;,&quot;restart&quot;,&quot;Open Terminal&quot;)">'
                         '&#8635; Redémarrer</button>'
+                        # P211 — initialisation de l'environnement à la demande
+                        # (apt update + outils attendus : curl, jq, unzip…).
+                        '<button type="button" class="ghost" onclick="otInit()">'
+                        '&#9881; Initialiser l’environnement</button>'
                     )
                     reset_js = (
                         '<script>function otReset(mode){'
@@ -1026,6 +1032,19 @@ def register_fm(app) -> None:
                         '{AndroidSystem.restartApp();}})'
                         '.catch(function(){var e=document.getElementById("svcmsg");'
                         'if(e)e.textContent="échec du relais de réinitialisation";});}</script>'
+                    )
+                    # P211 — initialisation de l'environnement à la demande :
+                    # POST /fm/ot/init (apt update + outils attendus), résultat
+                    # affiché dans #svcmsg.
+                    init_js = (
+                        '<script>function otInit(){'
+                        'var e=document.getElementById("svcmsg");'
+                        'if(e)e.textContent="Initialisation en cours (apt update + outils)…";'
+                        'fetch("/fm/ot/init",{method:"POST"})'
+                        '.then(function(r){return r.json();})'
+                        '.then(function(d){if(e)e.textContent=(d.detail||d.status||"");})'
+                        '.catch(function(){if(e)e.textContent="échec du relais d’initialisation";});}'
+                        '</script>'
                     )
                     # P187 — affichage/copie de la clé à la demande : le secret
                     # n'est jamais présent dans le HTML rendu.
@@ -1100,7 +1119,7 @@ def register_fm(app) -> None:
                             + '/root/work ?&quot;))otReset(&quot;wipe-work&quot;)">'
                             + 'Tout effacer (work supprimé)</button>'
                             + '</div><p id="svcmsg" class="sub svcmsg" role="status" aria-live="polite"></p></div>' + _js
-                            + reset_js + cle_js
+                            + reset_js + init_js + cle_js
                         )
                     else:
                         # P164 — comme le moteur de recherche SearXNG : l'onglet
@@ -1729,6 +1748,24 @@ boutons();otSession();
         except Exception as exc:
             return {'status': 'error', 'detail': str(exc)}
         return {'status': 'ok', 'mode': mode}
+
+
+    @app.post('/fm/ot/init')
+    async def fm_ot_init(user=Depends(get_verified_user)):
+        """P211 — initialise l'environnement mini-Debian à la demande.
+
+        Exécute `scripts/init-minidebian.sh` (embarqué) via proot : apt update
+        puis installation des outils attendus (curl, jq, unzip). L'opération est
+        longue (réseau) : offloadée hors du loop via ``asyncio.to_thread``.
+        """
+        import asyncio
+
+        try:
+            import android_main as _am
+            detail = await asyncio.to_thread(_am.minidebian_init)
+            return {'status': 'ok', 'detail': detail}
+        except Exception as exc:
+            return {'status': 'error', 'detail': str(exc)}
 
 
     @app.post('/fm/fix-index')

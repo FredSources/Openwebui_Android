@@ -2979,3 +2979,58 @@ actives, sans interrupteur admin.
   `scripts/test_p210.py` ;
 - `VERSION` : `0.0.84_beta` (tag réutilisé : la prerelease du 2026-12-09 est
   recréée avec P209/P210 en plus de P207).
+
+
+= Initialisation de l'environnement mini-Debian (P211)
+
+== Demande et constat
+
+Le rootfs embarqué est volontairement minimal (`bash`, `apt`/`dpkg`, `git`,
+`ca-certificates`) : il manque les outils usuels d'un terminal (`curl`, `jq`,
+`unzip`…). L'utilisateur demande un script d'initialisation de l'environnement,
+lancé à l'installation du rootfs et relançable à la demande. La relance doit
+*monter en version* les outils (`apt upgrade`) ; l'installation est *globale*
+(paquets système via `apt`), jamais en espace utilisateur ni en `venv`.
+
+== Script et déclencheurs
+
+Le script `scripts/init-minidebian.sh` (source unique) est embarqué dans l'APK
+sous `assets/minidebian/init-environment.sh` par `apply_patches.sh`. Par
+sécurité, il est en *simulation* sans argument (`--list` affiche les outils,
+`--apply` exécute) : il ne peut rien écrire sur l'hôte par accident.
+
+#table(
+  columns: (1.2fr, 2.8fr),
+  [*Déclencheur*], [*Comportement*],
+  [À l'installation],
+  [après extraction du rootfs, `_start_minidebian_init_bg()` exécute le script
+   via proot en arrière-plan (meilleur effort, non bloquant)],
+  [À la demande],
+  [bouton « Initialiser l'environnement » de `/fm` → Open Terminal → Service,
+   route `POST /fm/ot/init` → `android_main.minidebian_init()`
+   (`asyncio.to_thread`), ou `bash /root/init-environment.sh --apply`],
+)
+
+Chaque exécution fait `apt update`, puis `apt upgrade -y` (mise à niveau
+globale), puis `apt-get install -y --no-install-recommends $OT_INIT_TOOLS`
+(défaut `curl jq unzip`). Idempotent et relançable à volonté.
+
+== Validation
+
+- `scripts/test_p211.py` : contenu et syntaxe du script, garde de simulation,
+  embarquement (`src-assets/minidebian/init-environment.sh`), points d'entrée
+  Python et `/fm`, contrôle d'asset dans `check_apk.py` ;
+- `scripts/apply_patches.sh --check` : reconstruction identique (0 échec) ;
+- suite rapide (25 tests) verte.
+
+== Fichiers touchés
+
+- `scripts/init-minidebian.sh` : script d'initialisation (nouveau) ;
+- `scripts/apply_patches.sh` : copie du script dans `src-assets/minidebian` ;
+- `app/src/main/python/android_main.py` : `_run_minidebian_init()`,
+  `minidebian_init()`, `_start_minidebian_init_bg()`, accroches d'installation ;
+- `patches/complements/open_webui/android_fm.py` : bouton et route
+  `POST /fm/ot/init` ;
+- `scripts/check_apk.py` : contrôle de l'asset `init-environment.sh` ;
+- `scripts/test_p211.py` + `scripts/run_static_tests.sh` ;
+- `docs/minidebian-android.typ` : section dédiée.

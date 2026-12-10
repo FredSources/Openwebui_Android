@@ -309,7 +309,11 @@ if [ -d "$PROJ/minidebian" ]; then
   mkdir -p "$PROJ/src-assets"
   rm -rf "$PROJ/src-assets/minidebian"
   cp -a "$PROJ/minidebian" "$PROJ/src-assets/minidebian"
-  echo "  copié : minidebian -> src-assets/minidebian"
+  # P211 — script d'initialisation de l'environnement (source unique
+  # scripts/init-minidebian.sh) embarqué à côté du rootfs pour être lancé à
+  # l'installation (via proot) et à la demande (/fm → Open Terminal → Service).
+  cp "$PROJ/scripts/init-minidebian.sh" "$PROJ/src-assets/minidebian/init-environment.sh"
+  echo "  copié : minidebian -> src-assets/minidebian (+ init-environment.sh)"
 fi
 # Fichiers du fork (shims tiktoken/re2, searx/version_frozen.py, modules
 # open_webui/android_*.py, bases vectorielles locale et nulle, stubs Alembic) —

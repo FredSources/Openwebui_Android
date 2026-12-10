@@ -8539,3 +8539,27 @@ et le sous-onglet « Moteur de recherche » ouvre l'iframe sur la page de
 préférences de SearXNG (`http://127.0.0.1:8888/preferences`, langue, safe
 search, catégories, moteurs). `android_fm.py` (complement) : iframe et bouton
 Actualiser passent sur `/preferences`. `test_p155`/`test_p210` alignés.
+
+## 2026-12-10 (suite) — P211 : script d'initialisation de l'environnement mini-Debian
+
+Nouveau script `scripts/init-minidebian.sh` (source unique) : prépare le rootfs
+trixie (sources apt en release, bac à sable apt désactivé, CA, hosts, /tmp) puis
+`apt update` + `apt upgrade -y` (mise à niveau globale, relançable) + `apt
+install -y --no-install-recommends $OT_INIT_TOOLS` (défaut `curl jq unzip`).
+Installation GLOBALE uniquement via apt (paquets système du rootfs) — aucune
+application en espace utilisateur ni venv. Sécurité : sans argument le script
+est en SIMULATION (aucune écriture) ; `--list` affiche les outils, `--apply`
+exécute (garde anti-écriture sur l'hôte).
+
+Déclencheurs :
+- à l'installation : `_start_minidebian_init_bg()` après extraction du rootfs
+  (proot, arrière-plan, non bloquant) ;
+- à la demande : bouton « Initialiser l'environnement » de /fm → Open Terminal →
+  Service, route `POST /fm/ot/init` → `android_main.minidebian_init()`
+  (`asyncio.to_thread`), ou `bash /root/init-environment.sh --apply`.
+
+Embarquement : `apply_patches.sh` copie le script dans
+`src-assets/minidebian/init-environment.sh` (asset de l'APK). `check_apk.py`
+exige l'asset. Test `scripts/test_p211.py` (contenu, garde de simulation,
+embarquement, entrées, contrôle APK) ajouté à la suite rapide (25 tests).
+Docs `maintenance.typ` (section P211) et `minidebian-android.typ` recompilées.

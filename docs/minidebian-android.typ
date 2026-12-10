@@ -338,3 +338,37 @@ l'appareil confirme que le `noexec` externe est levé.
 6 min 11 s. Les deux APK ont été téléchargées et vérifiées (`check_apk.py`,
 `apksigner verify`, empreinte release stable) ; les 17 tests passent. Il reste à
 confirmer sur l'appareil que le chmod P168 suffit et que `ptrace` est autorisé.
+
+= Initialisation de l'environnement (P211)
+
+Le script `scripts/init-minidebian.sh` (source unique, embarqué dans l'APK sous
+`assets/minidebian/init-environment.sh` par `apply_patches.sh`) prépare le
+conteneur pour un usage réel : sources apt en *release*, bac à sable apt
+désactivé, faisceau de certificats, puis installation des outils attendus. Il
+est lancé à deux moments :
+
+#table(
+  columns: (1.2fr, 2.8fr),
+  [*Déclencheur*], [*Comportement*],
+  [À l'installation],
+  [après l'extraction du rootfs, `android_main` exécute le script via proot en
+   arrière-plan (`_start_minidebian_init_bg`), sans bloquer le démarrage],
+  [À la demande],
+  [bouton « Initialiser l'environnement » de `/fm` → Open Terminal → Service,
+   qui appelle `POST /fm/ot/init` → `android_main.minidebian_init()`
+   (`asyncio.to_thread`), ou `bash /root/init-environment.sh --apply` dans le
+   shell],
+)
+
+Le script est *relançable à volonté* : chaque exécution fait
+`apt update` puis `apt upgrade` (mise à niveau des outils déjà installés), puis
+complète les outils manquants. L'installation est *globale* : uniquement via
+`apt` dans le rootfs (paquets système), sans application en espace utilisateur
+ni `venv`. Les outils attendus (`OT_INIT_TOOLS`, défaut `curl jq unzip`)
+viennent s'ajouter à `bash`, `apt`/`dpkg`, `git` et `ca-certificates` déjà
+présents.
+
+Par sécurité, sans argument le script reste en *simulation* (aucune écriture) :
+`--list` affiche les outils attendus, `--apply` exécute réellement. Le test
+`scripts/test_p211.py` contrôle le contenu du script, son embarquement, ses
+points d'entrée et la présence de l'asset dans `check_apk.py`.

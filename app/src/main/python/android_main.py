@@ -994,6 +994,102 @@ def _prepare_minidebian_apt(rootfs: Path) -> None:
         log.warning("P187 préparation apt impossible : %s", exc)
 
 
+def _run_minidebian_init(exec_home: Path, tools: str = "") -> tuple[bool, str]:
+    """P211 — exécute le script d'initialisation de l'environnement dans le conteneur.
+
+    Le script `init-environment.sh` (embarqué dans `filesDir/minidebian`) est
+    copié dans le rootfs puis lancé via proot avec `--apply` : apt update puis
+    installation des outils attendus (`curl jq unzip` par défaut). Le script est
+    idempotent et re-lançable ; `--list`/sans argument ne fait que de la
+    simulation (aucune écriture).
+
+    Retourne ``(ok, sortie)`` — ``ok`` vaut ``False`` si le rootfs/proot est
+    absent ou si l'exécution échoue. N'écrit jamais sur l'hôte.
+    """
+    rootfs = exec_home / "proot-distro" / "containers" / "minidebian" / "rootfs"
+    mini = exec_home / "minidebian"
+    proot = mini / "proot"
+    script = mini / "init-environment.sh"
+    if not (proot.is_file() and rootfs.is_dir()):
+        return False, "proot ou rootfs absent — initialisation impossible"
+    if not script.is_file():
+        return False, "script init-environment.sh absent du volume minidebian"
+
+    cible = rootfs / "root" / "init-environment.sh"
+    try:
+        contenu = script.read_bytes()
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        cible.write_bytes(contenu)
+        cible.chmod(0o700)
+    except OSError as exc:
+        return False, "copie du script dans le rootfs impossible : %s" % exc
+
+    argv = [str(proot), "--kill-on-exit", "-0", "-r", str(rootfs),
+            "-b", "/dev", "-b", "/proc", "-b", "/sys",
+            "-w", "/root/work", "/usr/bin/bash", "/root/init-environment.sh",
+            "--apply"]
+    environ = os.environ.copy()
+    environ["PATH"] = ("/usr/local/sbin:/usr/local/bin:/usr/sbin:"
+                       "/usr/bin:/sbin:/bin")
+    environ["LD_LIBRARY_PATH"] = str(mini)
+    environ["PROOT_TMP_DIR"] = str(exec_home / "tmp")
+    if tools:
+        environ["OT_INIT_TOOLS"] = tools
+    try:
+        resultat = subprocess.run(argv, env=environ, capture_output=True,
+                                  text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, str(exc)
+    sortie = ((resultat.stdout or "") + (resultat.stderr or "")).strip()
+    return resultat.returncode == 0, sortie[-1200:]
+
+
+def minidebian_init(tools: str = "") -> str:
+    """P211 — initialisation de l'environnement Open Terminal, à la demande.
+
+    Appelé par la route `/fm/ot/init` (bouton de l'onglet Service). Retourne un
+    message lisible ; l'exécution est faite dans ce thread (le délai est assumé
+    par l'appelant, qui peut l'offloader via ``asyncio.to_thread``).
+    """
+    try:
+        exec_home = Path(os.environ.get(
+            "OPENWEBUI_ANDROID_EXEC_HOME",
+            os.environ.get("HOME", ".")))
+        ok, sortie = _run_minidebian_init(exec_home, tools)
+        if ok:
+            _journal_direct("android_main", "P211 init mini-Debian : OK", "INFO")
+            return "Environnement initialisé :\n%s" % sortie
+        _journal_direct("android_main",
+                        "P211 init mini-Debian : %s" % sortie[:200], "WARNING")
+        return "Initialisation échouée :\n%s" % sortie
+    except Exception as exc:
+        log.exception("P211 initialisation mini-Debian impossible")
+        return "Initialisation impossible : %s" % exc
+
+
+def _start_minidebian_init_bg(exec_home: Path) -> None:
+    """P211 — lance l'initialisation du mini-Debian en arrière-plan.
+
+    Meilleur effort : ne bloque jamais le démarrage de l'application. Le
+    résultat est journalisé ; l'utilisateur peut relancer à la demande via
+    /fm → Open Terminal → Service → « Initialiser l'environnement ».
+    """
+    def _travail():
+        try:
+            ok, sortie = _run_minidebian_init(exec_home)
+            message = "P211 init mini-Debian (auto) : %s" % (
+                "OK" if ok else "échec — %s" % sortie[:200])
+            _journal_direct("android_main", message, "INFO" if ok else "WARNING")
+        except Exception as exc:
+            log.warning("P211 init mini-Debian (auto) impossible : %s", exc)
+
+    try:
+        threading.Thread(target=_travail, name="minidebian-init",
+                         daemon=True).start()
+    except Exception as exc:
+        log.warning("P211 lancement init mini-Debian impossible : %s", exc)
+
+
 def _probe_rootfs_ecriture(exec_home: Path) -> bool | None:
     """P190 — sonde RÉELLE des écritures kernel de dpkg depuis l'invité.
 
@@ -1130,6 +1226,7 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
             etat = _diagnose_rootfs(exec_home)
             if etat["usr_bin_bash"]:
                 _prepare_minidebian_apt(rootfs)   # P187
+                _start_minidebian_init_bg(exec_home)   # P211
                 return
             log.warning("P179 proot-distro a installé un rootfs sans /bin/bash — extraction directe")
         except Exception as exc:
@@ -1167,6 +1264,9 @@ def _install_minidebian(data_dir: Path, home: Path, exec_home: Path | None = Non
             _journal_direct("android_main", message, "ERROR")
         else:
             _prepare_minidebian_apt(rootfs)   # P187
+            # P211 — initialisation de l'environnement (outils attendus) en
+            # arrière-plan, sans bloquer le démarrage.
+            _start_minidebian_init_bg(exec_home)
             # P190 — contrôle final : la propriété réelle doit permettre les
             # écritures dpkg depuis l'invité. Un second refus vient d'une
             # cause différente : la journaliser en clair pour l'appareil.

@@ -823,5 +823,10 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
 - [x] v0.0.84_beta (regénération) — publication : CI 48505349286 verte en
       7 min 56 s, prerelease recréée (debug 283,3 Mo / release 273,2 Mo),
       `v0.0.83` toujours Latest
+- [ ] P211 — script d'initialisation de l'environnement mini-Debian :
+      `scripts/init-minidebian.sh` (simulation par défaut, `--apply` ; apt update
+      + upgrade global + install `curl jq unzip`, installation globale sans venv),
+      embarqué en asset, lancé à l'installation (bg) et à la demande
+      (/fm/ot/init), test_p211 + check_apk, docs recompilées, tag réutilisé
 - [ ] P206 suite — alignement Open WebUI 0.13.5 : cryptography 48, lxml 6,
       numpy 2, bcrypt 5, argon2 25, pillow 13, regex, psutil, Brotli (cross-build)

@@ -209,9 +209,10 @@ def check_apk(apk: pathlib.Path) -> None:
                        "assets/minidebian/rootfs.tar.xz",
                        "assets/minidebian/manifest.json",
                        "assets/minidebian/libtalloc.so.2",
-                       "assets/minidebian/libandroid-shmem.so"):
+                       "assets/minidebian/libandroid-shmem.so",
+                       "assets/minidebian/init-environment.sh"):
             if requis not in noms:
-                err(f"{apk.name} : absent — {requis} (mini-Debian P160)")
+                err(f"{apk.name} : absent — {requis} (mini-Debian P160/P211)")
         # P182 — proot et loader doivent provenir du MÊME paquet Termux :
         # un loader d'une autre révision peut parler un protocole différent.
         for nom, attendu in (

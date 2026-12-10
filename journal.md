@@ -8623,3 +8623,12 @@ recréée : `isPrerelease=true`, `isDraft=false`, 2 APK (debug 283,3 Mo, release
 
 Commit `97d7eb6`. CI 48663812496 verte en 7 min 15 s. Release `v0.0.84_beta`
 recréée (2 APK debug 283,3 Mo / release 273,2 Mo). « Latest » reste `v0.0.83`.
+
+## 2026-12-10 (suite) — promotion stable v0.0.84
+
+Demande utilisateur : « passe cette version en v0.0.84 et supprime la version
+beta ». `VERSION` passe de `0.0.84_beta` à `0.0.84` ; `_android_version.py`
+régénéré. La prerelease `v0.0.84_beta` (release + tag) sera supprimée, le tag
+`v0.0.84` créé sur le commit de livraison. Workflow CI : sans `_beta` →
+`prerelease=false`, `make_latest=true` → `v0.0.84` devient « Latest ».
+Docs `maintenance.typ` mises à jour (références `0.0.84`, section promotion).

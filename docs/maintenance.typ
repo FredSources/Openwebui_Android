@@ -2826,7 +2826,7 @@ les dépendances d'Open WebUI.
 - `patches/backend/30-utils__memory.py.patch` : hunks P207 ;
 - `src/open_webui/utils/memory.py` (généré) : `validate_memory_operations` ;
 - `scripts/test_p207.py` : garde-fou statique + test comportemental ;
-- `VERSION` : `0.0.84_beta`.
+- `VERSION` : `0.0.84`.
 
 
 = Préférences SearXNG de `/fm` et options de recherche du modèle (P210)
@@ -2977,8 +2977,8 @@ actives, sans interrupteur admin.
   module `android_cookies.pyc` complet) ;
 - `scripts/test_p155.py`, `scripts/test_p158.py`, `scripts/test_p202.py`,
   `scripts/test_p210.py` ;
-- `VERSION` : `0.0.84_beta` (tag réutilisé : la prerelease du 2026-12-09 est
-  recréée avec P209/P210 en plus de P207).
+- `VERSION` : `0.0.84` (stable — la beta `0.0.84_beta` a été promue et
+  supprimée).
 
 
 = Initialisation de l'environnement mini-Debian (P211)
@@ -3040,3 +3040,13 @@ la sonde `_probe_rootfs_ecriture` teste désormais créer *puis* renommer. Un
 - `scripts/check_apk.py` : contrôle de l'asset `init-environment.sh` ;
 - `scripts/test_p211.py` + `scripts/run_static_tests.sh` ;
 - `docs/minidebian-android.typ` : section dédiée.
+
+
+= Promotion stable v0.0.84
+
+La prerelease `v0.0.84_beta` (P207 + P209/P210 + P211) est promue en stable
+`v0.0.84` : le fichier `VERSION` passe à `0.0.84`, le tag `v0.0.84` est créé
+sur le commit de livraison et l'ancienne prerelease `v0.0.84_beta` (release +
+tag) est supprimée. Le workflow CI traite un tag sans `_beta` comme une stable :
+`prerelease=false`, `make_latest=true` — `v0.0.84` devient donc « Latest » à la
+place de `v0.0.83`.

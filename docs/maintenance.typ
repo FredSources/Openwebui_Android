@@ -3013,7 +3013,13 @@ sécurité, il est en *simulation* sans argument (`--list` affiche les outils,
 
 Chaque exécution fait `apt update`, puis `apt upgrade -y` (mise à niveau
 globale), puis `apt-get install -y --no-install-recommends $OT_INIT_TOOLS`
-(défaut `curl jq unzip`). Idempotent et relançable à volonté.
+(défaut `curl jq unzip`). Idempotent et relançable à volonté. Avant `apt`, le
+script répare l'état dpkg (verrous/sauvegardes résiduels puis
+`dpkg --configure -a`) et pose `DEBIAN_FRONTEND=noninteractive`. L'exécution
+passe par le fake-root proot-distro (`--change-id=0:0 --link2symlink --sysvipc
+-L`) — pas le `-0` qui laisse dpkg échouer sur `rename(status -> status-old)` ;
+la sonde `_probe_rootfs_ecriture` teste désormais créer *puis* renommer. Un
+échec d'`apt` est répercuté au code de sortie (et donc affiché « Échouée »).
 
 == Validation
 

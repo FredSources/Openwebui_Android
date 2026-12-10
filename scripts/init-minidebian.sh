@@ -28,6 +28,9 @@ set -uo pipefail
 SUITE="${OT_INIT_SUITE:-trixie}"
 TOOLS="${OT_INIT_TOOLS:-curl jq unzip}"
 
+# debconf n'a pas de tty sous proot : frontend non-interactif d'emblée.
+export DEBIAN_FRONTEND=noninteractive
+
 log()  { printf '[mini-debian] %s\n' "$*"; }
 warn() { printf '[mini-debian] ATTENTION : %s\n' "$*" >&2; }
 
@@ -45,7 +48,8 @@ if [ "$MODE" != "apply" ]; then
   log 'SIMULATION — aucune écriture (ajouter --apply pour exécuter).'
   log "outils qui seraient installés : ${TOOLS}"
   log 'étapes : /tmp, /etc/hosts, sources apt (release), apt.conf, CA,'
-  log '  apt update, apt upgrade (mise à niveau globale), apt install.'
+  log '  réparation dpkg, apt update, apt upgrade (mise à niveau globale),'
+  log '  apt install.'
   exit 1
 fi
 
@@ -95,7 +99,20 @@ if [ ! -s "$BUNDLE" ] || [ "$(wc -c < "$BUNDLE")" -lt 100000 ]; then
   log "faisceau CA reconstruit ($(wc -c < "$BUNDLE") octets)"
 fi
 
-# --- 5. apt update -----------------------------------------------------------
+# --- 5. réparation de l'état dpkg (relançable : un échec précédent ne doit
+#       pas laisser un « dpkg was interrupted » bloquant) ---------------------
+if command -v dpkg >/dev/null 2>&1; then
+  # Verrous et sauvegardes résiduels : dpkg refuse de repartir s'ils traînent.
+  rm -f /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend \
+        /var/cache/apt/archives/lock 2>/dev/null || true
+  rm -f /var/lib/dpkg/status-old /var/lib/dpkg/status-new \
+        /var/lib/dpkg/available-old /var/lib/dpkg/available-new \
+        /var/lib/dpkg/diversions-old /var/lib/dpkg/diversions-new 2>/dev/null || true
+  # Reprend une installation interrompue (message « dpkg was interrupted »).
+  dpkg --configure -a 2>/dev/null || true
+fi
+
+# --- 6. apt update -----------------------------------------------------------
 if apt-get update -o Acquire::Retries=3; then
   log 'apt update : OK'
 else
@@ -103,24 +120,27 @@ else
   exit 1
 fi
 
-# --- 6. mise à niveau GLOBALE des outils déjà installés (relançable) --------
+# --- 7. mise à niveau GLOBALE des outils déjà installés (relançable) --------
+ECHEC=0
 if apt-get upgrade -y --no-install-recommends; then
   log 'apt upgrade : OK (mise à niveau globale)'
 else
   warn 'apt upgrade : ÉCHEC — on tente malgré tout l’installation'
+  ECHEC=1
 fi
 
-# --- 7. installation des outils attendus (globale, via apt uniquement) -------
+# --- 8. installation des outils attendus (globale, via apt uniquement) -------
 if [ -n "$TOOLS" ]; then
   # shellcheck disable=SC2086
   if apt-get install -y --no-install-recommends $TOOLS; then
     log "outils installés : ${TOOLS}"
   else
     warn "installation partielle ou échouée : ${TOOLS}"
+    ECHEC=1
   fi
 fi
 
-# --- 8. récapitulatif --------------------------------------------------------
+# --- 9. récapitulatif --------------------------------------------------------
 log 'outils disponibles :'
 for t in bash apt dpkg git ca-certificates $TOOLS; do
   if command -v "$t" >/dev/null 2>&1; then
@@ -131,4 +151,8 @@ for t in bash apt dpkg git ca-certificates $TOOLS; do
     printf '  [MANQUE] %s\n' "$t"
   fi
 done
+if [ "$ECHEC" -ne 0 ]; then
+  warn 'initialisation partielle (voir messages ci-dessus)'
+  exit 1
+fi
 log 'initialisation terminée'

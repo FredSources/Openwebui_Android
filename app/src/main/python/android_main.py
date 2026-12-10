@@ -1024,15 +1024,26 @@ def _run_minidebian_init(exec_home: Path, tools: str = "") -> tuple[bool, str]:
     except OSError as exc:
         return False, "copie du script dans le rootfs impossible : %s" % exc
 
-    argv = [str(proot), "--kill-on-exit", "-0", "-r", str(rootfs),
-            "-b", "/dev", "-b", "/proc", "-b", "/sys",
-            "-w", "/root/work", "/usr/bin/bash", "/root/init-environment.sh",
-            "--apply"]
+    argv = [
+        # P190 — fake root au modèle proot-distro, PAS le legacy `-0` : `-0`
+        # laisse le NOYAU appliquer ses contrôles avec l'uid RÉEL de l'app, donc
+        # dpkg échoue « Permission denied » sur rename(status -> status-old) et
+        # link(). Le couple --change-id=0:0 + --link2symlink + --sysvipc + -L
+        # est celui qui fait tourner apt sur l'appareil (session proot-distro).
+        str(proot), "--change-id=0:0", "--link2symlink", "--sysvipc", "-L",
+        "-r", str(rootfs),
+        "-b", "/dev", "-b", "/proc", "-b", "/sys",
+        "-w", "/root/work", "/usr/bin/bash", "/root/init-environment.sh",
+        "--apply",
+    ]
     environ = os.environ.copy()
     environ["PATH"] = ("/usr/local/sbin:/usr/local/bin:/usr/sbin:"
                        "/usr/bin:/sbin:/bin")
     environ["LD_LIBRARY_PATH"] = str(mini)
     environ["PROOT_TMP_DIR"] = str(exec_home / "tmp")
+    # P211 — frontend non-interactif : debconf n'a pas de tty sous proot (les
+    # avertissements « unable to initialize frontend » polluent la sortie).
+    environ.setdefault("DEBIAN_FRONTEND", "noninteractive")
     if tools:
         environ["OT_INIT_TOOLS"] = tools
     try:
@@ -1041,7 +1052,12 @@ def _run_minidebian_init(exec_home: Path, tools: str = "") -> tuple[bool, str]:
     except (OSError, subprocess.SubprocessError) as exc:
         return False, str(exc)
     sortie = ((resultat.stdout or "") + (resultat.stderr or "")).strip()
-    return resultat.returncode == 0, sortie[-1200:]
+    # Un échec d'apt est traité comme tel, même si bash a terminé en 0 (le
+    # script garde ses gardes d'erreur mais le résultat doit rester honnête).
+    echec = (resultat.returncode != 0
+             or "ÉCHEC" in sortie or "échec" in sortie
+             or "Permission denied" in sortie)
+    return (not echec), sortie[-1200:]
 
 
 def minidebian_init(tools: str = "") -> str:
@@ -1122,7 +1138,12 @@ def _probe_rootfs_ecriture(exec_home: Path) -> bool | None:
         str(proot), "--change-id=0:0", "--link2symlink", "--sysvipc", "-L",
         "-r", str(rootfs), "-b", "/dev", "-b", "/proc", "-b", "/sys",
         "/bin/sh", "-c",
-        "touch /var/lib/dpkg/.p190-probe && rm -f /var/lib/dpkg/.p190-probe",
+        # P211 — la sonde doit reproduire l'opération RÉELLE de dpkg, pas
+        # seulement la création : dpkg échoue sur rename(status -> status-old).
+        # On teste donc créer PUIS renommer PUIS supprimer, dans /var/lib/dpkg.
+        "touch /var/lib/dpkg/.p190-probe && "
+        "mv /var/lib/dpkg/.p190-probe /var/lib/dpkg/.p190-probe2 && "
+        "rm -f /var/lib/dpkg/.p190-probe2",
     ]
     try:
         resultat = subprocess.run(argv, env=env, capture_output=True,

@@ -28,6 +28,10 @@ for marqueur in ('OT_INIT_TOOLS', 'OT_INIT_SUITE', 'deb.debian.org',
                  '--apply', '--list', 'SIMULATION', 'outils attendus',
                  'jamais d\'application en espace utilisateur ni de venv'):
     assert marqueur in contenu, f'marqueur absent : {marqueur}'
+# Relance robuste : réparation dpkg + frontend non-interactif + échec honnête.
+for marqueur in ('dpkg --configure -a', 'DEBIAN_FRONTEND=noninteractive',
+                 'status-old', 'ECHEC=0', 'exit 1'):
+    assert marqueur in contenu, f'marqueur de robustesse absent : {marqueur}'
 # Installation globale uniquement : aucune trace de pip/venv/--user.
 for interdit in ('pip ', 'python -m venv', '--user', '~/.local'):
     assert interdit not in contenu, f'installation non globale détectée : {interdit}'
@@ -62,6 +66,11 @@ for marqueur in ('def _run_minidebian_init(', 'def minidebian_init(',
                  'def _start_minidebian_init_bg(',
                  "_start_minidebian_init_bg(exec_home)"):
     assert marqueur in am, f'marqueur absent de android_main : {marqueur}'
+# P211/P190 — le proot de l'init doit utiliser le fake-root proot-distro (pas -0)
+# et la sonde doit tester le rename de dpkg (status-old).
+assert '--change-id=0:0' in am and '--link2symlink' in am
+assert 'mv /var/lib/dpkg/.p190-probe /var/lib/dpkg/.p190-probe2' in am
+assert 'DEBIAN_FRONTEND' in am
 fm = (PROJ / 'src' / 'open_webui' / 'android_fm.py').read_text(encoding='utf-8')
 for marqueur in ("@app.post('/fm/ot/init')", 'asyncio.to_thread(_am.minidebian_init)',
                  'function otInit()', 'otInit()', 'Initialiser l’environnement'):

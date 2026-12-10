@@ -8576,3 +8576,30 @@ Ancienne prerelease/tag supprimés, tag `v0.0.84_beta` recréé sur `a1be273` pu
 poussé. CI 48652046727 verte en 7 min 47 s. Release recréée :
 `isPrerelease=true`, `isDraft=false`, 2 APK (debug 283,3 Mo, release 273,2 Mo).
 « Latest » reste `v0.0.83`.
+
+## 2026-12-10 (suite) — P211 : correction dpkg status-old (fake-root proot)
+
+Retour appareil : « Environnement initialisé » puis
+`dpkg: error creating new backup file '/var/lib/dpkg/status-old': Permission
+denied` → `apt upgrade` échoue → « dpkg was interrupted ».
+
+Cause : `_run_minidebian_init()` lançait le script avec le legacy `-0`
+(`--kill-on-exit -0`), qui laisse le NOYAU appliquer ses contrôles avec l'uid
+RÉEL de l'app — exactement le piège P190 documenté dans
+`open_terminal/utils/runner.py` (`rename(status -> status-old)` et `link()`
+refusés). Le shell Open Terminal, lui, utilise déjà le bon préfixe
+`--change-id=0:0 --link2symlink --sysvipc -L`.
+
+Correctifs :
+- `_run_minidebian_init` : préfixe proot aligné sur `android_proot_prefix()`
+  (`--change-id=0:0 --link2symlink --sysvipc -L`) ; `DEBIAN_FRONTEND=
+  noninteractive` ; échec détecté aussi dans la sortie (pas seulement le code
+  de retour) → /fm affiche « Échouée » au lieu de « Initialisé ».
+- `_probe_rootfs_ecriture` : sonde renforcée (créer PUIS renommer PUIS
+  supprimer), pour déclencher la réextraction non-root quand rename échoue.
+- `scripts/init-minidebian.sh` : réparation dpkg avant apt (verrous +
+  sauvegardes résiduels + `dpkg --configure -a`), `DEBIAN_FRONTEND=
+  noninteractive`, code de sortie ≠ 0 si upgrade/install échouent.
+
+Tests : `test_p211` étendu (préfixe fake-root, sonde rename, robustesse).
+Suite rapide 25/25, `--check` 0 échec. Docs recompilées.

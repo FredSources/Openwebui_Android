@@ -368,6 +368,19 @@ ni `venv`. Les outils attendus (`OT_INIT_TOOLS`, défaut `curl jq unzip`)
 viennent s'ajouter à `bash`, `apt`/`dpkg`, `git` et `ca-certificates` déjà
 présents.
 
+*Fake root et dpkg (P190, repris par P211).* L'initialisation tourne avec le
+même préfixe proot que le shell Open Terminal — `--change-id=0:0
+--link2symlink --sysvipc -L` — et non le legacy `-0` qui laisse au noyau le soin
+d'appliquer ses contrôles avec l'uid RÉEL de l'app : sinon `dpkg` échoue en
+« Permission denied » sur `rename(status -> status-old)` et `link()`. La sonde
+`_probe_rootfs_ecriture()` teste désormais créer *puis* renommer (et non plus
+seulement créer), pour déclencher la réextraction non-root quand il le faut. Le
+script répare l'état avant `apt` (verrous et sauvegardes résiduels, puis
+`dpkg --configure -a`) et pose `DEBIAN_FRONTEND=noninteractive` (debconf sans
+tty sous proot). Un échec d'`apt upgrade`/`install` est répercuté dans le code
+de sortie du script, si bien que `/fm` affiche « Initialisation échouée » au
+lieu de « Environnement initialisé ».
+
 Par sécurité, sans argument le script reste en *simulation* (aucune écriture) :
 `--list` affiche les outils attendus, `--apply` exécute réellement. Le test
 `scripts/test_p211.py` contrôle le contenu du script, son embarquement, ses

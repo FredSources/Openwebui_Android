@@ -8618,3 +8618,8 @@ recréée : `isPrerelease=true`, `isDraft=false`, 2 APK (debug 283,3 Mo, release
   à la ligne (`white-space: pre-line` sur `#svcmsg` dans `otInit`) ; le contenu
   renvoyé passe de `sortie[-1200:]` à `sortie[-6000:]` pour ne pas tronquer le
   début d'un run normal.
+
+## 2026-12-10 (suite) — P211 (affichage) publiée
+
+Commit `97d7eb6`. CI 48663812496 verte en 7 min 15 s. Release `v0.0.84_beta`
+recréée (2 APK debug 283,3 Mo / release 273,2 Mo). « Latest » reste `v0.0.83`.

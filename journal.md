@@ -8632,3 +8632,10 @@ régénéré. La prerelease `v0.0.84_beta` (release + tag) sera supprimée, le t
 `v0.0.84` créé sur le commit de livraison. Workflow CI : sans `_beta` →
 `prerelease=false`, `make_latest=true` → `v0.0.84` devient « Latest ».
 Docs `maintenance.typ` mises à jour (références `0.0.84`, section promotion).
+
+## 2026-12-10 (suite) — v0.0.84 stable publiée (Latest)
+
+CI 48669111033 verte en 8 min 12 s. Release `v0.0.84` : `isPrerelease=false`,
+`isDraft=false`, 2 APK (debug 283,3 Mo, release 273,2 Mo), `make_latest=true` →
+**`v0.0.84` est désormais « Latest »** (remplace `v0.0.83`). La prerelease
+`v0.0.84_beta` (release + tag) a été supprimée.

@@ -832,3 +832,6 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       recréée (debug 283,3 Mo / release 273,2 Mo), `v0.0.83` toujours Latest
 - [ ] P206 suite — alignement Open WebUI 0.13.5 : cryptography 48, lxml 6,
       numpy 2, bcrypt 5, argon2 25, pillow 13, regex, psutil, Brotli (cross-build)
+- [x] v0.0.84 — promotion stable : `VERSION` = `0.0.84`, tag `v0.0.84` créé,
+      prerelease `v0.0.84_beta` (release + tag) supprimée, CI 48669111033 verte,
+      `v0.0.84` devient « Latest »

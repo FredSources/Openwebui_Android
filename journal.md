@@ -8471,3 +8471,13 @@ Patches backend 04, 16, 23 et 28 régénérés ; `docs/maintenance.typ` complét
 `v0.0.84_beta` est RÉUTILISÉ — l'ancienne prerelease (P207 seul, publiée le
 2026-12-09) est supprimée puis recréée sur ce commit, avec P207 + P209/P210.
 `VERSION` = `0.0.84_beta`.
+
+## 2026-12-10 (suite) — v0.0.84_beta verte et publiée (tag réutilisé)
+
+CI 48494999911 verte en 7 min 57 s (suite rapide 24 tests, build, check_apk,
+notes, release). Release `v0.0.84_beta` recréée : `isPrerelease=true`,
+`isDraft=false`, 2 APK (debug 297,1 Mo, release 286,5 Mo). Notes : composants
+lus à la source (Open WebUI `v0.13.5`, SearXNG `1.0.0+4101794`, commit
+`4101794`) et diff `v0.0.83 → v0.0.84_beta` contenant P207 `f72cb5d` puis
+P209/P210 `222ec7a`. « Latest » reste `v0.0.83` (une beta ne peut jamais le
+devenir).

@@ -812,5 +812,8 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait (testé) · `[!]` bloq
       suite rapide 24 tests verte, `apply_patches.sh --check` 0 échec, doc
       PDF/TXT recompilés ; l'ancienne prerelease du 2026-12-09 (P207 seul) est
       supprimée puis recréée avec P207 + P209/P210
+- [x] v0.0.84_beta — publication (tag réutilisé) : CI 48494999911 verte,
+      prerelease recréée (2 APK debug 297,1 Mo / release 286,5 Mo),
+      `v0.0.83` toujours Latest
 - [ ] P206 suite — alignement Open WebUI 0.13.5 : cryptography 48, lxml 6,
       numpy 2, bcrypt 5, argon2 25, pillow 13, regex, psutil, Brotli (cross-build)

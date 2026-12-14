@@ -1,8 +1,7 @@
 diff --git a/socket/main.py b/socket/main.py
-index 389a180..c3222fb 100644
 --- a/socket/main.py
 +++ b/socket/main.py
-@@ -1787,6 +1787,21 @@ async def get_event_call(request_info):
+@@ -1944,6 +1944,21 @@
  
      async def __event_caller__(event_data):
          session_id = request_info['session_id']
@@ -24,32 +23,3 @@ index 389a180..c3222fb 100644
          chat_id = request_info['chat_id']
          message_id = request_info['message_id']
          if is_temporary_chat_id(request_info['chat_id']):
-@@ -1807,6 +1822,28 @@ async def get_event_call(request_info):
- 
-         # session_id is client-supplied; only the requesting user's own live session may be targeted.
-         session = SESSION_POOL.get(session_id)
-+        # P84 : session expirée (réaper après 120 s sans heartbeat, ex. WebView
-+        # en arrière-plan) ou synthétique (sous-agent) — au lieu de couper les
-+        # outils (execute_code « Client session disconnected »), on replie sur
-+        # la session VIVANTE de l'utilisateur et on aligne l'identifiant de
-+        # l'événement (le frontend l'exige pour traiter la réponse).
-+        if session is None or session.get('id') != request_info.get('user_id'):
-+            repli = await asyncio.to_thread(
-+                get_user_chat_session_id, request_info['user_id'], request_info['chat_id']
-+            )
-+            if not repli or get_user_id_from_session_pool(repli) != request_info['user_id']:
-+                for _sid in get_session_ids_by_user_ids([request_info['user_id']]):
-+                    if get_user_id_from_session_pool(_sid) == request_info['user_id']:
-+                        repli = _sid
-+                        break
-+            if repli and get_user_id_from_session_pool(repli) == request_info['user_id']:
-+                session_id = request_info['session_id'] = repli
-+                session = SESSION_POOL.get(session_id)
-+                if 'session_id' in (event_data.get('data') or {}):
-+                    event_data = {
-+                        **event_data,
-+                        'data': {**event_data['data'], 'session_id': session_id},
-+                    }
-         if session is None or session.get('id') != request_info.get('user_id'):
-             log.warning(f'Event caller: session {session_id} not owned by requesting user or disconnected')
-             return {'error': 'Client session disconnected.'}

@@ -75,7 +75,7 @@ def version_pyproject(rel):
     return trouve.group(1)
 
 ow = json.loads((PROJ / 'vendor/open-webui/package.json').read_text(encoding='utf-8'))['version']
-assert 'echo "v0.13.5"' in workflow and ow == '0.13.5', (ow,)
+assert 'echo "v0.14.0"' in workflow and ow == '0.14.0', (ow,)
 ot = version_pyproject('vendor/open-terminal/pyproject.toml')
 assert ot == '0.19.1', ot
 fallback = (PROJ / 'src/open_terminal/main.py').read_text(encoding='utf-8')

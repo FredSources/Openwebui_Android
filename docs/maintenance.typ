@@ -70,13 +70,13 @@ flowchart LR
   [Chaquopy : CPython 3.13 embarqué, ABI `arm64-v8a`, `minSdk 24`],
 
   [Backend],
-  [Open WebUI 0.13.5 *patché* (FastAPI + uvicorn + SQLite) dans `src/open_webui/`],
+  [Open WebUI 0.14.0 *patché* (FastAPI + uvicorn + SQLite) dans `src/open_webui/`],
 
   [Frontend],
   [UI SvelteKit compilée, livrée dans le wheel amont (`open_webui/frontend/`)],
 
   [Recherche web],
-  [SearXNG à HEAD `41017942909e` (`src/searx/`), instance locale port 8888],
+  [SearXNG à HEAD `24d2ed5` (`src/searx/`), instance locale port 8888],
 
   [RAG],
   [Embeddings *par API* (obligatoire) + base vectorielle *locale* `LocalVectorDB`],
@@ -101,8 +101,8 @@ qemu et Python vivent dans le dépôt (règle d'isolation, @sec-iso).
   [`requirements-min.txt`],
   [Dépendances Python embarquées, avec justifications de pin],
 
-  [`vendor/open-webui/`], [Submodule Open WebUI v0.13.5 (source vierge des patchs)],
-  [`vendor/searxng/`], [Dépôt SearXNG à HEAD `41017942909e` (2026-12-06)],
+  [`vendor/open-webui/`], [Submodule Open WebUI v0.14.0 (source vierge des patchs)],
+  [`vendor/searxng/`], [Dépôt SearXNG à HEAD `24d2ed5` (2026-12-14)],
   [`patches/`], [Patchs en diff (backend, frontend, complements, searx)],
   [`src/`],
   [Sources embarquées : `open_webui/` patché, `searx/`, shims `tiktoken`/`pycrdt`],
@@ -934,7 +934,7 @@ d'entrée unique.
   [Open WebUI], [0.13.4],
   [Python cible (Chaquopy)], [3.13],
   [Chaquopy / AGP / Gradle], [17.2.0 / 8.7.3 / 8.10.2],
-  [SearXNG], [commit `41017942909e` (2026-12-06)],
+  [SearXNG], [commit `24d2ed5` (2026-12-14)],
   [msgspec], [0.23.0 (cross-buildé)],
   [cffi], [2.1.1 (cross-buildé, libffi statique)],
   [curl_cffi], [0.17.0 (wheel Android cp313)],
@@ -1015,7 +1015,7 @@ WebUI, SearXNG et « Python 3.13 » :
   columns: (1.4fr, 2.6fr),
   [*Composant*], [*Version publiée*],
   [Application], [tag poussé (`v*`)],
-  [Open WebUI], [tag du submodule (`v0.13.5` à ce jour)],
+  [Open WebUI], [tag du submodule (`v0.14.0` à ce jour)],
   [SearXNG], [`VERSION_STRING` de `version_frozen.py` + commit court],
   [Open Terminal], [tag du submodule (`v0.19.1`)],
   [proot-distro], [tag du submodule (`v5.10.3`)],
@@ -3050,3 +3050,56 @@ sur le commit de livraison et l'ancienne prerelease `v0.0.84_beta` (release +
 tag) est supprimée. Le workflow CI traite un tag sans `_beta` comme une stable :
 `prerelease=false`, `make_latest=true` — `v0.0.84` devient donc « Latest » à la
 place de `v0.0.83`.
+
+
+= Montée amont v0.14.0 (P212)
+
+*Demande utilisateur* : pour v0.0.85, mettre à jour Open Terminal, SearXNG et
+Open WebUI « si possible ».
+
+== Bilan des montées
+
+#table(
+  columns: (1.4fr, 2.2fr, 2.4fr),
+  [*Composant*], [*Ancien*], [*Nouveau*],
+  [Open WebUI], [`v0.13.5` (`926f826ea`)], [`v0.14.0` (`f8e9e6c`)],
+  [SearXNG], [`4101794` (2026-12-06)], [`24d2ed5` (2026-12-14)],
+  [Open Terminal], [`v0.18.8`], [`v0.19.1` (`9b47074`)],
+)
+
+== Open WebUI v0.14.0
+
+Diff amont massif : 783 fichiers frontend (~110 k lignes) et 156 fichiers
+backend (~16 k lignes). Nouveautés notables : `runs.py`, `tool_sandbox.py`,
+`utils/machines/tunnel.py`, refonte de `socket/main.py`, `tools/builtin.py`
+(+2637 lignes), fusion des outils notes (`manage_note`), des automatisations
+(`manage_automation`) et du calendrier (`manage_calendar_event`).
+
+Dépendances : `fastapi 0.136.3 → 0.163.2` (bond majeur, dépendance dure
+`opentelemetry-api>=1.44.0`), ajouts purs Python `pydantic-monty`, `icalendar`,
+`olefile` ; `opentelemetry-*` instrumenté toujours supprimé (`ENABLE_OTEL=false`).
+
+Patchs re-portés en suivant la ligne amont :
+
+- `28-tools__builtin.py.patch` : re-porté hunk par hunk (imports `android_*`,
+  `search_web` P209, `fetch_url` P33, `execute_code` P52/P65/P87/P94/P95/P97/
+  P41/P108/P34, notes P42/P57 re-ciblées sur `manage_note`, KB P48/P54/P39b,
+  `display_file` P120, automatisation P45 re-ciblée sur `manage_automation`) ;
+  les hunks obsolètes (fonctions fusionnées/renommées) sont abandonnés ;
+- `33-utils__tools.py.patch` : imports + enregistrement des outils Android ;
+- `18-routers__audio____init__.py.patch` : pydub/transformers/faster-whisper
+  optionnels, découpage local WAV/MP3, moteur STT `android` ;
+- `25-socket__main.py.patch` : seul P105 conservé — P84 (repli de session) est
+  repris en amont (`get_user_chat_session_id` dans `__event_caller__`) ;
+- `08-Documents.svelte.patch` / `06-pyodide-output-files.patch` (frontend) :
+  re-portés (retrait des embeddings locaux, collecte des fichiers Pyodide) ;
+- patchs open-terminal : 02/04/05/06/08 consolidés en un seul
+  `02-android-proot-main.patch` (contextes interdépendants).
+
+== Validation
+
+- `apply_patches.sh --check` : 0 échec, 0 fuzz (backend 395, frontend 1146,
+  open_terminal 66, proot_distro 80, SearXNG 617 fichiers identiques) ;
+- suite rapide 25 tests verts ;
+- correctifs `upstream/` régénérés (constante `FILE_CONTENT_SEARCH_MAX_CHARS`,
+  `managed-tmpdir`, `chat-machine-fallback`).

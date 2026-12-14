@@ -43,7 +43,7 @@ assert 'aiohttp.ClientHandlerType' in aws, 'annotation amont perdue (patch 36)'
 auths = (PROJ / 'src/open_webui/routers/auths.py').read_text(encoding='utf-8')
 assert 'from aiohttp import ClientSession, encode_basic_auth' in auths
 assert 'BasicAuth(login, password, encoding)' not in auths, 'repli P148 encore présent'
-for rel in ('routers/openai.py', 'utils/session_pool.py'):
+for rel in ('utils/session_pool.py',):
     source = (PROJ / 'src/open_webui' / rel).read_text(encoding='utf-8')
     assert 'middlewares=(sign_aws_request' in source, f'{rel} : middlewares= amont absent'
 print('OK  sources : middlewares= amont, aucun helper ni repli de compatibilité')

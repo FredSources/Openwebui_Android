@@ -1,8 +1,8 @@
 diff --git a/lib/components/admin/Settings/Documents.svelte b/lib/components/admin/Settings/Documents.svelte
-index e49b29a34..2a698db0a 100644
+index 984e0fdd5..0d11572c4 100644
 --- a/lib/components/admin/Settings/Documents.svelte
 +++ b/lib/components/admin/Settings/Documents.svelte
-@@ -650,6 +650,8 @@
+@@ -710,6 +710,8 @@
  				</AdminSettingField>
  
  				{#if RAGConfig.CONTENT_EXTRACTION_ENGINE === '' && $config?.features?.slim !== true}
@@ -11,7 +11,7 @@ index e49b29a34..2a698db0a 100644
  					<AdminSettingRow
  						label={$i18n.t('settings.admin.documents.pdfExtractImagesOcr.label')}
  						description={$i18n.t('settings.admin.documents.pdfExtractImagesOcr.description')}
-@@ -657,6 +659,7 @@
+@@ -717,6 +719,7 @@
  					>
  						<Switch bind:state={RAGConfig.PDF_EXTRACT_IMAGES} ariaLabelledbyId={labelId} />
  					</AdminSettingRow>
@@ -19,7 +19,7 @@ index e49b29a34..2a698db0a 100644
  
  					<AdminSettingRow
  						label={$i18n.t('settings.admin.documents.pdfLoaderMode.label')}
-@@ -1266,14 +1269,10 @@
+@@ -1341,14 +1344,10 @@
  									RAG_EMBEDDING_MODEL = 'text-embedding-3-small';
  								} else if (e.target.value === 'azure_openai') {
  									RAG_EMBEDDING_MODEL = 'text-embedding-3-small';
@@ -35,7 +35,7 @@ index e49b29a34..2a698db0a 100644
  							<option value="ollama">{$i18n.t('Ollama')}</option>
  							<option value="openai">{$i18n.t('OpenAI')}</option>
  							<option value="azure_openai">{$i18n.t('Azure OpenAI')}</option>
-@@ -1375,60 +1374,40 @@
+@@ -1450,60 +1449,40 @@
  						</div>
  					{/if}
  
@@ -87,7 +87,7 @@ index e49b29a34..2a698db0a 100644
 -								</button>
 -							{/if}
 -						</div>
--						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+-						<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 -							{$i18n.t(
 -								'After changing the embedding model, reindex knowledge, knowledge search, and memory vectors for changes to take effect.'
 -							)}
@@ -119,7 +119,7 @@ index e49b29a34..2a698db0a 100644
 +									required={RAG_EMBEDDING_ENGINE === 'ollama'}
 +								/>
 +							</div>
-+							<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
++							<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 +								{$i18n.t(
 +									'After changing the embedding model, reindex knowledge, knowledge search, and memory vectors for changes to take effect.'
 +								)}
@@ -129,12 +129,15 @@ index e49b29a34..2a698db0a 100644
  
  					<AdminSettingRow
  						label={$i18n.t('settings.admin.documents.embeddingBatchSize.label')}
-@@ -1587,18 +1566,24 @@
+@@ -1662,22 +1641,28 @@
  									on:change={(e) => {
  										if (e.target.value === 'external') {
  											RAGConfig.RAG_RERANKING_MODEL = '';
 -										} else if (e.target.value === '') {
 -											RAGConfig.RAG_RERANKING_MODEL = 'BAAI/bge-reranker-v2-m3';
+ 										} else if (e.target.value === 'decisions') {
+ 											RAGConfig.RAG_RERANKING_MODEL = 'gpt-6-luna';
+ 											RAGConfig.RAG_EXTERNAL_RERANKER_URL ||= 'https://api.openai.com/v1';
  										}
  									}}
  								>
@@ -143,6 +146,7 @@ index e49b29a34..2a698db0a 100644
 -									>
 +									<!-- P200 : rerank local (sentence-transformers) retiré, comme en P132 -->
  									<option value="external">{$i18n.t('External')}</option>
+ 									<option value="decisions">Decisions API</option>
  								</SettingsSelect>
  							</AdminSettingRow>
  
@@ -156,6 +160,6 @@ index e49b29a34..2a698db0a 100644
 +								</div>
 +							{/if}
 +
- 							{#if RAGConfig.RAG_RERANKING_ENGINE === 'external'}
- 								<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+ 							{#if RAGConfig.RAG_RERANKING_ENGINE === 'external' || RAGConfig.RAG_RERANKING_ENGINE === 'decisions'}
+ 								<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
  									<AdminSettingField

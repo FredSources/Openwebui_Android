@@ -1,4 +1,4 @@
-# requirements-min.txt — pour Open WebUI 0.13.5, « sans RAG », sur Android (Chaquopy)
+# requirements-min.txt — pour Open WebUI 0.14.0, « sans RAG », sur Android (Chaquopy)
 # Base historique : requirements-slim.txt du wheel open_webui-0.13.0 (non
 # régénérée en 0.13.5 ; seul asyncssh a été ajouté en P152), avec :
 #   [RAG]        = supprimé (demande : « enlevant juste le RAG »)
@@ -10,10 +10,12 @@
 
 # ---------- Cœur web ----------
 typer==0.25.1
-fastapi==0.136.3
+fastapi==0.163.2
+opentelemetry-api==1.44.0     # ajout 0.14.0 : dépendance dure de fastapi 0.163 (pur Python)
 uvicorn==0.54.0              # [ANDROID] sans [standard] : uvloop/httptools/watchfiles non dispo
 pydantic==2.13.4             # [WHEEL-LOCAL] dépend de pydantic-core ci-dessous
 pydantic-core==2.46.4        # [WHEEL-LOCAL] cross-buildé (Rust→Android), voir scripts/build-wheels.sh
+pydantic-monty==1.6.0        # ajout 0.14.0 (pur Python)
 python-multipart==0.0.32
 itsdangerous==2.2.0
 starlette-compress==1.7.1
@@ -63,6 +65,7 @@ alembic==1.18.4
 # ---------- Divers ----------
 python-dateutil==2.9.0.post0
 pytz==2026.2
+icalendar==7.3.0             # ajout 0.14.0 (pur Python)
 loguru==0.7.3
 asgiref==3.11.1
 PyYAML==6.0.3                # [PIN-REPO]
@@ -134,6 +137,7 @@ black==26.5.1
 youtube-transcript-api==1.2.4
 docx2txt==0.9
 pypdf==6.21.2
+olefile==0.47                # ajout 0.14.0 (pur Python)
 python-docx==1.2.0
 python-pptx==1.0.2
 openpyxl==3.1.5
@@ -152,4 +156,5 @@ ldap3==2.9.1
 #            onnxruntime, colbert-ai, einops, sentencepiece, pgvector
 # [ANDROID]  google-re2 (→ shim `re`), pycrdt (→ stub ou wheel locale),
 #            soundfile, pycares/aiodns, hiredis,
-#            opentelemetry-* + googleapis-common-protos (ENABLE_OTEL=false)
+#            opentelemetry-sdk/instrumentation/exporters (ENABLE_OTEL=false).
+#            NB : opentelemetry-API reste requis (dépendance dure de fastapi 0.163).

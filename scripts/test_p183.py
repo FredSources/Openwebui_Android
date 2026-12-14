@@ -32,7 +32,7 @@ assert b'OPEN_TERMINAL_MAX_SESSIONS' in bytecode
 print('OK  P183 : limite de 10 shells dans la source et le bytecode')
 
 # 2. P184 — le PATH Debian est imposé sous proot dans les deux chemins.
-for nom in ('02-android-proot-main.patch', '05-android-pipe-shell.patch'):
+for nom in ('02-android-proot-main.patch',):
     txt = (PROJ / 'patches/open-terminal' / nom).read_text(encoding='utf-8')
     assert 'if os.environ.get("OPENWEBUI_ANDROID_PROOT"):' in txt, nom
     assert 'spawn_env["PATH"] = _chemin_debian' in txt, nom

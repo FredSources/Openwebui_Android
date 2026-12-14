@@ -1,42 +1,49 @@
 diff --git a/utils/tools.py b/utils/tools.py
-index d774e38..4ee8428 100644
 --- a/utils/tools.py
 +++ b/utils/tools.py
-@@ -54,6 +54,12 @@ from open_webui.tools.builtin import (
-     create_calendar_event,
-     create_tasks,
+@@ -51,6 +51,10 @@
+     ask_user,
      create_tool,
+     delegate_task,
 +    delete_file,
 +    delete_note,
 +    delete_skill,
 +    delete_tool,
+     display_file,
+     execute_code,
+     fetch_url,
+@@ -63,9 +67,11 @@
+     list_automations,
+     list_calendars,
+     list_chat_files,
 +    list_files,
+     list_knowledge,
+     list_memories,
+     list_memory_paths,
 +    list_tools,
-     delegate_task,
-     delete_automation,
-     delete_calendar_event,
-@@ -928,7 +934,7 @@ async def get_builtin_tools(
+     manage_automation,
+     manage_calendar_event,
+     manage_model,
+@@ -963,7 +969,7 @@
          and config.get('notes.enable')
          and await has_user_permission('notes')
      ):
--        builtin_functions.extend([search_notes, view_note, write_note, replace_note_content])
-+        builtin_functions.extend([search_notes, view_note, write_note, replace_note_content, delete_note, delete_file, list_files])
+-        builtin_functions.extend([search_notes, view_note, manage_note])
++        builtin_functions.extend([search_notes, view_note, manage_note, delete_note, delete_file, list_files])
  
      # Channels tools - search channels and messages
      if is_builtin_tool_enabled('channels') and config.get('channels.enable') and await has_user_permission('channels'):
-@@ -953,12 +959,15 @@ async def get_builtin_tools(
-             user.get('id', ''), 'workspace.skills', await Config.get('user.permissions')
-         ):
+@@ -986,10 +992,13 @@
+             builtin_functions.append(update_skill_files)
+         if await has_user_permission('workspace.skills'):
              builtin_functions.append(create_skill)
-+        builtin_functions.append(delete_skill)
++            builtin_functions.append(delete_skill)
  
      if ENABLE_TOOLS and is_builtin_tool_enabled('tools'):
-         if user.get('role') == 'admin' or await has_permission(
-             user.get('id', ''), 'workspace.tools', await Config.get('user.permissions')
-         ):
+         if await has_user_permission('workspace.tools'):
              builtin_functions.append(create_tool)
 +            builtin_functions.append(delete_tool)
 +            builtin_functions.append(list_tools)
  
-     # Task management - break down complex work into trackable steps
-     # Task state is stored on the chats row; local/channel IDs do not have one.
+     # Model tool - view, create and update workspace models
+     if is_builtin_tool_enabled('models') and await has_user_permission('workspace.models'):

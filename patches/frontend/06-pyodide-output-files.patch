@@ -1,16 +1,16 @@
 diff --git a/routes/+layout.svelte b/routes/+layout.svelte
-index 4c4f0e261..6a79d1eb0 100644
+index 56f57f840..5e2577444 100644
 --- a/routes/+layout.svelte
 +++ b/routes/+layout.svelte
-@@ -9,6 +9,7 @@
+@@ -8,6 +8,7 @@
+ 	import CommentsHost from '$lib/components/comments/CommentsHost.svelte';
  	import { io } from 'socket.io-client';
- 	import { spring } from 'svelte/motion';
  	import { createPyodideWorker } from '$lib/pyodide/createPyodideWorker';
 +	import { collectOutputFiles, mergePackages, snapshotUploads } from '$lib/android/pyodide-files';
  	import { toast } from 'svelte-sonner';
  	import Toaster from '$lib/components/common/Toaster.svelte';
  
-@@ -313,7 +314,7 @@
+@@ -317,7 +318,7 @@
  		return worker;
  	};
  
@@ -19,7 +19,7 @@ index 4c4f0e261..6a79d1eb0 100644
  		let result = null;
  		let stdout = null;
  		let stderr = null;
-@@ -338,6 +339,9 @@
+@@ -342,6 +343,9 @@
  			/\bimport\s+pptx\b|\bfrom\s+pptx\b/.test(code) ? 'python-pptx' : null,
  			/\bimport\s+docx\b|\bfrom\s+docx\b/.test(code) ? 'python-docx' : null
  		].filter(Boolean);
@@ -29,7 +29,7 @@ index 4c4f0e261..6a79d1eb0 100644
  
  		const worker = getOrCreateWorker();
  
-@@ -360,6 +364,10 @@
+@@ -364,6 +368,10 @@
  			}
  		}
  
@@ -40,7 +40,7 @@ index 4c4f0e261..6a79d1eb0 100644
  		worker.postMessage({
  			type: 'execute',
  			id: id,
-@@ -396,7 +404,7 @@
+@@ -400,7 +408,7 @@
  		}, 60000);
  
  		// Use addEventListener so multiple concurrent executions don't clobber each other
@@ -49,7 +49,7 @@ index 4c4f0e261..6a79d1eb0 100644
  			const { id: eventId, ...data } = event.data;
  			// Only handle responses for this execution ID
  			if (eventId !== id) return;
-@@ -413,13 +421,17 @@
+@@ -417,13 +425,17 @@
  			data['result'] && (result = data['result']);
  
  			if (cb) {
@@ -68,7 +68,7 @@ index 4c4f0e261..6a79d1eb0 100644
  							},
  							(_key, value) => (typeof value === 'bigint' ? value.toString() : value)
  						)
-@@ -548,7 +560,7 @@
+@@ -545,7 +557,7 @@
  		if (data?.session_id === $socket.id) {
  			if (type === 'execute:python') {
  				console.log('execute:python', data);

@@ -1,8 +1,8 @@
 diff --git a/src/lib/components/chat/Chat.svelte b/lib/components/chat/Chat.svelte
-index 6c7f4ca3b..92c0ecb34 100644
+index fbf4551c2..647976497 100644
 --- a/src/lib/components/chat/Chat.svelte
 +++ b/src/lib/components/chat/Chat.svelte
-@@ -1316,6 +1316,15 @@
+@@ -1312,6 +1312,15 @@
  		selectedMachineId.set(null);
  	}
  
@@ -18,7 +18,7 @@ index 6c7f4ca3b..92c0ecb34 100644
  	let lastMachineSkillSelector: string | null = null;
  
  	let appliedFolderDefaults: FolderDetails['data'] = null;
-@@ -1529,7 +1538,9 @@
+@@ -1525,7 +1534,9 @@
  					isMachineAvailable(machineId) &&
  					currentModels.every((model) => metaMachineIdOf(model.info?.meta) === machineId)
  						? machineId
@@ -29,7 +29,7 @@ index 6c7f4ca3b..92c0ecb34 100644
  			};
  
  			if (preserveSelections) {
-@@ -1543,7 +1554,7 @@
+@@ -1539,7 +1550,7 @@
  					codeInterpreterEnabled,
  					selectedImageModelId,
  					selectedVideoModelId,
@@ -38,7 +38,7 @@ index 6c7f4ca3b..92c0ecb34 100644
  				};
  				if (!modelDefaults) {
  					modelDefaults = structuredClone(defaults);
-@@ -5392,7 +5403,12 @@
+@@ -5637,7 +5648,12 @@
  						: $config?.features?.enable_tools
  				),
  				skill_ids: skillIds.length > 0 ? skillIds : undefined,

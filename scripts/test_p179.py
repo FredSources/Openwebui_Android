@@ -65,7 +65,7 @@ assert 'OPENWEBUI_ANDROID_SHELL' in am
 assert 'shell = "/usr/bin/bash" if etat_shell["usr_bin_bash"] else "/bin/bash"' in am
 print('OK  PROOT_TMP_DIR interne, diagnostic rootfs et shell Debian réel')
 
-for nom in ('02-android-proot-main.patch', '05-android-pipe-shell.patch'):
+for nom in ('02-android-proot-main.patch',):
     patch = (PROJ / 'patches/open-terminal' / nom).read_text(encoding='utf-8')
     assert 'OPENWEBUI_ANDROID_SHELL' in patch, f'shell Debian absent de {nom}'
 src = (PROJ / 'src/open_terminal/main.py').read_text(encoding='utf-8')

@@ -50,12 +50,12 @@ assert 'data.replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")' in _main, \
 print('OK  main.py : constantes _PIPE_ONLCR/_PIPE_ICRNL_MARK, '
       'ONLCR en lecture, ICRNL en écriture')
 
-# 2. Source de vérité : le patch du correctif (08-android-pipe-eol.patch).
-patch08 = (PROJ / 'patches/open-terminal/08-android-pipe-eol.patch') \
+# 2. Source de vérité : le patch du correctif (consolidé dans 02-android-proot-main.patch).
+patch02 = (PROJ / 'patches/open-terminal/02-android-proot-main.patch') \
     .read_text(encoding='utf-8')
 for morceau in ('_PIPE_ONLCR', 'data.replace(b"\\r\\n", b"\\n")'):
-    assert morceau in patch08, 'patch 08 : morceau absent — ' + morceau
-print('OK  patch 08 : ONLCR/ICRNL présents dans les patchs open-terminal')
+    assert morceau in patch02, 'patch 02 : morceau absent — ' + morceau
+print('OK  patch 02 : ONLCR/ICRNL présents dans les patchs open-terminal')
 
 # 3. Sémantique unitaire des deux transformations (mêmes expressions que le
 #    code réel — échantillons représentatifs du post-debug sur l'appareil).

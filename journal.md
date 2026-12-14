@@ -8656,3 +8656,26 @@ SearXNG (si possible) et Open WebUI.
   interdépendants), sont CONSOLIDÉS en un seul `02-android-proot-main.patch`
   (14 hunks) ; les 4 anciens sont supprimés. `apply_patches.sh --check` 0 échec
   (open_terminal 61 → 66 fichiers). Version repli `0.19.1` (test_p160/p161/p205).
+
+## 2026-12-14 (suite) — Open WebUI v0.14.0 + dépendances + release v0.0.85
+
+Montée Open WebUI `v0.13.5 → v0.14.0` (`f8e9e6c`). Diff massif (frontend 783
+fichiers, backend 156). Re-port des patchs en suivant la ligne amont :
+
+- backend : 09 (knowledge), 32 (recurrence), 37 (managed), 28 (builtin,
+  re-port hunk par hunk), 33 (tools), 18 (audio), 25 (socket — P84 abandonné,
+  repris en amont) ;
+- frontend : 08 (Documents.svelte), 06 (pyodide, régénéré) ;
+- open-terminal : 02/04/05/06/08 consolidés (02-android-proot-main.patch) ;
+- upstream/ : knowledge-file-search-tokens (constante FILE_CONTENT_…),
+  managed-tmpdir, chat-machine-fallback régénérés ;
+- tests : p154 (middlewares déplacé session_pool), p179/p183/p193 (patchs
+  open-terminal consolidés), p202, p205 (v0.14.0) alignés.
+
+Dépendances (`requirements-min.txt`) : `fastapi 0.136.3 → 0.163.2` (dépendance
+dure `opentelemetry-api==1.44.0`), ajouts purs Python `pydantic-monty==1.6.0`,
+`icalendar==7.3.0`, `olefile==0.47`.
+
+`VERSION` = `0.0.85`. `apply_patches.sh --check` 0 échec/0 fuzz (backend 395,
+frontend 1146, open_terminal 66, proot_distro 80, SearXNG 617). Suite rapide
+25/25 verte. Docs recompilées (section P212).

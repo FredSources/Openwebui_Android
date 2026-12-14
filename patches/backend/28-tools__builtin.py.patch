@@ -1,15 +1,15 @@
 diff --git a/tools/builtin.py b/tools/builtin.py
 --- a/tools/builtin.py
 +++ b/tools/builtin.py
-@@ -16,6 +16,7 @@
- from fastapi import HTTPException, Request
+@@ -18,6 +18,7 @@
  
- from open_webui.utils.machines import automation_machine_of, is_machine_ref, machine_id_of, strip_machine_prefix
+ from open_webui.models.automations import AutomationSchedule
+ from open_webui.utils.machines import is_machine_ref, machine_id_of, strip_machine_prefix
 +from open_webui import android_cookies
  from open_webui.env import (
      KNOWLEDGE_GREP_MAX_MATCHES,
      VIEW_FILE_DEFAULT_MAX_CHARS,
-@@ -75,6 +76,14 @@
+@@ -70,6 +71,14 @@
  from open_webui.utils.access_control.notes import has_note_access
  from open_webui.utils.chat_id import is_saved_chat_id
  from open_webui.utils.json_codec import JSONCodec
@@ -21,10 +21,10 @@ diff --git a/tools/builtin.py b/tools/builtin.py
 +    delete_file, delete_note, delete_skill, delete_tool, list_files, list_tools,
 +    journal_exec_appel, journal_exec_exception, journal_exec_ligne, remonte_fichiers_sable,
 +)
+ from open_webui.utils.memory import get_chat_search_condition
  from open_webui.utils.notifications import notify_target
  from open_webui.utils.sanitize import sanitize_code
- from open_webui.utils.skill_files import SkillFile, SkillFileOperation, skill_content_page, skill_overview
-@@ -284,6 +293,12 @@
+@@ -244,6 +253,12 @@
  async def search_web(
      query: str,
      count: Optional[int] = None,
@@ -37,7 +37,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      __request__: Request = None,
      __user__: dict = None,
  ) -> str:
-@@ -293,6 +308,10 @@
+@@ -253,6 +268,10 @@
  
      :param query: The search query to look up
      :param count: Number of results to return (default: admin-configured value)
@@ -48,7 +48,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      :return: JSON with search results containing title, link, and snippet for each result
      """
      if __request__ is None:
-@@ -306,7 +325,18 @@
+@@ -266,7 +285,18 @@
          max_count = 5 if configured is None else configured
          count = max(1, min(count, max_count)) if count is not None else max_count
  
@@ -68,7 +68,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
          # Limit results
          results = results[:count] if results else []
-@@ -335,7 +365,26 @@
+@@ -295,7 +325,26 @@
          return JSONCodec.dumps({'error': 'Request context not available'})
  
      try:
@@ -96,7 +96,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
          # Truncate if configured (WEB_FETCH_MAX_CONTENT_LENGTH)
          # Guard: content may be None if the web loader silently failed
-@@ -346,7 +395,17 @@
+@@ -306,7 +355,17 @@
          else:
              content = ''
  
@@ -115,7 +115,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      except Exception as e:
          log.warning(f'fetch_url error: {e}')
          return JSONCodec.dumps({'error': str(e)})
-@@ -748,6 +807,7 @@
+@@ -638,6 +697,7 @@
  
  async def execute_code(
      code: str,
@@ -123,7 +123,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      __request__: Request = None,
      __user__: dict = None,
      __event_emitter__: callable = None,
-@@ -773,6 +833,16 @@
+@@ -663,6 +723,16 @@
          # Sanitize code (strips ANSI codes and markdown fences)
          code = sanitize_code(code)
  
@@ -140,7 +140,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          # Import blocked modules from config (same as middleware)
          from open_webui.config import CODE_INTERPRETER_BLOCKED_MODULES
  
-@@ -802,6 +872,7 @@
+@@ -692,6 +762,7 @@
              code = blocking_code + '\n' + code
  
          engine = await Config.get('code_interpreter.engine', 'pyodide')
@@ -148,7 +148,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if engine == 'pyodide':
              # Execute via frontend pyodide using bidirectional event call
              if __event_call__ is None:
-@@ -809,17 +880,33 @@
+@@ -699,17 +770,33 @@
                      {'error': 'Event call not available. WebSocket connection required for pyodide execution.'}
                  )
  
@@ -185,7 +185,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
              # Parse the output - pyodide returns dict with stdout, stderr, result
              if isinstance(output, dict):
-@@ -857,6 +944,12 @@
+@@ -747,6 +834,12 @@
          else:
              return JSONCodec.dumps({'error': f'Unknown code interpreter engine: {engine}'})
  
@@ -198,7 +198,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          # Handle image outputs (base64 encoded) - replace with uploaded URLs
          # Get actual user object for image upload (upload_image requires user.id attribute)
          if __user__ and __user__.get('id'):
-@@ -895,16 +988,29 @@
+@@ -785,16 +878,29 @@
                              result_lines[idx] = f'![Output Image]({image_url})'
                  result = '\n'.join(result_lines)
  
@@ -229,41 +229,12 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps({'error': str(e)})
  
  
-@@ -1419,6 +1525,11 @@
+@@ -1328,6 +1434,16 @@
+         from open_webui.models.notes import NoteForm, NoteUpdateForm
  
          user_id = __user__.get('id')
- 
-+        # P42 : \n littéraux → vrais sauts de ligne (uniquement si le texte
-+        # n'en contient aucun : jamais de mélange contenu réel / échappements).
-+        if '\n' not in content and '\\n' in content:
-+            content = content.replace('\\n', '\n').replace('\\t', '\t')
-+
-         form = NoteForm(
-             title=title,
-             data={'content': {'md': content}},
-@@ -1433,6 +1544,17 @@
-         if not new_note:
-             return JSONCodec.dumps({'error': 'Failed to create note'})
- 
-+        # P57 : la note vient d'être écrite par l'agent — on enregistre la
-+        # lecture de sa page pour permettre une édition immédiate (le garde-fou
-+        # anti-conflit exigeait une relecture même juste après création).
-+        try:
-+            _page = get_page(new_note.data, None)
-+            if not hasattr(__request__.state, 'note_page_revisions'):
-+                __request__.state.note_page_revisions = {}
-+            __request__.state.note_page_revisions[(user_id, new_note.id, _page['id'])] = _page.get('revision', 0)
-+        except Exception:
-+            pass
-+
-         return JSONCodec.dumps(
-             {
-                 'status': 'success',
-@@ -1512,6 +1634,15 @@
-         current_content = page['content'].get('md') or ''
-         applied_operation_count = 0
-         range_operations = []
-+        # P42 : idem write_note — \n littéraux → vrais sauts de ligne
++        # P42 : \n littéraux → vrais sauts de ligne (les LLM écrivent souvent
++        # « \n » ; sans vrais sauts, la note est illisible).
 +        if content is not None and '\n' not in content and '\\n' in content:
 +            content = content.replace('\\n', '\n').replace('\\t', '\t')
 +        if operations:
@@ -272,10 +243,30 @@ diff --git a/tools/builtin.py b/tools/builtin.py
 +                    _c = _op.get('content')
 +                    if isinstance(_c, str) and '\n' not in _c and '\\n' in _c:
 +                        _op['content'] = _c.replace('\\n', '\n').replace('\\t', '\t')
-         if operations is not None:
-             if not isinstance(operations, list) or len(operations) == 0:
-                 return JSONCodec.dumps({'error': 'operations must be a non-empty list', 'code': 'invalid_operations'})
-@@ -2440,6 +2571,27 @@
+         if method == 'create':
+             if not title or content is None:
+                 return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
+@@ -1339,6 +1455,19 @@
+             new_note = await Notes.insert_new_note(user_id, form)
+             if not new_note:
+                 return JSONCodec.dumps({'error': 'Failed to create note'})
++
++            # P57 : la note vient d'être écrite par l'agent — on enregistre la
++            # lecture de sa page pour permettre une édition immédiate (le
++            # garde-fou anti-conflit exigeait une relecture même juste après
++            # création).
++            try:
++                _page = get_page(new_note.data, None)
++                if not hasattr(__request__.state, 'note_page_revisions'):
++                    __request__.state.note_page_revisions = {}
++                __request__.state.note_page_revisions[(user_id, new_note.id, _page['id'])] = _page.get('revision', 0)
++            except Exception:
++                pass
++
+             return JSONCodec.dumps(
+                 {'status': 'success', 'id': new_note.id, 'title': new_note.title, 'created_at': new_note.created_at},
+                 ensure_ascii=False,
+@@ -2165,6 +2294,27 @@
                  }
              )
  
@@ -303,7 +294,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps(knowledge_bases, ensure_ascii=False)
      except Exception as e:
          log.exception(f'search_knowledge_bases error: {e}')
-@@ -2521,10 +2673,15 @@
+@@ -2246,10 +2396,15 @@
                  ):
                      continue
  
@@ -320,7 +311,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                      skip=0,
                      limit=count + skip,
                  )
-@@ -2578,7 +2735,7 @@
+@@ -2303,7 +2458,7 @@
              result = await Knowledges.search_files_by_id(
                  knowledge_id=knowledge_id,
                  user_id=user_id,
@@ -329,7 +320,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                  skip=skip,
                  limit=count,
              )
-@@ -2586,6 +2743,7 @@
+@@ -2311,6 +2466,7 @@
              result = await Knowledges.search_knowledge_files(
                  filter={
                      'query': query,
@@ -337,11 +328,11 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                      'user_id': user_id,
                      'group_ids': user_group_ids,
                  },
-@@ -3332,6 +3490,21 @@
+@@ -2984,6 +3140,21 @@
      try:
          from open_webui.models.files import Files
  
-+        # P120 : /mnt/uploads/<nom> -> file_id ACL-verifie (plus de /fm/raw).
++        # P120 : /mnt/uploads/<nom> -> file_id ACL-vérifié (plus de /fm/raw).
 +        import os as _os
 +        if path.startswith('/mnt/uploads/'):
 +            nom = _os.path.basename(path)
@@ -359,7 +350,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if '/' not in path:
              path = f'/api/v1/files/{path}/content'
          parts = path.split('/')
-@@ -3342,6 +3515,14 @@
+@@ -2994,6 +3165,14 @@
  
          file = await Files.get_file_by_id(parts[4])
          if not file:
@@ -374,7 +365,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              return JSONCodec.dumps({'error': 'File not found', 'exists': False})
  
          if not await _has_read_access_to_file(file, __user__, __model_knowledge__):
-@@ -3782,6 +3963,22 @@
+@@ -3434,6 +3613,22 @@
  
              accessible_ids = [kb.id for kb in accessible_knowledge_bases.items]
  
@@ -397,7 +388,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              search_results = await ASYNC_VECTOR_DB_CLIENT.search(
                  collection_name=KNOWLEDGE_BASES_COLLECTION,
                  vectors=[query_embedding],
-@@ -3825,6 +4022,27 @@
+@@ -3477,6 +3672,27 @@
                      }
                  )
  
@@ -425,7 +416,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps(matching_knowledge_bases, ensure_ascii=False)
  
      except Exception as e:
-@@ -4064,8 +4282,9 @@
+@@ -3716,8 +3932,9 @@
      """Create a private Python tool in the workspace.
      Source must define a Tools class with public methods, type hints, and descriptive docstrings.
      Use Valves or UserValves for credentials; do not embed secrets. Saving executes the Python module on the server.
@@ -436,35 +427,13 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      :param name: Display name.
      :param description: Short description of what the tool does.
      :param content: Complete Python source, without Markdown fences.
-@@ -4465,7 +4684,10 @@
-         except ValueError as e:
-             return JSONCodec.dumps({'error': str(e)})
- 
-+        # P45 : \n littéraux convertis (la docstring les montre ainsi — les
-+        # LLM la copient ; le parseur RRULE exige de vrais sauts de ligne)
-         if rrule:
-+            rrule = rrule.replace('\\r', '').replace('\\n', '\n').replace('\\t', ' ')
-             try:
-                 await validate_rrule(rrule, tz=user.timezone)
-             except ValueError as e:
-@@ -4580,6 +4802,9 @@
-         new_name = name if name is not None else automation.name
-         new_prompt = prompt if prompt is not None else automation.data.get('prompt', '')
-         new_model_id = model_id.strip() if model_id and model_id.strip() else automation.data.get('model_id', '')
-+        # P45 : idem create_automation — \n littéraux convertis
-+        if rrule is not None:
-+            rrule = rrule.replace('\\r', '').replace('\\n', '\n').replace('\\t', ' ')
-         new_rrule = rrule if rrule is not None else automation.data.get('rrule', '')
-         if folder_id is None:
-             new_folder_id = None
-@@ -5105,7 +5330,9 @@
- ) -> str:
-     """
-     Update an existing calendar event. Only provided fields are changed;
--    omitted fields stay the same.
-+    omitted fields stay the same. To MOVE an event, pass BOTH start and end
-+    together (changing only start leaves end unchanged, which can make the
-+    interval incoherent).
- 
-     :param event_id: The ID of the event to update
-     :param title: New event title (optional)
+@@ -4336,6 +4553,9 @@
+         if automation.triggers is not None:
+             new_triggers = [t.model_dump() for t in automation.triggers]
+             for trigger in new_triggers:
++                # P45 : \n littéraux convertis (la docstring les montre ainsi —
++                # les LLM la copient ; le parseur RRULE exige de vrais sauts)
++                trigger['rrule'] = (trigger.get('rrule') or '').replace('\\r', '').replace('\\n', '\n').replace('\\t', ' ')
+                 trigger['rrule'] = localize_rrule(trigger['rrule'], user.timezone)
+                 try:
+                     await validate_rrule(trigger['rrule'], tz=user.timezone)

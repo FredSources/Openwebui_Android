@@ -8709,3 +8709,18 @@ propriétaire/admin + purge vectorielle + vérification de lecture des orphelins
 Commit `51fa91f`. CI 49408868680 verte. Release `v0.0.85_beta` recréée :
 `isPrerelease=true`, `isDraft=false`, 2 APK (debug 286,8 Mo, release 276,2 Mo).
 « Latest » reste `v0.0.84`.
+
+## 2026-12-14 (suite) — P214 : catalogue (fournisseurs) en gzip forcé
+
+Retour appareil : « Could not load the catalog: 400, message: Can not decode
+content-encoding: br ». Cause : `catalog.openwebui.com` (Cloudflare) répond en
+Brotli (`br`) ; aiohttp sur Android échoue à décompresser (paquet natif Brotli
+défaillant/conflictuel). Correctif : `get_catalog` n'annonce plus que
+`Accept-Encoding: gzip, deflate` — le serveur renvoie alors du gzip, décodé
+nativement par zlib. `21-routers__configs.py.patch` régénéré.
+
+Google Drive / OneDrive : non pas un bug — `GOOGLE_DRIVE_CLIENT_ID` /
+`GOOGLE_DRIVE_API_KEY` / `ONEDRIVE_CLIENT_ID` ne sont pas renseignés (prérequis
+OAuth). OneDrive n'apparaît dans le sélecteur que si son client ID est présent
+(`enable_onedrive_personal`/`_business` dépendent du client ID) ; Google Drive
+s'affiche dès l'activation mais échoue à l'autorisation sans client ID.

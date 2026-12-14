@@ -54,4 +54,11 @@ assert 'ws="auto"' in source
 assert 'websockets' not in (PROJ / 'requirements-min.txt').read_text(encoding='utf-8')
 print('OK  service : WebSocket locale active, aucune dépendance directe websockets')
 
+# P212 — le sandbox Monty (Rust) est shimé : import réussi, usage = erreur claire.
+shim = (PROJ / 'patches/complements/pydantic_monty.py').read_text(encoding='utf-8')
+assert 'class AsyncMonty' in shim and 'class MontyError' in shim
+assert 'pydantic-monty' not in (PROJ / 'requirements-min.txt').read_text(encoding='utf-8'), \
+    'pydantic-monty (Rust) encore dans requirements-min — utiliser le shim'
+print('OK  pydantic_monty : shim Android, pydantic-monty retiré des dépendances')
+
 print('\nTous les cas P161 sont valides.')

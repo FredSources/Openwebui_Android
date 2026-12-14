@@ -8679,3 +8679,17 @@ dure `opentelemetry-api==1.44.0`), ajouts purs Python `pydantic-monty==1.6.0`,
 `VERSION` = `0.0.85`. `apply_patches.sh --check` 0 échec/0 fuzz (backend 395,
 frontend 1146, open_terminal 66, proot_distro 80, SearXNG 617). Suite rapide
 25/25 verte. Docs recompilées (section P212).
+
+## 2026-12-14 (suite) — pydantic-monty (Monty sandbox) : shim Android
+
+Build CI 49397749101 échoué : `pydantic-monty==1.6.0` tire deux binaires Rust
+(`pydantic-monty-client` cp313, `pydantic-monty-runtime` manylinux) sans wheel
+Android. C'est le sandbox « Monty » introduit par v0.14.0 (exécution des outils
+de workspace et des « actions code » d'automatisation dans un worker Rust).
+Importé au niveau module par `utils/automations.py` et `utils/tool_sandbox.py`.
+
+Solution : shim `patches/complements/pydantic_monty.py` (classes `AsyncMonty` +
+`MontyError` importables, instanciation = erreur claire) ; `pydantic-monty`
+retiré de `requirements-min.txt`. Le sandbox reste désactivé par défaut
+(`ENABLE_TOOL_SANDBOX=false`) : seules les fonctions réellement liées à Monty
+(`run_program`, actions code) échouent avec un message explicite.

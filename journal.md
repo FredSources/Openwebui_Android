@@ -8693,3 +8693,13 @@ Solution : shim `patches/complements/pydantic_monty.py` (classes `AsyncMonty` +
 retiré de `requirements-min.txt`. Le sandbox reste désactivé par défaut
 (`ENABLE_TOOL_SANDBOX=false`) : seules les fonctions réellement liées à Monty
 (`run_program`, actions code) échouent avec un message explicite.
+
+## 2026-12-14 (suite) — P213 : suppression multiple de fichiers dans /fm
+
+Demande : pouvoir effacer plusieurs fichiers en une fois dans le navigateur de
+fichiers `/fm`. Ajout d'une case à cocher par ligne (fiches de la base +
+orphelins du disque), d'une case « tout sélectionner » dans l'en-tête, d'un
+bouton « Supprimer la sélection » avec compteur, et d'une route
+`POST /fm/delete-many` (mêmes garde-fous que `/fm/delete` et `/fm/delete-raw` :
+propriétaire/admin + purge vectorielle + vérification de lecture des orphelins).
+`test_p155` étendu (marqueurs P213).

@@ -719,7 +719,9 @@ def register_fm(app) -> None:
         when = _fmt(f.updated_at) or _fmt(f.created_at)
         kind = _fm_kind(name, ctype)
         return (
-            f"<tr><td class=\"ico\">{_FM_ICO[kind]}</td>"
+            f"<tr><td class=\"ico\"><input type=\"checkbox\" class=\"fm-sel\" "
+            f"data-k=\"base\" data-v=\"{_html.escape(f.id)}\" aria-label=\"S\u00e9lectionner\"> "
+            f"{_FM_ICO[kind]}</td>"
             f"<td><a href=\"/fm/preview?id={f.id}\">{_html.escape(name)}</a></td>"
             f"<td>{size}</td><td>{when}</td><td>{_html.escape(ctype)}</td><td>"
             f"<a class=\"btn\" href=\"/api/v1/files/{f.id}/content\" download>T\u00e9l\u00e9charger</a> "
@@ -830,7 +832,9 @@ def register_fm(app) -> None:
                     taille, quand, instant = "\u2014", "", 0.0
                 kind_o = _fm_kind(nom_aff, '')
                 entrees.append((instant,
-                    f"<tr><td class=\"ico\">{_FM_ICO[kind_o]}</td>"
+                    f"<tr><td class=\"ico\"><input type=\"checkbox\" class=\"fm-sel\" "
+                    f"data-k=\"disk\" data-v=\"{_html.escape(p.name)}\" aria-label=\"S\u00e9lectionner\"> "
+                    f"{_FM_ICO[kind_o]}</td>"
                     f"<td><a href=\"/fm/raw?name={_quote(p.name)}\">{_html.escape(nom_aff)}</a></td>"
                     f"<td>{taille}</td><td>{quand}</td><td>sur disque</td><td>"
                     f"<a class=\"btn\" href=\"/fm/raw?name={_quote(p.name)}\" download>T\u00e9l\u00e9charger</a> "
@@ -1308,9 +1312,40 @@ def register_fm(app) -> None:
                 f"<input type=\"hidden\" name=\"folder\" value=\"{folder}\">"
                 f"<input type=\"search\" name=\"q\" value=\"{_html.escape(q)}\" placeholder=\"Rechercher un fichier\">"
                 "<button>Chercher</button></form></div>"
-                f"<table><thead><tr><th></th><th>Nom ({total})</th><th>Taille</th><th>Modifi\u00e9</th>"
+                # P213 — suppression multiple : une case à cocher par ligne,
+                # bouton « Supprimer la sélection » et case « tout » dans l'en-tête.
+                "<div class=\"bar\" style=\"margin-top:8px\">"
+                "<button type=\"button\" class=\"del\" onclick=\"fmDelSel()\" "
+                "id=\"fm-del-sel\" style=\"padding:8px 14px\">&#128465; Supprimer la s\u00e9lection "
+                "(<span id=\"fm-sel-n\">0</span>)</button></div>"
+                f"<table><thead><tr><th><input type=\"checkbox\" id=\"fm-sel-all\" "
+                f"onclick=\"fmSelAll()\" aria-label=\"Tout s\u00e9lectionner\"></th>"
+                f"<th>Nom ({total})</th><th>Taille</th><th>Modifi\u00e9</th>"
                 f"<th>Type</th><th>Actions</th></tr></thead><tbody>{body}</tbody></table>"
                 f"<div class=\"nav\">{prev_link}{next_link}</div>"
+                "<script>"
+                "function fmSelN(){var n=document.querySelectorAll('input.fm-sel:checked').length;"
+                "var s=document.getElementById('fm-sel-n');if(s)s.textContent=n;"
+                "var b=document.getElementById('fm-del-sel');if(b)b.disabled=(n===0);}"
+                "function fmSelAll(){var c=document.getElementById('fm-sel-all');"
+                "document.querySelectorAll('input.fm-sel').forEach(function(x){x.checked=c.checked;});"
+                "fmSelN();}"
+                "document.addEventListener('change',function(e){if(e.target&&e.target.classList"
+                "&&e.target.classList.contains('fm-sel'))fmSelN();});"
+                "function fmDelSel(){"
+                "var base=[],disk=[];"
+                "document.querySelectorAll('input.fm-sel:checked').forEach(function(c){"
+                "if(c.dataset.k==='base'){base.push(c.dataset.v);}else{disk.push(c.dataset.v);}});"
+                "var n=base.length+disk.length;if(!n){alert('Aucun fichier s\u00e9lectionn\u00e9');return;}"
+                "if(!confirm('Supprimer '+n+' fichier(s) ?'))return;"
+                "var f=new FormData();"
+                "base.forEach(function(id){f.append('base',id);});"
+                "disk.forEach(function(nm){f.append('disk',nm);});"
+                "fetch('/fm/delete-many',{method:'POST',body:f})"
+                ".then(function(r){if(r.ok||r.type==='opaqueredirect'||r.status===303){location.reload();}"
+                "else{return r.text().then(function(t){alert('\u00c9chec : '+t);});}})"
+                ".catch(function(e){alert('\u00c9chec : '+e);});}"
+                "</script>"
             )
             return _HTMLResponse(_fm_page(inner, folder=folder, src=src))
         except Exception as exc:
@@ -1875,6 +1910,50 @@ boutons();otSession();
                     p.unlink()
         except Exception:
             pass
+        return _Redirect('/fm', status_code=303)
+
+
+    @app.post('/fm/delete-many')
+    async def fm_delete_many(request: Request, user=Depends(get_verified_user)):
+        """P213 — suppression multiple : fiches de la base (base) + orphelins du
+        disque (disk) en un seul envoi. Même logique que /fm/delete et
+        /fm/delete-raw, sans redirection intermédiaire."""
+        from open_webui.models.files import Files
+
+        form = await request.form()
+        bases = form.getlist('base')
+        disks = form.getlist('disk')
+        supprimes = 0
+        # Fiches de la base (vérification propriétaire/admin + purge vectorielle).
+        for fid in bases:
+            try:
+                f = await Files.get_file_by_id(str(fid or ''))
+                if f is None or (user.role != 'admin' and f.user_id != user.id):
+                    continue
+                try:
+                    from open_webui.storage.provider import Storage
+                    await asyncio.to_thread(Storage.delete_file, f.path)
+                except Exception:
+                    pass
+                try:
+                    from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
+                    await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=f'file-{f.id}')
+                except Exception:
+                    pass
+                await Files.delete_file_by_id(f.id)
+                supprimes += 1
+            except Exception:
+                continue
+        # Orphelins du disque (même garde-fou de lecture que /fm/delete-raw).
+        for nom in disks:
+            try:
+                if await _fm_peut_lire(str(nom), user):
+                    p = _fm_chemin_local(str(nom))
+                    if p is not None:
+                        p.unlink()
+                        supprimes += 1
+            except Exception:
+                continue
         return _Redirect('/fm', status_code=303)
 
 

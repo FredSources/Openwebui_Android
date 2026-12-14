@@ -44,7 +44,10 @@ for marqueur in ('P155 : /fm SearXNG expose deux sous-onglets',
                  'class="sxcfg"', 'http://127.0.0.1:8888/preferences"',
                  "sub not in ('service', 'engine')"):
     assert marqueur in src, f'marqueur absent : {marqueur}'
-print('OK  source : sous-onglets, iframe locale et repli service présents')
+# P213 — suppression multiple de fichiers dans le navigateur /fm.
+for marqueur in ('fm-sel', 'fm-sel-all', 'fmDelSel', '/fm/delete-many'):
+    assert marqueur in src, f'marqueur P213 absent : {marqueur}'
+print('OK  source : sous-onglets, iframe locale, repli service et suppression multiple présents')
 
 # android_main n'existe que dans l'APK : on simule les deux valeurs nécessaires.
 etat = {'searxng': 'actif'}

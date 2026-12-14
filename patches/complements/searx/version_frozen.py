@@ -4,8 +4,8 @@ searx/version.py exécute `git show` au démarrage ; sans binaire git, l'import
 échoue (FileNotFoundError) et le thread SearXNG meurt. Ce module figé est le
 mécanisme amont qui court-circuite les appels git.
 """
-VERSION_STRING = "1.0.0+4101794"
-VERSION_TAG = "1.0.0+4101794"
-DOCKER_TAG = "1.0.0-4101794"
+VERSION_STRING = "1.0.0+24d2ed5"
+VERSION_TAG = "1.0.0+24d2ed5"
+DOCKER_TAG = "1.0.0-24d2ed5"
 GIT_URL = "https://github.com/searxng/searxng"
-GIT_BRANCH = "41017942909eb759cf3f0ed820d7b8001582ef0a"
+GIT_BRANCH = "24d2ed53d4df3d2693700beae5c2db3a610e67e3"

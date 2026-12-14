@@ -1017,7 +1017,7 @@ WebUI, SearXNG et « Python 3.13 » :
   [Application], [tag poussé (`v*`)],
   [Open WebUI], [tag du submodule (`v0.13.5` à ce jour)],
   [SearXNG], [`VERSION_STRING` de `version_frozen.py` + commit court],
-  [Open Terminal], [tag du submodule (`v0.18.8`)],
+  [Open Terminal], [tag du submodule (`v0.19.1`)],
   [proot-distro], [tag du submodule (`v5.10.3`)],
   [mini-Debian], [suite, date du rootfs et version de glibc (`manifest.json`)],
   [proot], [version du binaire embarqué (`manifest.json`)],
@@ -1479,7 +1479,7 @@ pied de page `/fm` et les contrôles APK ; les références à `0.0.82_beta` dan
 les sections précédentes sont historiques.
 
 Deux submodules sont ajoutés sans toucher à `vendor/open-webui`, figé sur
-`v0.13.5` : *Open Terminal* `v0.18.8` (MIT) et *proot-distro* `v5.10.3`
+`v0.13.5` : *Open Terminal* `v0.19.1` (MIT) et *proot-distro* `v5.10.3`
 (GPL-3.0-only). proot-distro sert uniquement d'orchestrateur Python ; le binaire
 `proot` et deux bibliothèques Android (`libtalloc.so.2`,
 `libandroid-shmem.so`) sont embarqués avec un rootfs *Debian trixie* arm64

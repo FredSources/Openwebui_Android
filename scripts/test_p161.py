@@ -35,8 +35,8 @@ print('OK  Open Terminal : watchfiles optionnel, erreur explicite si utilisé')
 main = (PROJ / 'src/open_terminal/main.py').read_text(encoding='utf-8')
 assert 'def _pkg_version(nom)' in main
 assert 'PackageNotFoundError' in main or 'except Exception' in main
-assert 'return "0.18.8"' in main
-print('OK  Open Terminal : version 0.18.8 sans dist-info')
+assert 'return "0.19.1"' in main
+print('OK  Open Terminal : version 0.19.1 sans dist-info')
 
 runner = (PROJ / 'src/open_terminal/utils/runner.py').read_text(encoding='utf-8')
 assert 'OPENWEBUI_ANDROID_PROOT_LIB' in runner

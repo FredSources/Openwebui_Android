@@ -1,6 +1,20 @@
+diff --git a/open_terminal/main.py b/open_terminal/main.py
 --- a/open_terminal/main.py
 +++ b/open_terminal/main.py
-@@ -27,7 +27,17 @@
+@@ -1,5 +1,11 @@
+ import asyncio
+-from importlib.metadata import version as _pkg_version
++def _pkg_version(nom):  # P161 — pas de dist-info dans l'APK Chaquopy
++    try:
++        from importlib.metadata import version as _v
++
++        return _v(nom)
++    except Exception:
++        return "0.19.1"
+ import fnmatch
+ import heapq
+ import json
+@@ -27,7 +33,17 @@
  
  from fastapi import Depends, FastAPI, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
  from fastapi.exceptions import RequestValidationError
@@ -19,26 +33,237 @@
  from fastapi.responses import JSONResponse, StreamingResponse
  from starlette.formparsers import MultiPartParser, MultiPartException, parse_options_header
  from pydantic import BaseModel, Field, TypeAdapter, ValidationError
-@@ -37,7 +47,7 @@
+@@ -38,7 +54,7 @@
  from open_terminal.dependencies import get_filesystem, matches_api_key, verify_api_key
  from open_terminal.env import API_KEY, BINARY_FILE_MIME_PREFIXES, CORS_ALLOWED_ORIGINS, ENABLE_BROWSER, ENABLE_DESKTOP, ENABLE_NOTEBOOKS, ENABLE_SYSTEM_PROMPT, ENABLE_TERMINAL, EXECUTE_DESCRIPTION, EXECUTE_TIMEOUT, FILE_BROWSER_ROOT, LOG_DIR, MAX_TERMINAL_SESSIONS, MULTI_USER, OPEN_TERMINAL_INFO, PROCESS_LOG_RETENTION, SESSION_CWD_TTL, SYSTEM_PROMPT, TERMINAL_TERM
  from open_terminal.env import sanitized_environ
--from open_terminal.utils.runner import PipeRunner, ProcessRunner, create_runner, read_pty, write_pty, PtyRunner
-+from open_terminal.utils.runner import PipeRunner, ProcessRunner, android_proot_prefix, create_runner, read_pty, write_pty, PtyRunner
+-from open_terminal.utils.runner import PipeRunner, ProcessRunner, create_runner, read_pty, write_pty, PtyRunner, windows_command_shell
++from open_terminal.utils.runner import PipeRunner, ProcessRunner, android_proot_prefix, create_runner, read_pty, write_pty, PtyRunner, windows_command_shell
  from open_terminal.utils.fs import UserFS, FullFileResponse as FileResponse, TemporaryFileResponse, edit_patch, text_file_response, line_range_offsets
  from open_terminal.utils.limits import (CHUNK_SIZE, NormalizeNullQueryMiddleware, run_io, run_worker)
  from open_terminal.utils.file_compare import CompareRequest, run_comparison
-@@ -2254,6 +2264,7 @@
-                 chat_id = request.headers.get("x-session-id")
-                 session_cwd = _get_session_cwd(chat_id, fs) if chat_id else None
+@@ -2257,12 +2273,144 @@
+                     pass
+                 await asyncio.to_thread(process.wait)
  
-+                spawn_lib = ""
-                 if fs.username:
-                     shell_cmd = [
-                         "script", "-qc",
-@@ -2262,11 +2273,36 @@
++        elif backend == "pipe":
++            process = session["process"]
++            try:
++                os.killpg(process.pid, signal.SIGTERM)
++            except (ProcessLookupError, PermissionError):
++                pass
++            try:
++                await asyncio.to_thread(process.wait, timeout=3)
++            except subprocess.TimeoutExpired:
++                pass
++            finally:
++                try:
++                    os.killpg(process.pid, signal.SIGKILL)
++                except (ProcessLookupError, PermissionError):
++                    pass
++                await asyncio.to_thread(process.wait)
++
+         elif backend == "winpty":
+             pty_proc = session["pty_process"]
+             if pty_proc.isalive():
+                 pty_proc.terminate()
+ 
+ 
++    # P193 — le repli pipe (sans PTY) n'a pas de discipline de terminal :
++    # un vrai pty appliquerait ONLCR (nl -> cr+nl) à la sortie et ICRNL
++    # (cr -> nl) à l'entrée. Sans ces deux traitements, la sortie de bash
++    # affiche un escalier (nl sans cr) et la touche Entrée du client
++    # (xterm.js envoie cr) n'est pas un terminateur de ligne pour bash/apt
++    # (lecture ligne à ligne sur le tube) : l'utilisateur ne peut pas
++    # valider les prompts ([Y/n]) des apt upgrade/install.
++    _PIPE_ONLCR = re.compile(rb"(?<!\r)\n")   # \n nu -> \r\n sur la sortie
++    _PIPE_ICRNL_MARK = ("P193 repli pipe : émulation ONLCR/ICRNL active "
++                        "(pas de PTY)")
++
++    async def _spawn_pipe_shell(session_id: str, request: Request) -> dict:
++        """P166 — repli Android : shell bash via tubes, sans /dev/ptmx.
++
++        Le PTY interactif est indisponible sur certains appareils. On conserve
++        l'exécution de commandes dans le mini-Debian via proot ; l'absence
++        d'echo et de prompt coloré est signalée dans le journal et l'interface.
++        """
++        fs = get_filesystem(request)
++        chat_id = request.headers.get("x-session-id")
++        cwd = (_get_session_cwd(chat_id, fs) if chat_id else None) or start_directory(fs.home)
++        spawn_env = sanitized_environ()
++        spawn_env.setdefault("TERM", "dumb")
++        # P176/P184 — le runtime Android FOURNIT un PATH bionic
++        # (/product/bin:/system/bin…). setdefault() le conservait : aucun
++        # binaire du rootfs n'était trouvé. Sous proot on REMPLACE le PATH.
++        _chemin_debian = ("/usr/local/sbin:/usr/local/bin:/usr/sbin:"
++                          "/usr/bin:/sbin:/bin")
++        if os.environ.get("OPENWEBUI_ANDROID_PROOT"):
++            spawn_env["PATH"] = _chemin_debian
++        else:
++            spawn_env.setdefault("PATH", _chemin_debian)
++        log.info("P176 PATH Debian (P184 forcé sous proot) : %s", spawn_env["PATH"])
++        # P178 — sur l'appareil, proot sort avec le code 1 dès la fin de la
++        # première commande sans cette option, ce qui faisait croire au relais
++        # que le shell n'était plus connecté.
++        # Indispensable sur appareil : le binaire proot embarqué charge ses
++        # bibliothèques bionic depuis OPENWEBUI_ANDROID_PROOT_LIB. Le chemin
++        # PTY applique déjà ce réglage (patch 02) ; le repli doit en faire
++        # autant, sinon le shell meurt avant d'afficher quoi que ce soit.
++        spawn_lib = os.environ.get("OPENWEBUI_ANDROID_PROOT_LIB", "")
++        if spawn_lib:
++            spawn_env["LD_LIBRARY_PATH"] = spawn_lib
++        try:
++            _shell = os.environ.get("OPENWEBUI_ANDROID_SHELL", "/bin/bash")
++            cmd = android_proot_prefix() + [_shell, "-i"]
++            if "--kill-on-exit" not in cmd:
++                cmd.insert(1, "--kill-on-exit")
++            log.info("P178 --kill-on-exit force pour le shell proot")
++            log.warning("P166 repli pipe : cmd=%s cwd=%s LD_LIBRARY_PATH=%s",
++                        cmd, cwd, spawn_lib)
++            log.warning("%s", _PIPE_ICRNL_MARK)
++            process = subprocess.Popen(
++                cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
++                stderr=subprocess.STDOUT, bufsize=0, cwd=cwd, env=spawn_env,
++                start_new_session=True,
++            )
++        except (OSError, RuntimeError) as exc:
++            # P167/P168/P169 — le binaire est dans getFilesDir() (volume interne,
++            # équivalent du $PREFIX Termux). Un « Errno 13 » ne vient donc PLUS
++            # du noexec externe : journaliser l'état réel du fichier. Le
++            # journal direct fonctionne même si le logger open_terminal n'a
++            # pas de handler fichier (piège vu sur l'appareil).
++            try:
++                _binaire = cmd[0]
++            except (NameError, IndexError, TypeError):
++                _binaire = os.environ.get("OPENWEBUI_ANDROID_PROOT", "?")
++            try:
++                _mode = oct(os.stat(_binaire).st_mode & 0o777)
++            except OSError:
++                _mode = "absent"
++            _detail = ("P167/P168/P169 exécution refusée : %s (errno=%s, mode=%s, "
++                       "X_OK=%s, racine=%s) — %s" % (
++                           _binaire, getattr(exc, "errno", "?"), _mode,
++                           os.access(_binaire, os.X_OK),
++                           "externe(noexec)" if "Android/data" in _binaire
++                           else "interne", exc))
++            log.error("%s", _detail)
++            try:
++                from open_webui import android_logs as _allog
++                _allog.journal("open_terminal", _detail, "ERROR")
++            except Exception:
++                pass
++            raise
++        # P175 — un proot qui démarre puis meurt immédiatement (libs, rootfs,
++        # bash) ne laisse qu'un pid dans la réponse : le sondage `user/output`
++        # le filtre ensuite comme « No connected user shell ». On attend
++        # brièvement et on remonte la sortie réelle au lieu d'un faux succès.
++        for _ in range(10):
++            if process.poll() is not None:
++                break
++            await asyncio.sleep(0.1)
++        if process.poll() is not None:
++            try:
++                _sortie = process.stdout.read().decode(errors='replace')[-2000:].strip()
++            except Exception:
++                _sortie = '(sortie illisible)'
++            _detail = ("P175 shell pipe terminé immédiatement (code=%s) : %s" % (
++                process.returncode, _sortie or '(aucune sortie)'))
++            log.error("%s", _detail)
++            try:
++                from open_webui import android_logs as _allog
++                _allog.journal("open_terminal", _detail, "ERROR")
++            except Exception:
++                pass
++            raise RuntimeError(_detail)
++        return {
++            "id": session_id,
++            "created_at": _datetime.utcnow().isoformat() + "Z",
++            "pid": process.pid,
++            "backend": "pipe",
++            "process": process,
++        }
++
++
+     @app.post("/api/terminals", dependencies=[Depends(verify_api_key)], include_in_schema=False)
+     async def create_terminal(request: Request):
+         """Create a new terminal session and return its ID."""
+@@ -2273,9 +2421,11 @@
+             )
+ 
+         # Prune dead sessions before checking limit
+-        if _TERMINAL_BACKEND == "pty":
++        dead: list[str] = []
++        if _terminal_sessions and all(s.get("backend") in ("pty", "pipe")
++                                      for s in _terminal_sessions.values()):
+             dead = [sid for sid, s in _terminal_sessions.items() if s["process"].poll() is not None]
+-        else:
++        elif _TERMINAL_BACKEND == "winpty":
+             dead = [sid for sid, s in _terminal_sessions.items() if not s["pty_process"].isalive()]
+         for sid in dead:
+             await _cleanup_session(sid)
+@@ -2291,11 +2441,53 @@
+         if _TERMINAL_BACKEND == "pty":
+             try:
+                 master_fd, slave_fd = pty.openpty()
+-            except OSError:
+-                return JSONResponse(
+-                    {"error": "Out of PTY devices — too many active terminals or processes"},
+-                    status_code=503,
++            except OSError as exc:
++                log.warning("P166 open_terminal : pty.openpty() indisponible (%s) "
++                            "— repli shell sans PTY (backend=pipe)", exc)
++                log.warning("P166 diagnostic : /dev/ptmx=%s /dev/pts=%s sessions=%d "
++                            "limite=%s proot=%s rootfs=%s work=%s",
++                            os.path.exists("/dev/ptmx"), os.path.isdir("/dev/pts"),
++                            len(_terminal_sessions),
++                            os.environ.get("OPEN_TERMINAL_MAX_SESSIONS", ""),
++                            os.environ.get("OPENWEBUI_ANDROID_PROOT", ""),
++                            os.environ.get("OPENWEBUI_ANDROID_ROOTFS", ""),
++                            os.environ.get("OPENWEBUI_ANDROID_WORK", ""))
++                # P190 — le handler du logger open_terminal filtre les WARNING :
++                # l'errno exact de pty.openpty() (donc la cause du repli pipe)
++                # n'atteignait jamais serveur.log. Le journal direct d'Android
++                # l'écrit en ERROR, lisible sur l'appareil dans /fm.
++                try:
++                    from open_webui import android_logs as _allog
++                    _allog.journal(
++                        "open_terminal",
++                        "P190 pty.openpty() indisponible (%s) — repli pipe — "
++                        "/dev/ptmx=%s /dev/pts=%s" % (
++                            exc, os.path.exists("/dev/ptmx"),
++                            os.path.isdir("/dev/pts")),
++                        "ERROR")
++                except Exception:
++                    pass
++                try:
++                    _session = await _spawn_pipe_shell(session_id, request)
++                except Exception as _exc:
++                    _detail = str(_exc)
++                    log.error("P175 repli pipe impossible : %s", _detail)
++                    return JSONResponse(
++                        {"status": "error", "detail": _detail}, status_code=503)
++                _terminal_sessions[session_id] = _session
++                session = _terminal_sessions[session_id]
++                session.update(
++                    user_id=request.headers.get("x-user-id", ""),
++                    chat_id=request.headers.get("x-session-id", ""),
++                    output=bytearray(), viewers=[], owner=None, seen=0,
++                    input_lock=asyncio.Lock(), output_offset=0,
++                    output_changed=asyncio.Event(), output_consumed=asyncio.Event(),
++                    reader_done=False,
+                 )
++                session["io_tasks"] = (
++                    asyncio.create_task(_read_terminal_output(session)),)
++                return {"id": session_id, "created_at": session["created_at"],
++                        "pid": session["pid"], "backend": "pipe"}
+ 
+             try:
+                 fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+@@ -2313,12 +2505,38 @@
+                         "/dev/null",
                      ]
                      cwd = session_cwd or start_directory(fs.home)
++                    spawn_lib = ""
                  else:
 -                    shell_cmd = [os.environ.get("SHELL", "/bin/sh")]
 +                    _prefix = android_proot_prefix()
@@ -71,10 +296,77 @@
 +                         spawn_env["PATH"])
 +                if spawn_lib:
 +                    spawn_env["LD_LIBRARY_PATH"] = spawn_lib
-                 process = subprocess.Popen(
-                     shell_cmd,
-                     stdin=slave_fd,
-@@ -2448,6 +2484,35 @@
+                 # The shell reaches Open WebUI through the caller's tunnel, with `owui`. `sudo -i` for another
+                 # OS user starts a clean login environment, so these don't reach that user's shell.
+                 open_webui_env = tunnel.environ(
+@@ -2349,6 +2567,8 @@
+             flags = fcntl.fcntl(master_fd, fcntl.F_GETFL)
+             fcntl.fcntl(master_fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
+ 
++            log.warning("P166 open_terminal : session PTY %s créée (pid=%s)",
++                        session_id, process.pid)
+             _terminal_sessions[session_id] = {
+                 "backend": "pty",
+                 "master_fd": master_fd,
+@@ -2408,6 +2628,8 @@
+                     await session["output_consumed"].wait()
+                 if session["backend"] == "pty":
+                     data = await read_pty(session["master_fd"])
++                elif session["backend"] == "pipe":
++                    data = await asyncio.to_thread(session["process"].stdout.read, 4096)
+                 else:
+                     try:
+                         value = await asyncio.to_thread(session["pty_process"].read, 4096)
+@@ -2416,6 +2638,21 @@
+                         break
+                 if not data:
+                     break
++                if session["backend"] == "pipe" and b"bash: " in data:
++                    # P185 — sans terminal de contrôle, bash -i émet ces deux
++                    # avertissements au démarrage du repli tube. Le filtre est
++                    # APRÈS le test d'EOF : jamais de break sur un bloc filtré.
++                    data = b"".join(
++                        ligne for ligne in data.splitlines(keepends=True)
++                        if b"cannot set terminal process group" not in ligne
++                        and b"no job control in this shell" not in ligne
++                    )
++                if session["backend"] == "pipe":
++                    # P193 — ONLCR émulée : un PTY traduit \n en \r\n à la
++                    # sortie ; sans PTY, la sortie du tube garde des \n nus
++                    # (escalier : chaque ligne repart de la colonne courante).
++                    # Les \r\n déjà présents et les \r de progression restent.
++                    data = _PIPE_ONLCR.sub(b"\r\n", data)
+                 session["output"].extend(data)
+                 session["output_offset"] += len(data)
+                 del session["output"][:-1024 * 1024]
+@@ -2429,7 +2666,7 @@
+ 
+     def _session_is_alive(session: dict) -> bool:
+         """Check if a terminal session's process is still running."""
+-        if session["backend"] == "pty":
++        if session["backend"] in ("pty", "pipe"):
+             return session["process"].poll() is None
+         else:
+             return session["pty_process"].isalive()
+@@ -2482,6 +2719,17 @@
+         async with session["input_lock"]:
+             if session["backend"] == "pty":
+                 await write_pty(session["master_fd"], data)
++            elif session["backend"] == "pipe":
++                # P193 — ICRNL émulée : sans PTY, le \r de la touche Entrée
++                # (xterm.js) n'est pas un terminateur de ligne pour bash/apt
++                # (lecture ligne à ligne sur le tube, pas de discipline de
++                # terminal) : impossible de valider les prompts ([Y/n]).
++                # On normalise les retours à la ligne en \n.
++                data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
++                await asyncio.to_thread(session["process"].stdin.write, data)
++                await asyncio.to_thread(session["process"].stdin.flush)
++                # P185 — bash -i/readline échoe déjà la saisie sur stdout :
++                # la rejouer ici doublait chaque frappe dans xterm.js.
+             else:
+                 await asyncio.to_thread(session["pty_process"].write, data.decode(errors="replace"))
+ 
+@@ -2509,6 +2757,35 @@
          return {"status": "ok"}
  
  
@@ -110,3 +402,21 @@
      @app.get("/api/terminals", dependencies=[Depends(verify_api_key)], include_in_schema=False)
      async def list_terminals(request: Request):
          """List active terminal sessions."""
+@@ -2629,6 +2906,17 @@
+                     struct.pack("HHHH", rows, cols, 0, 0),
+                 )
+ 
++        elif backend == "pipe":
++            # P192 — le même websocket sert le terminal natif du chat
++            # (XTerminal) et le shell /fm. Sans cette branche, le backend
++            # « pipe » (repli Android sans PTY) tombait dans le cas winpty et
++            # lisait session["pty_process"] → KeyError immédiat à la
++            # connexion : « Terminal is not connected » / « ne peut pas ouvrir
++            # de terminal ». Pas de PTY à redimensionner : on note et on
++            # ignore, l'affichage et la saisie passent déjà par les tubes.
++            def _do_resize(rows: int, cols: int):
++                log.warning("P192 resize websocket ignoré (backend pipe) : %sx%s", rows, cols)
++
+         else:  # winpty
+             pty_proc = session["pty_process"]
+ 

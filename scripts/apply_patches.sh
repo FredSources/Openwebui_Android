@@ -249,7 +249,7 @@ for p in "$PATCHES"/backend/*.patch; do
 done
 find "$CIBLE" -name "*.orig" -delete 2>/dev/null || true
 
-echo "=== Open Terminal + proot-distro embarqués (v0.18.8 / v5.10.3) ==="
+echo "=== Open Terminal + proot-distro embarqués (v0.19.1 / v5.10.3) ==="
 for paire in "vendor/open-terminal/open_terminal:src/open_terminal" "vendor/proot-distro/proot_distro:src/proot_distro"; do
   src="${paire%%:*}"; dst="${paire#*:}"
   if [ -d "$PROJ/$src" ]; then

@@ -77,7 +77,7 @@ def version_pyproject(rel):
 ow = json.loads((PROJ / 'vendor/open-webui/package.json').read_text(encoding='utf-8'))['version']
 assert 'echo "v0.13.5"' in workflow and ow == '0.13.5', (ow,)
 ot = version_pyproject('vendor/open-terminal/pyproject.toml')
-assert ot == '0.18.8', ot
+assert ot == '0.19.1', ot
 fallback = (PROJ / 'src/open_terminal/main.py').read_text(encoding='utf-8')
 assert 'return "%s"' % ot in fallback, 'repli de version Open Terminal divergent de pyproject'
 pd = version_pyproject('vendor/proot-distro/pyproject.toml')

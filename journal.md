@@ -8639,3 +8639,20 @@ CI 48669111033 verte en 8 min 12 s. Release `v0.0.84` : `isPrerelease=false`,
 `isDraft=false`, 2 APK (debug 283,3 Mo, release 273,2 Mo), `make_latest=true` →
 **`v0.0.84` est désormais « Latest »** (remplace `v0.0.83`). La prerelease
 `v0.0.84_beta` (release + tag) a été supprimée.
+
+## 2026-12-14 — v0.0.85 : montée de version SearXNG + Open Terminal
+
+Demande utilisateur : pour v0.0.85, mettre à jour Open Terminal (si possible),
+SearXNG (si possible) et Open WebUI.
+
+- SearXNG : commit `4101794` → `24d2ed5` (HEAD master 2026-12-14). Diff amont
+  minime (granian 2.8.9→2.8.10, wlc, yandex) ; `version.py` inchangé, wheels
+  cffi/curl_cffi/msgspec toujours valides. `version_frozen.py` → `1.0.0+24d2ed5`,
+  `setup-env.sh` VENDOR_COMMIT mis à jour.
+- Open Terminal : `v0.18.8` → `v0.19.1` (`9b47074`). Diff amont ~2 100 lignes
+  (nouveaux `cloudflare.py`, `owui.py`, `utils/gitea.py`, `utils/gitlab.py`,
+  `skills/owui/SKILL.md`, refonte tunnel/git). `runner.py` et `main.py` changés :
+  les patchs 02/04/05/06/08 de `main.py`, trop intriqués (contextes
+  interdépendants), sont CONSOLIDÉS en un seul `02-android-proot-main.patch`
+  (14 hunks) ; les 4 anciens sont supprimés. `apply_patches.sh --check` 0 échec
+  (open_terminal 61 → 66 fichiers). Version repli `0.19.1` (test_p160/p161/p205).

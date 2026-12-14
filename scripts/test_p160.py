@@ -29,10 +29,10 @@ import subprocess
 def rev(path):
     return subprocess.run(['git', '-C', str(path), 'rev-parse', 'HEAD'],
                           capture_output=True, text=True, check=True).stdout.strip()
-assert rev(ot) == '1413e9be11677266a400744480dc2e8c0de69916', rev(ot)
+assert rev(ot) == '9b47074a273280574dc8727830a6c163d9dc4345', rev(ot)
 assert rev(pd) == '737306f53fc86213db0ce0ac3e76aa3fda8dcb90', rev(pd)
 assert rev(PROJ / 'vendor/open-webui').startswith('926f826ea'), 'open-webui non figé'
-print('OK  submodules : open-terminal v0.18.8, proot-distro v5.10.3, open-webui inchangé')
+print('OK  submodules : open-terminal v0.19.1, proot-distro v5.10.3, open-webui inchangé')
 
 # 2 — patchs source (vérifiés APRÈS apply_patches.sh).
 runner = (PROJ / 'src/open_terminal/utils/runner.py').read_text(encoding='utf-8')
@@ -42,7 +42,7 @@ assert '"-b", f"{_ANDROID_WORK}:/root/work"' in runner
 assert '"-R"' not in runner and '"-S"' not in runner, 'bind $HOME interdit'
 main = (PROJ / 'src/open_terminal/main.py').read_text(encoding='utf-8')
 assert 'os.environ.get("OPENWEBUI_ANDROID_SHELL", "/bin/bash")' in main
-assert 'return "0.18.8"' in main, 'fallback dist-info absent'
+assert 'return "0.19.1"' in main, 'fallback dist-info absent'
 events = (PROJ / 'src/open_terminal/utils/events.py').read_text(encoding='utf-8')
 assert 'watchfiles = None' in events and 'surveillance de fichiers indisponible' in events
 rootfs_py = (PROJ / 'src/proot_distro/helpers/rootfs.py').read_text(encoding='utf-8')

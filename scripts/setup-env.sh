@@ -24,7 +24,7 @@ cd "$PROJ"
 [ -f "$PROJ/AGENTS.md" ] || { echo "ERREUR : à lancer depuis le dépôt du projet"; exit 1; }
 
 MODE="${1:-}"
-VENDOR_COMMIT="41017942909eb759cf3f0ed820d7b8001582ef0a"   # SearXNG HEAD 2026-12-06 (curl_cffi intégré ; cffi/curl_cffi/msgspec en wheels/)
+VENDOR_COMMIT="24d2ed53d4df3d2693700beae5c2db3a610e67e3"   # SearXNG HEAD 2026-12-14 (curl_cffi intégré ; cffi/curl_cffi/msgspec en wheels/)
 PYTHON_MVN="3.13.8"                                          # Python Android (PyO3)
 DEBIAN_POOL="https://deb.debian.org/debian/pool"
 

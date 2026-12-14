@@ -8703,3 +8703,9 @@ bouton « Supprimer la sélection » avec compteur, et d'une route
 `POST /fm/delete-many` (mêmes garde-fous que `/fm/delete` et `/fm/delete-raw` :
 propriétaire/admin + purge vectorielle + vérification de lecture des orphelins).
 `test_p155` étendu (marqueurs P213).
+
+## 2026-12-14 (suite) — v0.0.85_beta (P213) publiée
+
+Commit `51fa91f`. CI 49408868680 verte. Release `v0.0.85_beta` recréée :
+`isPrerelease=true`, `isDraft=false`, 2 APK (debug 286,8 Mo, release 276,2 Mo).
+« Latest » reste `v0.0.84`.

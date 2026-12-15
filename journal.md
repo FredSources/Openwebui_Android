@@ -8746,3 +8746,13 @@ Correctif `MainActivity.java` :
 Commit `3649441`. CI 49490189288 verte (Java compilé, check_apk OK). Release
 `v0.0.85_beta` recréée : prerelease, 2 APK (debug 286,8 Mo, release 276,2 Mo).
 « Latest » reste `v0.0.84`.
+
+## 2026-12-15 (suite) — identifiants Google Drive / OneDrive dans les Paramètres /fm
+
+Les deux symptômes (Google Drive « credentials not configured », OneDrive absent
+du menu pièce jointe) viennent du même prérequis : les identifiants OAuth ne
+sont pas renseignés. Champs ajoutés à `/fm → Paramètres` (`connus`) :
+`GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_API_KEY`, `ONEDRIVE_CLIENT_ID`
+(l'API key est masquée). OneDrive n'apparaît dans le menu qu'une fois son
+client ID défini (variantes personal/business) ; l'activation se fait par les
+interrupteurs Admin → Documents → Intégration.

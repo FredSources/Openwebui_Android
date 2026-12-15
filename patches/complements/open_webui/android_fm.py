@@ -870,7 +870,9 @@ def register_fm(app) -> None:
                 connus = ('OLLAMA_BASE_URL', 'OPENAI_API_BASE_URL', 'OPENAI_API_KEY',
                           'RAG_EMBEDDING_ENGINE', 'RAG_OPENAI_API_BASE_URL',
                           'RAG_OPENAI_API_KEY', 'RAG_OPENAI_EMBEDDING_MODEL',
-                          'WEBUI_AUTH', 'ENABLE_SIGNUP', 'DEFAULT_LOCALE')
+                          'WEBUI_AUTH', 'ENABLE_SIGNUP', 'DEFAULT_LOCALE',
+                          'GOOGLE_DRIVE_CLIENT_ID', 'GOOGLE_DRIVE_API_KEY',
+                          'ONEDRIVE_CLIENT_ID')
                 aides = {
                     'OLLAMA_BASE_URL': 'ex. http://ollama.lan:11434',
                     'OPENAI_API_BASE_URL': 'ex. https://api.openai.com/v1',
@@ -882,6 +884,9 @@ def register_fm(app) -> None:
                     'WEBUI_AUTH': 'true / false',
                     'ENABLE_SIGNUP': 'true / false',
                     'DEFAULT_LOCALE': 'ex. fr-FR',
+                    'GOOGLE_DRIVE_CLIENT_ID': 'identifiant OAuth Google (Google Cloud Console)',
+                    'GOOGLE_DRIVE_API_KEY': 'clé API Google Drive',
+                    'ONEDRIVE_CLIENT_ID': 'identifiant d’application Microsoft (Azure AD)',
                 }
                 reste = chr(10).join(
                     _l for _l in brut.splitlines()

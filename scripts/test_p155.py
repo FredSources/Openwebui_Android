@@ -47,7 +47,10 @@ for marqueur in ('P155 : /fm SearXNG expose deux sous-onglets',
 # P213 — suppression multiple de fichiers dans le navigateur /fm.
 for marqueur in ('fm-sel', 'fm-sel-all', 'fmDelSel', '/fm/delete-many'):
     assert marqueur in src, f'marqueur P213 absent : {marqueur}'
-print('OK  source : sous-onglets, iframe locale, repli service et suppression multiple présents')
+# P214 — champs d'identifiants Google Drive / OneDrive dans les Paramètres /fm.
+for marqueur in ('GOOGLE_DRIVE_CLIENT_ID', 'GOOGLE_DRIVE_API_KEY', 'ONEDRIVE_CLIENT_ID'):
+    assert marqueur in src, f'marqueur P214 absent : {marqueur}'
+print('OK  source : sous-onglets, iframe locale, repli service, suppression multiple et identifiants présents')
 
 # android_main n'existe que dans l'APK : on simule les deux valeurs nécessaires.
 etat = {'searxng': 'actif'}

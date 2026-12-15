@@ -8756,3 +8756,10 @@ sont pas renseignés. Champs ajoutés à `/fm → Paramètres` (`connus`) :
 (l'API key est masquée). OneDrive n'apparaît dans le menu qu'une fois son
 client ID défini (variantes personal/business) ; l'activation se fait par les
 interrupteurs Admin → Documents → Intégration.
+
+## 2026-12-15 (suite) — carte « Intégrations cloud » dans /fm Paramètres
+
+Correction : les champs ajoutés au tuple `connus` n'étaient pas rendus — le
+template HTML n'avait pas les placeholders `@@GOOGLE_DRIVE_CLIENT_ID@@` etc.
+Ajout d'une carte « Intégrations cloud (Google Drive / OneDrive) » dans
+l'éditeur d'environnement de `/fm → Paramètres`.

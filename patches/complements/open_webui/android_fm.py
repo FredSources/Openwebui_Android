@@ -1174,6 +1174,12 @@ def register_fm(app) -> None:
     @@ENABLE_SIGNUP@@
     @@DEFAULT_LOCALE@@
     </div>
+    <div class="card"><h2>&#128194; Intégrations cloud (Google Drive / OneDrive)</h2>
+    <p class="sub">Identifiants OAuth pour importer des documents (Google Cloud Console / Azure AD). Activer ensuite les interrupteurs Admin &rarr; Documents &rarr; Intégration.</p>
+    @@GOOGLE_DRIVE_CLIENT_ID@@
+    @@GOOGLE_DRIVE_API_KEY@@
+    @@ONEDRIVE_CLIENT_ID@@
+    </div>
     <div class="card"><h2>&#128295; Variables avancées</h2>
     <p class="sub">Toute autre variable, une par ligne au format KEY=VALUE.</p>
     <textarea name="extras" spellcheck="false" class="envbox">@@RESTE@@</textarea>

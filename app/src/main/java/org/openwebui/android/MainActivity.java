@@ -2,6 +2,7 @@ package org.openwebui.android;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -11,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Message;
 import android.view.View;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -38,6 +40,13 @@ public class MainActivity extends Activity {
     private static final String APP_URL = "http://127.0.0.1:8080";
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int PERMISSION_REQUEST_CODE = 1002;
+
+    // P214 — User-Agent « navigateur » : Google/Microsoft refusent l'OAuth dans
+    // une WebView (disallowed_useragent) quand l'UA porte le marqueur WebView
+    // (Version/4.0, wv). Un UA Chrome mobile neutre contourne ce blocage.
+    private static final String BROWSER_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
+            + "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
     /**
      * Shim SpeechRecognition → moteur vocal natif Android (AndroidSpeech).
@@ -713,6 +722,13 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // P214 — OAuth Google Drive / OneDrive : les popups (initTokenClient,
+        // loginPopup, picker OneDrive window.open) requièrent le support
+        // multi-fenêtres ; sinon window.open échoue et l'autorisation ne part
+        // jamais. User-Agent navigateur pour ne pas être bloqué par Google.
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setSupportMultipleWindows(true);
+        s.setUserAgentString(BROWSER_USER_AGENT);
         webView.setKeepScreenOn(true);
 
         // Téléchargements : la WebView n'en gère aucun par défaut — DownloadManager
@@ -1018,6 +1034,59 @@ public class MainActivity extends Activity {
                             FILE_CHOOSER_REQUEST);
                 }
                 return true;
+            }
+
+            // P214 — popup OAuth (Google Drive / OneDrive) : ouverture dans une
+            // WebView dédiée (dialogue plein écran), partageant cookies et
+            // User-Agent navigateur. Le retour du jeton passe par postMessage
+            // puis la popup se ferme (window.close → onCloseWindow).
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog,
+                                          boolean isUserGesture, Message resultMsg) {
+                WebView popup = new WebView(MainActivity.this);
+                WebSettings ps = popup.getSettings();
+                ps.setJavaScriptEnabled(true);
+                ps.setDomStorageEnabled(true);
+                ps.setJavaScriptCanOpenWindowsAutomatically(true);
+                ps.setSupportMultipleWindows(true);
+                ps.setUserAgentString(BROWSER_USER_AGENT);
+                popup.setWebChromeClient(this);  // popups imbriquées + fermeture
+
+                popup.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                        // L'OAuth navigue dans la popup (accounts.google.com,
+                        // login.microsoftonline.com…) : on reste DANS la popup,
+                        // jamais de bascule vers le navigateur système.
+                        return false;
+                    }
+                });
+
+                Dialog dlg = new Dialog(MainActivity.this,
+                        android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+                dlg.setContentView(popup);
+                dlg.setOnDismissListener(d -> {
+                    try {
+                        popup.stopLoading();
+                        popup.destroy();
+                    } catch (Exception ignored) {
+                    }
+                });
+                dlg.show();
+                popup.setTag(dlg);
+
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(popup);
+                resultMsg.sendToTarget();
+                return true;
+            }
+
+            @Override
+            public void onCloseWindow(WebView window) {
+                Object tag = window.getTag();
+                if (tag instanceof Dialog) {
+                    ((Dialog) tag).dismiss();
+                }
             }
         });
     }

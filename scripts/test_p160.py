@@ -31,8 +31,8 @@ def rev(path):
                           capture_output=True, text=True, check=True).stdout.strip()
 assert rev(ot) == '9b47074a273280574dc8727830a6c163d9dc4345', rev(ot)
 assert rev(pd) == '737306f53fc86213db0ce0ac3e76aa3fda8dcb90', rev(pd)
-assert rev(PROJ / 'vendor/open-webui').startswith('926f826ea'), 'open-webui non figé'
-print('OK  submodules : open-terminal v0.19.1, proot-distro v5.10.3, open-webui inchangé')
+assert rev(PROJ / 'vendor/open-webui').startswith('f8e9e6c'), 'open-webui non figé'
+print('OK  submodules : open-terminal v0.19.1, proot-distro v5.10.3, open-webui v0.14.0')
 
 # 2 — patchs source (vérifiés APRÈS apply_patches.sh).
 runner = (PROJ / 'src/open_terminal/utils/runner.py').read_text(encoding='utf-8')
@@ -71,6 +71,11 @@ assert 'private void prepareMiniDebian()' in java
 assert ('proot.setExecutable(true, false)' in java
         or 'android.system.Os.chmod(binaire.getAbsolutePath(), 0700)' in java)
 assert 'minidebian.version' in java
+# P214 — popups OAuth (Google Drive / OneDrive) + User-Agent navigateur.
+assert 'setSupportMultipleWindows(true)' in java
+assert 'setJavaScriptCanOpenWindowsAutomatically(true)' in java
+assert 'setUserAgentString(BROWSER_USER_AGENT)' in java
+assert 'onCreateWindow' in java and 'onCloseWindow' in java
 apply = (PROJ / 'scripts/apply_patches.sh').read_text(encoding='utf-8')
 assert 'vendor/open-terminal/open_terminal:src/open_terminal' in apply
 assert 'vendor/proot-distro/proot_distro:src/proot_distro' in apply

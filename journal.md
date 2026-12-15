@@ -8724,3 +8724,19 @@ Google Drive / OneDrive : non pas un bug — `GOOGLE_DRIVE_CLIENT_ID` /
 OAuth). OneDrive n'apparaît dans le sélecteur que si son client ID est présent
 (`enable_onedrive_personal`/`_business` dépendent du client ID) ; Google Drive
 s'affiche dès l'activation mais échoue à l'autorisation sans client ID.
+
+## 2026-12-15 — P214 : popups OAuth + User-Agent navigateur (Google Drive / OneDrive)
+
+Retour : l'OAuth Google Drive / OneDrive ne fonctionne pas dans la WebView. Cause :
+la WebView n'a pas de support multi-fenêtres (`window.open`/popups échouent :
+`initTokenClient`, `loginPopup`, picker OneDrive) et son User-Agent porte le
+marqueur WebView (`Version/4.0`, `wv`) que Google refuse (`disallowed_useragent`).
+
+Correctif `MainActivity.java` :
+- `setJavaScriptCanOpenWindowsAutomatically(true)` + `setSupportMultipleWindows(true)` ;
+- `onCreateWindow` : popup OAuth dans une WebView dédiée (dialogue plein écran),
+  cookies partagés, `shouldOverrideUrlLoading` reste dans la popup ;
+- `onCloseWindow` : fermeture du dialogue ;
+- `setUserAgentString(BROWSER_USER_AGENT)` (UA Chrome mobile neutre) sur les deux.
+
+`test_p160` : garde-fous P214 + montée open-webui v0.14.0 (assertion `f8e9e6c`).

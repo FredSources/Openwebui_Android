@@ -8740,3 +8740,9 @@ Correctif `MainActivity.java` :
 - `setUserAgentString(BROWSER_USER_AGENT)` (UA Chrome mobile neutre) sur les deux.
 
 `test_p160` : garde-fous P214 + montée open-webui v0.14.0 (assertion `f8e9e6c`).
+
+## 2026-12-15 (suite) — v0.0.85_beta (P214) publiée
+
+Commit `3649441`. CI 49490189288 verte (Java compilé, check_apk OK). Release
+`v0.0.85_beta` recréée : prerelease, 2 APK (debug 286,8 Mo, release 276,2 Mo).
+« Latest » reste `v0.0.84`.

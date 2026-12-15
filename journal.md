@@ -8774,3 +8774,7 @@ Commit `fc33aad`. CI 49669036182 verte. Release `v0.0.85_beta` recréée
 L'émoji 📂 (`&#128194;`) de la carte « Intégrations cloud » était rendu brut.
 Ajout du mapping `'&#128194;': 'folder'` dans `_FM_EMO_ICO` : il est désormais
 remplacé par l'icône SVG « folder » du sprite Open WebUI (P125).
+
+## 2026-12-15 (suite) — v0.0.85_beta (icône charte) publiée
+
+Commit `d9fca27`. CI 49671625208 verte. « Latest » reste `v0.0.84`.

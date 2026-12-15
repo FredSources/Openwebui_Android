@@ -8763,3 +8763,8 @@ Correction : les champs ajoutés au tuple `connus` n'étaient pas rendus — le
 template HTML n'avait pas les placeholders `@@GOOGLE_DRIVE_CLIENT_ID@@` etc.
 Ajout d'une carte « Intégrations cloud (Google Drive / OneDrive) » dans
 l'éditeur d'environnement de `/fm → Paramètres`.
+
+## 2026-12-15 (suite) — v0.0.85_beta (Intégrations cloud) publiée
+
+Commit `fc33aad`. CI 49669036182 verte. Release `v0.0.85_beta` recréée
+(2 APK). « Latest » reste `v0.0.84`.

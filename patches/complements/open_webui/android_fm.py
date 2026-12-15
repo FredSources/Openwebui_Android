@@ -318,6 +318,7 @@ def register_fm(app) -> None:
         '&#128220;': 'page-text', # 📝 Journaux (h1) — Index des documents → grid
         '&#128260;': 'clock',     # 📷 Journalisation
         '&#128196;': 'list',      # 📄 Logs fichier — Fichiers journaux → folder
+        '&#128194;': 'folder',    # 📂 Intégrations cloud (Google Drive / OneDrive)
         '&#127760;': 'globe',     # 🌐 Logs réseau
         '&#128229;': 'download',  # 📥 Tout télécharger (zip)
         '&#128465;': 'trash',     # 🗅 Vider — Nettoyer l'index → refresh

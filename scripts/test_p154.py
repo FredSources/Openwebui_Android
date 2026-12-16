@@ -46,6 +46,8 @@ assert 'BasicAuth(login, password, encoding)' not in auths, 'repli P148 encore p
 for rel in ('utils/session_pool.py',):
     source = (PROJ / 'src/open_webui' / rel).read_text(encoding='utf-8')
     assert 'middlewares=(sign_aws_request' in source, f'{rel} : middlewares= amont absent'
+    # P214 — pas de brotli annoncé (non décodable sur Android) sur la session partagée.
+    assert "Accept-Encoding': 'gzip, deflate'" in source, f'{rel} : en-tête gzip/deflate absent'
 print('OK  sources : middlewares= amont, aucun helper ni repli de compatibilité')
 
 # 4. Wheels Android : tag, suffixe .so et architecture embarquée.

@@ -8778,3 +8778,13 @@ remplacé par l'icône SVG « folder » du sprite Open WebUI (P125).
 ## 2026-12-15 (suite) — v0.0.85_beta (icône charte) publiée
 
 Commit `d9fca27`. CI 49671625208 verte. « Latest » reste `v0.0.84`.
+
+## 2026-12-16 — P214 : session aiohttp partagée en gzip/deflate (Mistral)
+
+Retour : `curl` obtient la liste des modèles Mistral, mais pas Open WebUI. La
+clé est donc valide ; c'est le décodage Brotli (br) d'aiohttp qui échoue sur
+Android, comme pour le catalogue. Correctif GLOBAL : la session aiohttp
+partagée (`utils/session_pool.py`) n'annonce plus que
+`Accept-Encoding: gzip, deflate` — couvre `/models` (Mistral, etc.) et tous les
+appels OpenAI-compatibles (chat inclus). Nouveau patch
+`39-utils__session_pool.py.patch` ; garde-fou dans `test_p154`.

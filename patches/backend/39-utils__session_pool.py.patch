@@ -1,0 +1,14 @@
+diff --git a/utils/session_pool.py b/utils/session_pool.py
+--- a/utils/session_pool.py
++++ b/utils/session_pool.py
+@@ -75,6 +75,10 @@
+             timeout=timeout,
+             trust_env=True,
+             middlewares=(sign_aws_request,),
++            # P214 — brotli (br) non décodable sur Android : on n'annonce que
++            # gzip, deflate pour toute la session partagée (modèles Mistral,
++            # catalogues et API OpenAI-compatibles…).
++            headers={'Accept-Encoding': 'gzip, deflate'},
+         )
+         log.info(
+             'Created shared aiohttp session pool (limit=%s, per_host=%s, dns_ttl=%d)',

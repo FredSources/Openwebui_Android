@@ -8788,3 +8788,8 @@ partagée (`utils/session_pool.py`) n'annonce plus que
 `Accept-Encoding: gzip, deflate` — couvre `/models` (Mistral, etc.) et tous les
 appels OpenAI-compatibles (chat inclus). Nouveau patch
 `39-utils__session_pool.py.patch` ; garde-fou dans `test_p154`.
+
+## 2026-12-16 (suite) — v0.0.85_beta (session gzip) publiée
+
+Commit `80403d7`. CI 49716079652 verte. Release `v0.0.85_beta` recréée
+(2 APK). « Latest » reste `v0.0.84`.

@@ -1,0 +1,49 @@
+diff --git a/lib/components/workspace/Skills.svelte b/lib/components/workspace/Skills.svelte
+index 6f14e9273..a335f5125 100644
+--- a/lib/components/workspace/Skills.svelte
++++ b/lib/components/workspace/Skills.svelte
+@@ -1,5 +1,7 @@
+ <script lang="ts">
+ 	import { withListFocus } from '$lib/utils/listFocus';
++	// P215 — sélecteur de dossier natif Android (import d'un répertoire).
++	import { androidPickDirectory } from '$lib/android/pick-directory';
+ 	import type { WorkspaceContext } from '$lib/types';
+ 	import { getPageContext } from '$lib/utils/page';
+ 	const { goto } = getPageContext();
+@@ -120,6 +122,27 @@
+ 	let openSkillMenuId: string | null = null;
+ 	let page = 1;
+ 
++	// P215 — import d'un dossier de skills : sélecteur de dossier natif Android
++	// (SAF) si disponible, sinon repli <input webkitdirectory>.
++	const openFolderImport = async () => {
++		try {
++			const entries = await androidPickDirectory();
++			if (entries !== undefined) {
++				if (entries && entries.length) {
++					bundleFiles = entries.map((e) => e.file);
++					showImport = true;
++				}
++				return;
++			}
++		} catch (error) {
++			toast.error(
++				`${$i18n.t('Error accessing directory')}: ${error instanceof Error ? error.message : error}`
++			);
++			return;
++		}
++		folderImportInput?.click();
++	};
++
+ 	$: createActions = [
+ 		{
+ 			id: 'skills-new',
+@@ -144,7 +167,7 @@
+ 		{
+ 			id: 'skills-import-folder',
+ 			label: $i18n.t('Import folder'),
+-			onClick: () => folderImportInput?.click(),
++			onClick: openFolderImport,
+ 			visible: $user?.role === 'admin' || $user?.permissions?.workspace?.skills_import
+ 		},
+ 		{

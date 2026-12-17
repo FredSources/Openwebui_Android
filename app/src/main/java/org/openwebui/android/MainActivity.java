@@ -40,6 +40,10 @@ public class MainActivity extends Activity {
     private static final String APP_URL = "http://127.0.0.1:8080";
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int PERMISSION_REQUEST_CODE = 1002;
+    // P215 — sélecteur de dossier SAF (upload d'un répertoire complet).
+    private static final int DIR_PICKER_REQUEST = 1003;
+    // Plafond de taille totale lu depuis l'arbre SAF (base64 en mémoire).
+    private static final long DIR_PICKER_MAX_BYTES = 200L * 1024 * 1024;
 
     // P214 — User-Agent « navigateur » : Google/Microsoft refusent l'OAuth dans
     // une WebView (disallowed_useragent) quand l'UA porte le marqueur WebView
@@ -918,6 +922,25 @@ public class MainActivity extends Activity {
                 }
                 android.os.Process.killProcess(android.os.Process.myPid());
             }
+
+            // P215 — « Upload directory » : la WebView ne gère ni
+            // showDirectoryPicker() ni <input webkitdirectory>. On ouvre le
+            // sélecteur de dossier SAF (ACTION_OPEN_DOCUMENT_TREE), on parcourt
+            // l'arbre et on renvoie {path, name, mime, base64} à la page via
+            // window.__androidPickDirectory.
+            @android.webkit.JavascriptInterface
+            public void pickDirectory() {
+                runOnUiThread(() -> {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                        startActivityForResult(intent, DIR_PICKER_REQUEST);
+                    } catch (Exception e) {
+                        deliverDirectoryResult("{\"error\":\"" + escapeJson(String.valueOf(e)) + "\"}");
+                    }
+                });
+            }
         }, "AndroidSystem");
 
         // moteur vocal natif (dictée STT mode « web »)
@@ -1093,6 +1116,20 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        // P215 — sélecteur de dossier SAF : lire l'arbre en arrière-plan puis
+        // renvoyer les fichiers à la page.
+        if (requestCode == DIR_PICKER_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                final Uri tree = data.getData();
+                new Thread(() -> {
+                    final String json = buildDirectoryJson(tree);
+                    runOnUiThread(() -> deliverDirectoryResult(json));
+                }).start();
+            } else {
+                deliverDirectoryResult("{\"cancelled\":true}");
+            }
+            return;
+        }
         if (requestCode == FILE_CHOOSER_REQUEST && filePathCallback != null) {
             Uri[] results = null;
             if (resultCode == RESULT_OK && data != null) {
@@ -1111,6 +1148,92 @@ public class MainActivity extends Activity {
             filePathCallback = null;
         } else {
             super.onActivityResult(requestCode, resultCode, data);
+        }
+    }
+
+    // P215 — renvoie le résultat du sélecteur de dossier à la page.
+    private void deliverDirectoryResult(final String json) {
+        if (webView != null) {
+            webView.evaluateJavascript(
+                    "window.__androidPickDirectory && window.__androidPickDirectory(" + json + ")",
+                    null);
+        }
+    }
+
+    private static String escapeJson(String s) {
+        return (s == null ? "" : s).replace("\\", "\\\\")
+                .replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
+    }
+
+    private String buildDirectoryJson(Uri treeUri) {
+        org.json.JSONObject out = new org.json.JSONObject();
+        org.json.JSONArray files = new org.json.JSONArray();
+        long[] total = {0L};
+        try {
+            String rootId = android.provider.DocumentsContract.getTreeDocumentId(treeUri);
+            collectDirectoryFiles(treeUri, rootId, "", files, total);
+            out.put("files", files);
+        } catch (Exception e) {
+            return "{\"error\":\"" + escapeJson(String.valueOf(e)) + "\"}";
+        }
+        return out.toString();
+    }
+
+    private void collectDirectoryFiles(Uri treeUri, String dirId, String basePath,
+                                       org.json.JSONArray files, long[] total) throws Exception {
+        Uri children = android.provider.DocumentsContract
+                .buildChildDocumentsUriUsingTree(treeUri, dirId);
+        android.database.Cursor c = getContentResolver().query(children, new String[]{
+                android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null);
+        if (c == null) {
+            return;
+        }
+        try {
+            while (c.moveToNext()) {
+                String docId = c.getString(0);
+                String name = c.getString(1);
+                String mime = c.getString(2);
+                if (name == null || name.startsWith(".")) {
+                    continue;
+                }
+                if (android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    collectDirectoryFiles(treeUri, docId,
+                            basePath.isEmpty() ? name : basePath + "/" + name, files, total);
+                } else {
+                    byte[] bytes = readDocument(treeUri, docId);
+                    total[0] += bytes.length;
+                    if (total[0] > DIR_PICKER_MAX_BYTES) {
+                        throw new Exception("Le dossier dépasse la limite de 200 Mo");
+                    }
+                    org.json.JSONObject f = new org.json.JSONObject();
+                    f.put("path", basePath);
+                    f.put("name", name);
+                    f.put("mime", mime == null ? "" : mime);
+                    f.put("data", android.util.Base64.encodeToString(
+                            bytes, android.util.Base64.NO_WRAP));
+                    files.put(f);
+                }
+            }
+        } finally {
+            c.close();
+        }
+    }
+
+    private byte[] readDocument(Uri treeUri, String docId) throws Exception {
+        Uri docUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+        try (java.io.InputStream in = getContentResolver().openInputStream(docUri);
+             java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream()) {
+            if (in == null) {
+                return new byte[0];
+            }
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                bos.write(buf, 0, n);
+            }
+            return bos.toByteArray();
         }
     }
 

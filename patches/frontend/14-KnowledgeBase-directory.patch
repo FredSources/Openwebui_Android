@@ -1,0 +1,25 @@
+diff --git a/lib/components/workspace/Knowledge/KnowledgeBase.svelte b/lib/components/workspace/Knowledge/KnowledgeBase.svelte
+index 74cbbca2e..a7b7ffb81 100644
+--- a/lib/components/workspace/Knowledge/KnowledgeBase.svelte
++++ b/lib/components/workspace/Knowledge/KnowledgeBase.svelte
+@@ -35,6 +35,8 @@
+ 
+ 	import { blobToFile, copyToClipboard } from '$lib/utils';
+ 	import { computeFileHash } from '$lib/utils/hash';
++	// P215 — sélecteur de dossier natif Android (upload d'un répertoire).
++	import { androidPickDirectory } from '$lib/android/pick-directory';
+ 
+ 	import Spinner from '$lib/components/common/Spinner.svelte';
+ 	import Modal from '$lib/components/common/Modal.svelte';
+@@ -415,6 +417,11 @@
+ 
+ 	// Collect files from a directory without uploading.
+ 	const collectDirectoryFiles = async (): Promise<DirectoryFileEntry[] | null> => {
++		// P215 — Android : la WebView ne gère ni showDirectoryPicker() ni
++		// <input webkitdirectory> : on passe par le sélecteur de dossier natif.
++		const androidEntries = await androidPickDirectory();
++		if (androidEntries !== undefined) return androidEntries;
++
+ 		const isFileSystemAccessSupported = 'showDirectoryPicker' in window;
+ 
+ 		try {

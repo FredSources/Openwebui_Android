@@ -76,6 +76,11 @@ assert 'setSupportMultipleWindows(true)' in java
 assert 'setJavaScriptCanOpenWindowsAutomatically(true)' in java
 assert 'setUserAgentString(BROWSER_USER_AGENT)' in java
 assert 'onCreateWindow' in java and 'onCloseWindow' in java
+# P215 — sélecteur de dossier natif Android (upload d'un répertoire).
+assert 'pickDirectory' in java
+assert 'ACTION_OPEN_DOCUMENT_TREE' in java
+assert 'DIR_PICKER_REQUEST' in java
+assert '__androidPickDirectory' in java
 apply = (PROJ / 'scripts/apply_patches.sh').read_text(encoding='utf-8')
 assert 'vendor/open-terminal/open_terminal:src/open_terminal' in apply
 assert 'vendor/proot-distro/proot_distro:src/proot_distro' in apply

@@ -41,6 +41,8 @@ for attendu in ('open_webui/android_fm.py', 'open_webui/android_logs.py',
                 'open_webui/migrations/__init__.py'):
     assert (PATCHES / 'complements' / attendu).exists(), f'complément absent : {attendu}'
 assert (PATCHES / 'frontend/files/lib/android/pyodide-files.ts').exists()
+# P215 — sélecteur de dossier natif Android (upload d'un répertoire).
+assert (PATCHES / 'frontend/files/lib/android/pick-directory.ts').exists()
 print('OK  code du fork en fichiers simples (complements/ + frontend/files/)')
 
 # 2. Chaîne de patchs : collision amont refusée, contrôle par reconstruction.

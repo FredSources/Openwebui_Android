@@ -3103,3 +3103,22 @@ Patchs re-portés en suivant la ligne amont :
 - suite rapide 25 tests verts ;
 - correctifs `upstream/` régénérés (constante `FILE_CONTENT_SEARCH_MAX_CHARS`,
   `managed-tmpdir`, `chat-machine-fallback`).
+
+
+= Sélecteur de dossier natif Android (P215)
+
+*Demande utilisateur* : « je n'arrive pas à charger un répertoire complet
+depuis des connaissances et autre ». Cause : la WebView Android ne gère ni
+`showDirectoryPicker()` (File System Access API) ni `<input webkitdirectory>`
+(`onShowFileChooser` n'expose pas le mode dossier). Le repli ouvre un sélecteur
+de fichiers, sans arborescence.
+
+*Correctif* : pont natif `AndroidSystem.pickDirectory()` qui ouvre le sélecteur
+de dossier SAF (`ACTION_OPEN_DOCUMENT_TREE`), parcourt l'arbre
+(`DocumentsContract`, plafond 200 Mo, dossiers cachés ignorés) et renvoie
+`{path, name, mime, data}` (base64) à la page via
+`window.__androidPickDirectory`. Côté frontend, l'utilitaire
+`lib/android/pick-directory.ts` reconstruit des `File` avec
+`webkitRelativePath`, utilisé par Connaissances (`KnowledgeBase.svelte`),
+`FileNav.svelte`, `Skills.svelte` et `SkillFiles.svelte` (patchs frontend 14 à
+17). `test_p160` / `test_p202` couvrent les garde-fous.

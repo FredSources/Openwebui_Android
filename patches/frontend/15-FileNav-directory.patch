@@ -1,0 +1,46 @@
+diff --git a/lib/components/chat/FileNav.svelte b/lib/components/chat/FileNav.svelte
+index 2a4385305..c1aeb6858 100644
+--- a/lib/components/chat/FileNav.svelte
++++ b/lib/components/chat/FileNav.svelte
+@@ -3,6 +3,8 @@
+ 	export let target: MachineTarget | null | undefined = undefined;
+ 	import { resolveMachineTarget } from '$lib/apis/machines';
+ 	import { readDroppedFiles, type DroppedEntry } from '$lib/utils/drop';
++	// P215 — sélecteur de dossier natif Android (upload d'un répertoire).
++	import { androidPickDirectory } from '$lib/android/pick-directory';
+ 	import type { MachineContext } from '$lib/types';
+ 	import type { MachineTarget } from '$lib/apis/machines';
+ 	import { gitRequest, type GitStatus, type GitFile } from '$lib/apis/machines/git';
+@@ -1729,7 +1731,31 @@
+ 			files.map((file) => ({ path: file.webkitRelativePath || file.name, file }))
+ 		);
+ 
+-	const openUploadPicker = (folder = false) => {
++	const openUploadPicker = async (folder = false) => {
++		if (folder) {
++			// P215 — Android : la WebView ne gère pas webkitdirectory ; on passe
++			// par le sélecteur de dossier natif (SAF) et on envoie les fichiers
++			// avec leur arborescence.
++			try {
++				const entries = await androidPickDirectory();
++				if (entries !== undefined) {
++					if (entries && entries.length) {
++						await handleUploadEntries(
++							entries.map((e) => ({
++								path: e.path ? `${e.path}/${e.filename}` : e.filename,
++								file: e.file
++							}))
++						);
++					}
++					return;
++				}
++			} catch (error) {
++				toast.error(
++					`${$i18n.t('Error accessing directory')}: ${error instanceof Error ? error.message : error}`
++				);
++				return;
++			}
++		}
+ 		directoryUploadInput.webkitdirectory = folder;
+ 		directoryUploadInput.click();
+ 	};

@@ -3146,3 +3146,14 @@ Intégration Android :
   (résolu par `pydantic_monty._binary.find_monty_binary`) ;
 - le shim `pydantic_monty.py` (P212) est retiré ; `run_program` retrouve le vrai
   sandbox Monty (le repli local restreint de P216 reste en filet de sécurité).
+
+
+= `manage_model` : méthode `delete` (P218)
+
+L'outil `manage_model` (Open WebUI v0.14.0) ne proposait que `view`,
+`create` et `update` : impossible de supprimer un modèle du workspace depuis
+le chat. Ajout de la méthode `delete` (id du modèle requis) dans
+`tools/builtin.py` : mêmes contrôles d'accès (`get_model_by_id` +
+`write_access`) puis appel au routeur `delete_model_by_id` (purge de l'index
+et événement `MODEL_DELETED`). Docstring de l'outil mise à jour ; garde-fou
+`scripts/test_p218.py` (suite rapide, 26 tests).

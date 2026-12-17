@@ -8841,3 +8841,13 @@ et `monty -c` indique « cette build ne fournit que `monty subprocess` » (atten
 
 Commit `1624d28`. CI 50179019547 verte (check_apk : pydantic_monty + monty +
 MONTY_BIN). Release `v0.0.85_beta` recréée (2 APK). « Latest » reste `v0.0.84`.
+
+## 2026-12-17 (suite) — P218 : manage_model accepte `delete`
+
+Open WebUI v0.14.0 `manage_model` : `view/create/update` seulement — suppression
+impossible depuis le chat. Ajout de `method='delete'` (id requis) : mêmes
+contrôles que l'API (`get_model_by_id` + `write_access`) puis
+`delete_model_by_id(request, ModelIdForm(id=...), user, None)` (suppression +
+événement `MODEL_DELETED`). Docstring de l'outil mise à jour (méthode + « id
+required »). `patches/backend/28-tools__builtin.py.patch` régénéré ;
+`scripts/test_p218.py` (suite rapide 26 tests) ; doc section P218.

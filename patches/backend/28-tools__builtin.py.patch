@@ -473,7 +473,66 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      :param name: Display name.
      :param description: Short description of what the tool does.
      :param content: Complete Python source, without Markdown fences.
-@@ -4336,6 +4564,9 @@
+@@ -4012,7 +4240,7 @@
+ 
+ 
+ async def manage_model(
+-    method: Literal['view', 'create', 'update'],
++    method: Literal['view', 'create', 'update', 'delete'],
+     id: str = None,
+     model: ModelFields = None,
+     commit_message: str = None,
+@@ -4020,12 +4248,13 @@
+     __user__: dict = None,
+     __metadata__: dict = None,
+ ) -> str:
+-    """View, create or update a workspace model: a base model plus system prompt, suggestions, tools, skills, knowledge.
++    """View, create, update or delete a workspace model: a base model plus system prompt, suggestions, tools, skills, knowledge.
+     view: read the model, including its raw system prompt. Do this before update and edit from its text.
+     create: a private model from id and model (name and system at least). To save this chat, base the prompt on it.
+     update: save the fields given as a new version; lists replace old ones. If it changed since view, view it again.
++    delete: remove the model (id required). Deletion is immediate and cannot be undone.
+ 
+-    :param method: view, create or update.
++    :param method: view, create, update or delete.
+     :param id: Model ID; for create a unique lowercase slug, e.g. leftover-recipe-maker. Omit to use this chat's model.
+     :param model: Fields to set on create or update. Only the fields given change.
+     :param commit_message: Optional description of an update.
+@@ -4034,7 +4263,13 @@
+         from types import SimpleNamespace
+ 
+         from open_webui.models.models import ModelForm, ModelMeta, ModelParams
+-        from open_webui.routers.models import create_new_model, get_model_by_id, update_model_by_id
++        from open_webui.routers.models import (
++            ModelIdForm,
++            create_new_model,
++            delete_model_by_id,
++            get_model_by_id,
++            update_model_by_id,
++        )
+ 
+         if __request__ is None or not __user__:
+             raise ValueError('Request and user context required')
+@@ -4080,10 +4315,18 @@
+                 }
+             )
+ 
++        if method == 'delete' and not id:
++            raise ValueError('id is required to delete a model')
+         saved = await get_model_by_id(id or metadata.get('model_id'), user, None)
+         if not saved.write_access:
+             raise ValueError('Write access to this model required')
+ 
++        if method == 'delete':
++            # Suppression d'un modèle du workspace : mêmes contrôles que l'API
++            # (get_model_by_id + write_access ci-dessus, puis le routeur).
++            await delete_model_by_id(__request__, ModelIdForm(id=saved.id), user, None)
++            return JSONCodec.dumps({'status': 'success', 'id': saved.id})
++
+         if method == 'view':
+             versions[saved.id] = saved.version_id
+             current = saved.meta.model_dump()
+@@ -4336,6 +4579,9 @@
          if automation.triggers is not None:
              new_triggers = [t.model_dump() for t in automation.triggers]
              for trigger in new_triggers:

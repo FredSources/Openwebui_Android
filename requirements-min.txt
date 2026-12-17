@@ -15,8 +15,9 @@ opentelemetry-api==1.44.0     # ajout 0.14.0 : dépendance dure de fastapi 0.163
 uvicorn==0.54.0              # [ANDROID] sans [standard] : uvloop/httptools/watchfiles non dispo
 pydantic==2.13.4             # [WHEEL-LOCAL] dépend de pydantic-core ci-dessous
 pydantic-core==2.46.4        # [WHEEL-LOCAL] cross-buildé (Rust→Android), voir scripts/build-wheels.sh
-# [SHIM] pydantic-monty : retiré — le sandbox Monty (Rust) est remplacé par
-#        le shim src/pydantic_monty.py (ENABLE_TOOL_SANDBOX=false par défaut).
+pydantic-monty-client==1.6.0 # [WHEEL-LOCAL] cross-buildé (Rust PyO3→Android) — sandbox Monty (P217)
+# pydantic-monty-runtime : seul le binaire worker `monty` est nécessaire ; il est
+# embarqué dans les assets minidebian (extrait exécutable, MONTY_BIN) — pas de wheel pip.
 python-multipart==0.0.32
 itsdangerous==2.2.0
 starlette-compress==1.7.1

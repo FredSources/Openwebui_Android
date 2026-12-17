@@ -20,6 +20,11 @@
       "sha256": "1da54355333cca3fb6ee10e3b82a24df24fb230c99241ce83809bf9e240609b5",
       "version": "5.1.107.102",
       "detail": "loader statique aarch64 — PROOT_UNBUNDLE_LOADER (termux-packages)"
+    },
+    "monty": {
+      "sha256": "cb30161a0685d1fa9fac9ac9702dff2d90a7d5167c664f538659f7a299cc3a2e",
+      "version": "1.6.0",
+      "detail": "worker Monty (Rust, aarch64-linux-android) — sandbox run_program (P217)"
     }
   },
   "paquets": [

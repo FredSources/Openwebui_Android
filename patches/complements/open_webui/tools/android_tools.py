@@ -498,3 +498,90 @@ def journal_exec_exception(e) -> None:
         pass
 
 SANDBOX_NET_BOOTSTRAP = "\n# --- P52/P88 : réseau du bac à sable ---\ntry:\n    network_available\nexcept NameError:\n    network_available = None  # renseigné par une sonde JS bornée (AbortSignal)\ntry:\n    _sock_indispo\nexcept NameError:\n    import socket as _sock\n\n    def _sock_indispo(*a, **k):\n        raise OSError('pas de TCP dans le bac à sable (wasm) : utilisez urllib/requests en HTTP')\n    _sock.create_connection = _sock_indispo\n    _sock.socket = _sock_indispo\n# --- fin P52/P88 ---\n"
+
+
+async def run_program_local(source: str, call_tool, timeout: float | None = None):
+    """P216 — exécute un programme d'outils SANS le sandbox Monty (Android).
+
+    Monty (runtime Rust) n'est pas embarqué dans l'APK. Ce repli compile le
+    programme (préambule `tools = {...}` + code) dans une fonction async, avec
+    des builtins restreints (pas d'`open`, imports limités à la liste du
+    docstring), `print` redirigé vers la sortie, et un plafond de 1000 appels
+    d'outils. L'await et le `return` de premier niveau sont supportés (corps de
+    la fonction async). Retourne ``(output, result)``.
+    """
+    import builtins as _builtins
+    import textwrap
+
+    output = {'stdout': [], 'stderr': []}
+
+    def _print(*args, sep=' ', end='\n', file=None, flush=False):
+        text = sep.join(str(a) for a in args) + end
+        if file is None or file is getattr(_builtins, 'stdout', None):
+            output['stdout'].append(text)
+        else:
+            output['stderr'].append(text)
+
+    allowed = {
+        'asyncio', 'json', 're', 'math', 'collections', 'itertools', 'datetime',
+    }
+    _real_import = _builtins.__import__
+
+    def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):
+        root = (name or '').split('.')[0]
+        if root not in allowed:
+            raise ImportError("Module %r is not available in a program" % name)
+        return _real_import(name, globals, locals, fromlist, level)
+
+    safe_names = (
+        'abs', 'all', 'any', 'bool', 'bytes', 'chr', 'dict', 'divmod',
+        'enumerate', 'filter', 'float', 'format', 'frozenset', 'hash', 'hex',
+        'int', 'isinstance', 'issubclass', 'iter', 'len', 'list', 'map', 'max',
+        'min', 'next', 'oct', 'ord', 'pow', 'range', 'repr', 'reversed',
+        'round', 'set', 'slice', 'sorted', 'str', 'sum', 'tuple', 'type', 'zip',
+        'Exception', 'ValueError', 'TypeError', 'KeyError', 'IndexError',
+        'RuntimeError', 'StopIteration', 'ZeroDivisionError', 'AttributeError',
+        'True', 'False', 'None',
+    )
+    safe_builtins = {
+        n: getattr(_builtins, n) for n in safe_names if hasattr(_builtins, n)
+    }
+    safe_builtins['print'] = _print
+    safe_builtins['__import__'] = _safe_import
+
+    count = {'n': 0}
+
+    async def _guarded_call_tool(name, arguments=None):
+        count['n'] += 1
+        if count['n'] > 1000:
+            raise RuntimeError('At most 1000 tool calls per program.')
+        return await call_tool(name, arguments)
+
+    ns = {
+        '__name__': '__run_program__',
+        '__builtins__': safe_builtins,
+        'call_tool': _guarded_call_tool,
+    }
+
+    try:
+        wrapped = 'async def __program__():\n' + textwrap.indent(source, '    ')
+        exec(compile(wrapped, '<program>', 'exec'), ns)
+        coro = ns['__program__']()
+    except SyntaxError as e:
+        output['stderr'].append('SyntaxError: %s' % e)
+        return output, None
+    except Exception as e:
+        output['stderr'].append(str(e))
+        return output, None
+
+    result = None
+    try:
+        if timeout and timeout > 0:
+            result = await asyncio.wait_for(coro, timeout=float(timeout))
+        else:
+            result = await coro
+    except asyncio.TimeoutError:
+        output['stderr'].append('Program timed out after %ss' % timeout)
+    except Exception as e:
+        output['stderr'].append(str(e))
+    return output, result

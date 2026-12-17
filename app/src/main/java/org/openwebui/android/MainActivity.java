@@ -379,6 +379,11 @@ public class MainActivity extends Activity {
                     if (chargeur.exists()) {
                         chmodProot(chargeur);
                     }
+                    // P217 — worker Monty (binaire Rust du sandbox).
+                    java.io.File monty = new java.io.File(target, "monty");
+                    if (monty.exists()) {
+                        chmodProot(monty);
+                    }
                     return;
                 }
             }
@@ -393,6 +398,11 @@ public class MainActivity extends Activity {
             java.io.File chargeur = new java.io.File(target, "loader");
             if (chargeur.exists()) {
                 chmodProot(chargeur);
+            }
+            // P217 — worker Monty (binaire Rust du sandbox).
+            java.io.File monty = new java.io.File(target, "monty");
+            if (monty.exists()) {
+                chmodProot(monty);
             }
             // P167 — supprime l'ancienne copie externe (montée en noexec) et
             // son marqueur : sinon une mise à jour conserverait les deux

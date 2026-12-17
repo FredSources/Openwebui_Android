@@ -28,7 +28,7 @@ import zipfile
 
 MODULES_PIP = ["pycrdt", "msgspec", "pydantic_core", "jiter", "orjson",
                "rpds", "uuid_utils", "asyncssh", "aiohttp", "multidict", "yarl",
-               "frozenlist", "propcache", "aiohappyeyeballs"]  # P152 : asyncssh ; R165 : aiohttp 3.14.5
+               "frozenlist", "propcache", "aiohappyeyeballs", "pydantic_monty"]  # P152 : asyncssh ; R165 : aiohttp 3.14.5 ; P217 : sandbox Monty
 MODULES_APP = ["open_webui", "searx", "tiktoken", "re2"]
 VERSION_AMONT = b"## [0.13.5]"
 # P203 — source unique de la version de livraison : le fichier VERSION
@@ -210,7 +210,8 @@ def check_apk(apk: pathlib.Path) -> None:
                        "assets/minidebian/manifest.json",
                        "assets/minidebian/libtalloc.so.2",
                        "assets/minidebian/libandroid-shmem.so",
-                       "assets/minidebian/init-environment.sh"):
+                       "assets/minidebian/init-environment.sh",
+                       "assets/minidebian/monty"):
             if requis not in noms:
                 err(f"{apk.name} : absent — {requis} (mini-Debian P160/P211)")
         # P182 — proot et loader doivent provenir du MÊME paquet Termux :
@@ -420,6 +421,11 @@ def check_apk(apk: pathlib.Path) -> None:
                                 b"SEARXNG_QUERY_URL" in o for o in am_pyc):
                             err(f"{label} : réglage SEARXNG_QUERY_URL absent de "
                                 f"android_main.pyc (recherche web sans instance locale)")
+                        # P217 — sandbox Monty : worker `monty` embarqué (asset
+                        # minidebian/monty) et MONTY_BIN pointé dans android_main.
+                        if am_pyc and not any(b"MONTY_BIN" in o for o in am_pyc):
+                            err(f"{label} : MONTY_BIN absent de android_main.pyc "
+                                f"(run_program sans worker Monty)")
                         # P210 — préférences de l'iframe /fm : le pont Java
                         # (appelé par reflection depuis Python) et le module
                         # Python doivent être livrés ensemble ; sans eux, la

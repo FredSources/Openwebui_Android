@@ -3122,3 +3122,27 @@ de dossier SAF (`ACTION_OPEN_DOCUMENT_TREE`), parcourt l'arbre
 `webkitRelativePath`, utilisé par Connaissances (`KnowledgeBase.svelte`),
 `FileNav.svelte`, `Skills.svelte` et `SkillFiles.svelte` (patchs frontend 14 à
 17). `test_p160` / `test_p202` couvrent les garde-fous.
+
+
+= Sandbox Monty cross-buildé pour Android (P217)
+
+Open WebUI v0.14.0 utilise le sandbox *Monty* (`pydantic-monty`) pour
+`run_program` (appels d'outils par programme) et l'exécution des outils de
+workspace. `pip` échouait faute de wheel Android.
+
+*Cross-build* (`scripts/build-monty-wheels.sh`, même outillage que
+`build-wheels.sh` : NDK r27c, rustup `aarch64-linux-android`, Python Android
+PyO3, maturin) :
+
+- `pydantic-monty-client==1.6.0` (extension PyO3 `_monty`, SOABI Chaquopy
+  `cpython-313-aarch64-linux-android`) → `wheels/` ;
+- `pydantic-monty-runtime==1.6.0` (`--no-default-features`, binaire worker
+  `monty`, ~28 Mo) → extrait dans `minidebian/monty` (asset embarqué).
+
+Intégration Android :
+- `MainActivity.prepareMiniDebian()` rend `monty` exécutable (comme
+  `proot`/`loader`) ;
+- `android_main._prepare_env()` pointe `MONTY_BIN` vers `filesDir/minidebian/monty`
+  (résolu par `pydantic_monty._binary.find_monty_binary`) ;
+- le shim `pydantic_monty.py` (P212) est retiré ; `run_program` retrouve le vrai
+  sandbox Monty (le repli local restreint de P216 reste en filet de sécurité).

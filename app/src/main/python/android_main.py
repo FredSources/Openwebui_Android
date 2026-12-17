@@ -156,6 +156,21 @@ def _prepare_env(files_dir: str | None = None, exec_dir: str | None = None) -> P
     else:
         log.error("P182 loader proot absent : %s", proot_loader)
 
+    # P217 — sandbox Monty (Open WebUI v0.14.0) : le worker `monty` est un
+    # binaire Rust embarqué dans les assets minidebian et extrait dans le volume
+    # exécutable interne. On le rend exécutable et on pointe MONTY_BIN dessus
+    # (résolution `pydantic_monty._binary.find_monty_binary`).
+    monty_bin = exec_home / "minidebian" / "monty"
+    try:
+        if monty_bin.is_file() and not os.access(monty_bin, os.X_OK):
+            os.chmod(monty_bin, 0o700)
+    except OSError as exc:
+        log.warning("P217 chmod monty impossible : %s (%s)", monty_bin, exc)
+    if monty_bin.is_file():
+        os.environ["MONTY_BIN"] = str(monty_bin)
+    else:
+        log.warning("P217 binaire monty absent : %s", monty_bin)
+
     data_dir = home / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
 

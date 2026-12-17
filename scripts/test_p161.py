@@ -54,11 +54,16 @@ assert 'ws="auto"' in source
 assert 'websockets' not in (PROJ / 'requirements-min.txt').read_text(encoding='utf-8')
 print('OK  service : WebSocket locale active, aucune dépendance directe websockets')
 
-# P212 — le sandbox Monty (Rust) est shimé : import réussi, usage = erreur claire.
-shim = (PROJ / 'patches/complements/pydantic_monty.py').read_text(encoding='utf-8')
-assert 'class AsyncMonty' in shim and 'class MontyError' in shim
-assert 'pydantic-monty' not in (PROJ / 'requirements-min.txt').read_text(encoding='utf-8'), \
-    'pydantic-monty (Rust) encore dans requirements-min — utiliser le shim'
-print('OK  pydantic_monty : shim Android, pydantic-monty retiré des dépendances')
+# P217 — sandbox Monty (Rust) cross-buildé : client PyO3 + binaire worker `monty`.
+assert 'pydantic-monty-client==1.6.0' in (PROJ / 'requirements-min.txt').read_text(encoding='utf-8')
+assert not (PROJ / 'patches/complements/pydantic_monty.py').exists(), \
+    'shim pydantic_monty encore présent — il masquerait le vrai paquet'
+assert (PROJ / 'wheels/pydantic_monty_client-1.6.0-cp313-cp313-android_24_arm64_v8a.whl').is_file()
+assert (PROJ / 'minidebian/monty').is_file(), 'binaire worker monty absent des assets minidebian'
+am_src = (PROJ / 'app/src/main/python/android_main.py').read_text(encoding='utf-8')
+assert 'MONTY_BIN' in am_src and 'minidebian" / "monty"' in am_src
+java_src = (PROJ / 'app/src/main/java/org/openwebui/android/MainActivity.java').read_text(encoding='utf-8')
+assert 'new java.io.File(target, "monty")' in java_src
+print('OK  pydantic_monty : client PyO3 + worker monty embarqué, MONTY_BIN configuré')
 
 print('\nTous les cas P161 sont valides.')

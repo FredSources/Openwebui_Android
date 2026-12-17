@@ -8813,3 +8813,26 @@ pas. Ajout d'un pont natif :
 
 Commit `4e06a1a`. CI 50165800162 verte (Java compilé). Release `v0.0.85_beta`
 recréée (2 APK). « Latest » reste `v0.0.84`.
+
+## 2026-12-17 — P217 : sandbox Monty cross-buildé pour Android
+
+`pydantic-monty` (sandbox Rust d'Open WebUI 0.14.0) n'avait pas de wheel Android
+→ shim P212 puis repli local P216. Demande utilisateur : « on peut la
+recompiler ». Fait :
+- `pydantic-monty-client==1.6.0` cross-buildé (maturin/PyO3, PyO3_CONFIG_FILE
+  + NDK wrappers comme pydantic-core) → `wheels/pydantic_monty_client-1.6.0-cp313-cp313-android_24_arm64_v8a.whl`
+  (.so renommé `cpython-313-aarch64-linux-android.so`, SOABI Chaquopy).
+- `pydantic-monty-runtime==1.6.0` (`--no-default-features`, worker `monty`)
+  cross-buildé → `minidebian/monty` (26,4 Mo, ELF aarch64 Android, linker64),
+  entrée `monty` ajoutée à `minidebian/manifest.json`.
+- `MainActivity.prepareMiniDebian()` : chmod 700 de `monty` (comme proot/loader).
+- `android_main._prepare_env()` : `MONTY_BIN` → `filesDir/minidebian/monty`.
+- Shim `pydantic_monty.py` supprimé ; `requirements-min.txt` :
+  `pydantic-monty-client==1.6.0` ([WHEEL-LOCAL]).
+- `scripts/build-monty-wheels.sh` (reproductible) ; `check_apk.py` exige
+  `assets/minidebian/monty`, module pip `pydantic_monty` et `MONTY_BIN` dans
+  `android_main.pyc` ; `test_p161` mis à jour ; doc section P217.
+
+Binaire testé sur l'hôte Android (Termux) : `monty --version` → `monty-runtime 1.6.0`,
+et `monty -c` indique « cette build ne fournit que `monty subprocess` » (attendu,
+`--no-default-features`).

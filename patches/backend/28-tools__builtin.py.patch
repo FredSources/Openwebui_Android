@@ -229,7 +229,53 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps({'error': str(e)})
  
  
-@@ -1328,6 +1434,16 @@
+@@ -878,20 +984,31 @@
+     output = {'stdout': [], 'stderr': []}
+     result = None
+     try:
+-        async with AsyncMonty() as pool:
+-            async with pool.checkout(
+-                limits={'max_feed_duration_secs': float(await Config.get('chat.programmatic_tool_calling.timeout'))}
+-            ) as session:
+-                result = await session.feed_run(
+-                    prelude + code,
+-                    external_lookup={'call_tool': call_tool},
+-                    print_callback=lambda stream, text: output[stream].append(text),
+-                )
+-    except MontyError as e:
+-        output['stderr'].append(str(e))
+-    except Exception as e:
+-        log.exception(f'run_program error: {e}')
+-        return JSONCodec.dumps({'error': str(e)})
++        _timeout = float(await Config.get('chat.programmatic_tool_calling.timeout'))
++    except (TypeError, ValueError):
++        _timeout = 30.0
++    if getattr(AsyncMonty, 'ANDROID_SHIM', False):
++        # P216 — le sandbox Monty (runtime Rust) n'est pas embarqué dans l'APK
++        # Android : exécution locale restreinte (builtins sûrs, imports
++        # limités, plafond de 1000 appels d'outils).
++        from open_webui.tools.android_tools import run_program_local
++        output, result = await run_program_local(prelude + code, call_tool, _timeout)
++    else:
++        try:
++            async with AsyncMonty() as pool:
++                async with pool.checkout(
++                    limits={'max_feed_duration_secs': _timeout}
++                ) as session:
++                    result = await session.feed_run(
++                        prelude + code,
++                        external_lookup={'call_tool': call_tool},
++                        print_callback=lambda stream, text: output[stream].append(text),
++                    )
++        except MontyError as e:
++            output['stderr'].append(str(e))
++        except Exception as e:
++            log.exception(f'run_program error: {e}')
++            return JSONCodec.dumps({'error': str(e)})
+ 
+     return JSONCodec.dumps(
+         {
+@@ -1328,6 +1445,16 @@
          from open_webui.models.notes import NoteForm, NoteUpdateForm
  
          user_id = __user__.get('id')
@@ -246,7 +292,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if method == 'create':
              if not title or content is None:
                  return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
-@@ -1339,6 +1455,19 @@
+@@ -1339,6 +1466,19 @@
              new_note = await Notes.insert_new_note(user_id, form)
              if not new_note:
                  return JSONCodec.dumps({'error': 'Failed to create note'})
@@ -266,7 +312,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              return JSONCodec.dumps(
                  {'status': 'success', 'id': new_note.id, 'title': new_note.title, 'created_at': new_note.created_at},
                  ensure_ascii=False,
-@@ -2165,6 +2294,27 @@
+@@ -2165,6 +2305,27 @@
                  }
              )
  
@@ -294,7 +340,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps(knowledge_bases, ensure_ascii=False)
      except Exception as e:
          log.exception(f'search_knowledge_bases error: {e}')
-@@ -2246,10 +2396,15 @@
+@@ -2246,10 +2407,15 @@
                  ):
                      continue
  
@@ -311,7 +357,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                      skip=0,
                      limit=count + skip,
                  )
-@@ -2303,7 +2458,7 @@
+@@ -2303,7 +2469,7 @@
              result = await Knowledges.search_files_by_id(
                  knowledge_id=knowledge_id,
                  user_id=user_id,
@@ -320,7 +366,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                  skip=skip,
                  limit=count,
              )
-@@ -2311,6 +2466,7 @@
+@@ -2311,6 +2477,7 @@
              result = await Knowledges.search_knowledge_files(
                  filter={
                      'query': query,
@@ -328,7 +374,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                      'user_id': user_id,
                      'group_ids': user_group_ids,
                  },
-@@ -2984,6 +3140,21 @@
+@@ -2984,6 +3151,21 @@
      try:
          from open_webui.models.files import Files
  
@@ -350,7 +396,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if '/' not in path:
              path = f'/api/v1/files/{path}/content'
          parts = path.split('/')
-@@ -2994,6 +3165,14 @@
+@@ -2994,6 +3176,14 @@
  
          file = await Files.get_file_by_id(parts[4])
          if not file:
@@ -365,7 +411,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              return JSONCodec.dumps({'error': 'File not found', 'exists': False})
  
          if not await _has_read_access_to_file(file, __user__, __model_knowledge__):
-@@ -3434,6 +3613,22 @@
+@@ -3434,6 +3624,22 @@
  
              accessible_ids = [kb.id for kb in accessible_knowledge_bases.items]
  
@@ -388,7 +434,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              search_results = await ASYNC_VECTOR_DB_CLIENT.search(
                  collection_name=KNOWLEDGE_BASES_COLLECTION,
                  vectors=[query_embedding],
-@@ -3477,6 +3672,27 @@
+@@ -3477,6 +3683,27 @@
                      }
                  )
  
@@ -416,7 +462,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps(matching_knowledge_bases, ensure_ascii=False)
  
      except Exception as e:
-@@ -3716,8 +3932,9 @@
+@@ -3716,8 +3943,9 @@
      """Create a private Python tool in the workspace.
      Source must define a Tools class with public methods, type hints, and descriptive docstrings.
      Use Valves or UserValves for credentials; do not embed secrets. Saving executes the Python module on the server.
@@ -427,7 +473,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      :param name: Display name.
      :param description: Short description of what the tool does.
      :param content: Complete Python source, without Markdown fences.
-@@ -4336,6 +4553,9 @@
+@@ -4336,6 +4564,9 @@
          if automation.triggers is not None:
              new_triggers = [t.model_dump() for t in automation.triggers]
              for trigger in new_triggers:

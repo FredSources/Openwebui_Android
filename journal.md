@@ -8836,3 +8836,8 @@ recompiler ». Fait :
 Binaire testé sur l'hôte Android (Termux) : `monty --version` → `monty-runtime 1.6.0`,
 et `monty -c` indique « cette build ne fournit que `monty subprocess` » (attendu,
 `--no-default-features`).
+
+## 2026-12-17 (suite) — v0.0.85_beta (P217 Monty) publiée
+
+Commit `1624d28`. CI 50179019547 verte (check_apk : pydantic_monty + monty +
+MONTY_BIN). Release `v0.0.85_beta` recréée (2 APK). « Latest » reste `v0.0.84`.

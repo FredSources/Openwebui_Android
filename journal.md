@@ -8808,3 +8808,8 @@ pas. Ajout d'un pont natif :
 - Patchs frontend 14 (KnowledgeBase), 15 (FileNav), 16 (Skills),
   17 (SkillFiles) : utilisent le pont s'il existe, sinon repli inchangé.
 - Garde-fous `test_p160` / `test_p202` ; doc maintenance complétée.
+
+## 2026-12-16 (suite) — v0.0.85_beta (P215) publiée
+
+Commit `4e06a1a`. CI 50165800162 verte (Java compilé). Release `v0.0.85_beta`
+recréée (2 APK). « Latest » reste `v0.0.84`.

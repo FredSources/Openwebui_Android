@@ -8880,3 +8880,8 @@ Correctif (fork) :
 Validation : reproduction locale des 3 moteurs distants en échec → repli BM25
 vérifié ; `search_tools` sans metadata → message clair ; suite rapide 27/27 ;
 `apply_patches.sh --check` 0 échec. Garde-fou `scripts/test_p219.py`.
+
+## 2026-12-18 (suite) — v0.0.85_beta (P219) publiée
+
+Commit `01a8149`. CI 50349954050 verte. Release `v0.0.85_beta` recréée (2 APK).
+« Latest » reste `v0.0.84`.

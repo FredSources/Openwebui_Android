@@ -8897,3 +8897,10 @@ d'effacer les beta. La classification des releases est automatique dans CI
 - Suite rapide 27/27 verte.
 - Suppression de la release + tag `v0.0.85_beta` (effacement de la beta).
 - Tag `v0.0.85` créé sur master → CI publie la stable avec les 2 APK.
+
+## 2026-12-18 (suite) — v0.0.85 stable publiée, beta effacée
+
+CI 50356677601 verte. Release `v0.0.85` créée par le workflow (classification
+stable → « Latest ») : debug 303,2 Mo / release 291,9 Mo, APK nommés
+`OpenWebUI_Android-0.0.85-*.apk` (VERSION appliquée). `v0.0.85_beta` supprimée
+(release + tag). « Latest » = `v0.0.85`.

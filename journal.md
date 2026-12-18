@@ -8851,3 +8851,8 @@ contrôles que l'API (`get_model_by_id` + `write_access`) puis
 événement `MODEL_DELETED`). Docstring de l'outil mise à jour (méthode + « id
 required »). `patches/backend/28-tools__builtin.py.patch` régénéré ;
 `scripts/test_p218.py` (suite rapide 26 tests) ; doc section P218.
+
+## 2026-12-18 — v0.0.85_beta (P218) publiée
+
+Commit `a315938`. CI 50187637407 verte. Release `v0.0.85_beta` recréée (debug
+303,2 Mo / release 291,9 Mo). « Latest » reste `v0.0.84`.

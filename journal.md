@@ -8856,3 +8856,27 @@ required »). `patches/backend/28-tools__builtin.py.patch` régénéré ;
 
 Commit `a315938`. CI 50187637407 verte. Release `v0.0.85_beta` recréée (debug
 303,2 Mo / release 291,9 Mo). « Latest » reste `v0.0.84`.
+
+## 2026-12-18 — P219 : search_tools résilient (repli BM25 local)
+
+Utilisateur : « search_tools a été noté avec des défaillances temporaires —
+investigue et corrige ». Reproduction : avec le moteur configuré à
+decisions/structured_outputs/embeddings, search_tools renvoyait au modèle
+`{"error": "Decisions API returned an invalid response or could not be
+reached."}` dès qu'une API distante était injoignable → le modèle parlait de
+« défaillances temporaires » (le moteur par défaut `bm25` est local et ne peut
+pas échouer ainsi).
+
+Correctif (fork) :
+- `utils/tool_search.py::rank_deferred_tools` : repli sur le classement local
+  BM25 (déterministe, sans réseau) + `logger.warning(... falling back to bm25)`
+  quand un moteur distant lève ToolSearchError — les moteurs distants restent
+  prioritaires tant qu'ils répondent. Nouveau patch
+  `patches/backend/40-utils__tool_search.py.patch` (32 patchs au total).
+- `tools/builtin.py::search_tools` : accès __metadata__ défensif (plus de
+  KeyError en rejeu direct) + message « No deferred tools are available to
+  search. » si liste vide (patch 28 régénéré).
+
+Validation : reproduction locale des 3 moteurs distants en échec → repli BM25
+vérifié ; `search_tools` sans metadata → message clair ; suite rapide 27/27 ;
+`apply_patches.sh --check` 0 échec. Garde-fou `scripts/test_p219.py`.

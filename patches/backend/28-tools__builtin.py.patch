@@ -473,7 +473,23 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      :param name: Display name.
      :param description: Short description of what the tool does.
      :param content: Complete Python source, without Markdown fences.
-@@ -4012,7 +4240,7 @@
+@@ -3880,8 +4108,13 @@
+     """
+     from open_webui.utils.tool_search import ToolSearchError, rank_deferred_tools
+ 
+-    tools = __metadata__['tools']
+-    candidates = {name: tools[name]['spec'] for name in __metadata__['deferred_tools']}
++    metadata = __metadata__ or {}
++    tools = metadata.get('tools') or {}
++    # P219 : appel possible sans __metadata__ (rejeu d'historique, test direct) :
++    # plus de KeyError — un message clair est renvoyé au modèle à la place.
++    candidates = {name: tools[name]['spec'] for name in metadata.get('deferred_tools') or [] if name in tools}
++    if not candidates:
++        return JSONCodec.dumps({'tools': [], 'message': 'No deferred tools are available to search.'})
+     try:
+         matches = await rank_deferred_tools(
+             query,
+@@ -4012,7 +4245,7 @@
  
  
  async def manage_model(
@@ -482,7 +498,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      id: str = None,
      model: ModelFields = None,
      commit_message: str = None,
-@@ -4020,12 +4248,13 @@
+@@ -4020,12 +4253,13 @@
      __user__: dict = None,
      __metadata__: dict = None,
  ) -> str:
@@ -498,7 +514,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      :param id: Model ID; for create a unique lowercase slug, e.g. leftover-recipe-maker. Omit to use this chat's model.
      :param model: Fields to set on create or update. Only the fields given change.
      :param commit_message: Optional description of an update.
-@@ -4034,7 +4263,13 @@
+@@ -4034,7 +4268,13 @@
          from types import SimpleNamespace
  
          from open_webui.models.models import ModelForm, ModelMeta, ModelParams
@@ -513,7 +529,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
          if __request__ is None or not __user__:
              raise ValueError('Request and user context required')
-@@ -4080,10 +4315,18 @@
+@@ -4080,10 +4320,18 @@
                  }
              )
  
@@ -532,7 +548,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if method == 'view':
              versions[saved.id] = saved.version_id
              current = saved.meta.model_dump()
-@@ -4336,6 +4579,9 @@
+@@ -4336,6 +4584,9 @@
          if automation.triggers is not None:
              new_triggers = [t.model_dump() for t in automation.triggers]
              for trigger in new_triggers:

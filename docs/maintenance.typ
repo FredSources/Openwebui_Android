@@ -3157,3 +3157,26 @@ le chat. Ajout de la méthode `delete` (id du modèle requis) dans
 `write_access`) puis appel au routeur `delete_model_by_id` (purge de l'index
 et événement `MODEL_DELETED`). Docstring de l'outil mise à jour ; garde-fou
 `scripts/test_p218.py` (suite rapide, 26 tests).
+
+
+= `search_tools` résilient : repli BM25 sur défaillance du moteur distant (P219)
+
+`search_tools` (discovery des outils différés) renvoyait au modèle
+`{"error": "…could not be reached."}` dès que le moteur configuré échouait de
+façon transitoire (API Decisions injoignable ou lente, modèle Structured
+Outputs absent, embeddings non configurés ou instables) — le modèle rapportait
+alors des « défaillances temporaires » de l'outil.
+
+Correctif (fork, `patches/backend/40-utils__tool_search.py.patch` + patch 28) :
+
+- `rank_deferred_tools` : les moteurs distants (`decisions`,
+  `structured_outputs`, `embeddings`) restent utilisés en priorité, mais toute
+  `ToolSearchError` est journalisée (`logger.warning(… falling back to bm25)`)
+  et le classement local *BM25* (déterministe, sans réseau) prend le relais —
+  la recherche d'outils ne bloque plus jamais sur un service externe ;
+- `tools/builtin.py::search_tools` : accès `__metadata__` défensif (`or {}`,
+  `.get` — plus de `KeyError` en rejeu d'historique ou en test direct) et
+  message clair `No deferred tools are available to search.` quand la liste des
+  outils différés est vide.
+
+Validé : suite rapide 27/27 ; repli vérifié pour les trois moteurs distants.

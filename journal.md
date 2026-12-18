@@ -8885,3 +8885,15 @@ vérifié ; `search_tools` sans metadata → message clair ; suite rapide 27/27 
 
 Commit `01a8149`. CI 50349954050 verte. Release `v0.0.85_beta` recréée (2 APK).
 « Latest » reste `v0.0.84`.
+
+## 2026-12-18 — Promotion : v0.0.85_stable (fin de la chaîne _beta)
+
+L'utilisateur demande de passer la version en release stable `v0.0.85` et
+d'effacer les beta. La classification des releases est automatique dans CI
+(P195) : tag `v*` sans motif → stable « Latest » ; `*_beta` → prerelease.
+
+- `VERSION` : `0.0.85_beta` → `0.0.85` (P203, source unique de la version
+  embarquée dans l'APK — `_android_version.py` régénéré par apply_patches).
+- Suite rapide 27/27 verte.
+- Suppression de la release + tag `v0.0.85_beta` (effacement de la beta).
+- Tag `v0.0.85` créé sur master → CI publie la stable avec les 2 APK.

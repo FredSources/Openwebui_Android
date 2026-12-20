@@ -1,7 +1,7 @@
 diff --git a/utils/memory.py b/utils/memory.py
 --- a/utils/memory.py
 +++ b/utils/memory.py
-@@ -82,11 +82,18 @@
+@@ -89,11 +89,18 @@
      return None
  
  
@@ -22,7 +22,7 @@ diff --git a/utils/memory.py b/utils/memory.py
  
  
  def search_memory_rows(
-@@ -119,7 +126,21 @@
+@@ -126,7 +133,21 @@
          rows = [memory for memory in rows if related(memory)]
  
      if query:
@@ -45,7 +45,7 @@ diff --git a/utils/memory.py b/utils/memory.py
  
      def sort_key(memory):
          rank = _path_rank(memory.path, lookup_path) if lookup_path else None
-@@ -254,24 +275,32 @@
+@@ -286,27 +307,32 @@
  
      operations = []
      for operation in form_data.operations:
@@ -70,9 +70,11 @@ diff --git a/utils/memory.py b/utils/memory.py
              op['content'] = clean_memory_content(op.get('content'))
              if op.get('type') is not None:
                  op['type'] = Memories.normalize_memory_type(op.get('type'))
--            op['path'] = clean_memory_path(op.get('path'))
+-            if op.get('path') is None:
+-                op.pop('path')  # Left out: keep the saved path. An empty one clears it.
+-            else:
 +            if 'path' in op:
-+                op['path'] = clean_memory_path(op.get('path'))
+                 op['path'] = clean_memory_path(op.get('path'))
          elif action == 'move':
              if not op.get('id'):
                  raise HTTPException(status_code=400, detail='Memory id is required for move')

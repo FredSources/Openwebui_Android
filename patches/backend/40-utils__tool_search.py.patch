@@ -9,16 +9,16 @@ diff --git a/utils/tool_search.py b/utils/tool_search.py
  import math
  import re
  import unicodedata
-@@ -22,6 +23,8 @@
- from open_webui.utils.misc import add_or_update_system_message
+@@ -23,6 +24,8 @@
  from open_webui.utils.tool_calling import parse_arguments
+ from snowballstemmer import stemmer
  
 +logger = logging.getLogger(__name__)
 +
  SEARCH_TOOL_NAME = 'search_tools'
  CALL_TOOL_NAME = 'call_tool'
  MAX_SEARCH_COUNT = 20
-@@ -566,13 +569,22 @@
+@@ -572,13 +575,22 @@
      engine = await Config.get('chat.tool_search.engine', 'bm25')
      if engine == 'bm25':
          return search_deferred_tools(query, candidates, count)

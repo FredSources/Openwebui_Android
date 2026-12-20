@@ -28,7 +28,7 @@ import zipfile
 
 MODULES_PIP = ["pycrdt", "msgspec", "pydantic_core", "jiter", "orjson",
                "rpds", "uuid_utils", "asyncssh", "aiohttp", "multidict", "yarl",
-               "frozenlist", "propcache", "aiohappyeyeballs", "pydantic_monty"]  # P152 : asyncssh ; R165 : aiohttp 3.14.5 ; P217 : sandbox Monty
+               "frozenlist", "propcache", "aiohappyeyeballs", "pydantic_monty", "snowballstemmer"]  # P152 : asyncssh ; R165 : aiohttp 3.14.5 ; P217 : sandbox Monty ; P220 : v0.14.3 tool_search
 MODULES_APP = ["open_webui", "searx", "tiktoken", "re2"]
 VERSION_AMONT = b"## [0.13.5]"
 # P203 — source unique de la version de livraison : le fichier VERSION

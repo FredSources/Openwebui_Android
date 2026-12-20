@@ -1,9 +1,9 @@
 diff --git a/utils/session_pool.py b/utils/session_pool.py
 --- a/utils/session_pool.py
 +++ b/utils/session_pool.py
-@@ -75,6 +75,10 @@
-             timeout=timeout,
+@@ -116,6 +116,10 @@
              trust_env=True,
+             cookie_jar=aiohttp.DummyCookieJar(),
              middlewares=(sign_aws_request,),
 +            # P214 — brotli (br) non décodable sur Android : on n'annonce que
 +            # gzip, deflate pour toute la session partagée (modèles Mistral,

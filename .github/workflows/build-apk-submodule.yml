@@ -6,7 +6,7 @@
 #   sinon   → release stable (définie « Latest »)
 #
 # Chaîne v2 (voir REFONTE.md) — diffère de v1 UNIQUEMENT sur l'amont :
-#   1. checkout avec `submodules: recursive` (open-webui v0.14.0 + searxng figé)
+#   1. checkout avec `submodules: recursive` (open-webui v0.14.3 + searxng figé)
 #      → ni wheel PyPI (chaîne v1), ni clonage SearXNG à la volée ;
 #   2. scripts/apply_patches.sh : 22 patchs backend en diff → src/open_webui/,
 #      CHANGELOG amont copié, patchs frontend → submodule, fichiers du fork
@@ -235,7 +235,7 @@ jobs:
           # identifié précisément (P205, traçabilité des notes de release).
           # Les valeurs sont LUES à la source (git, version_frozen.py, build.gradle,
           # manifeste du rootfs), jamais recopiées à la main.
-          OW=$(git -C vendor/open-webui describe --tags --exact-match 2>/dev/null || echo "v0.14.0") || OW=v0.14.0
+          OW=$(git -C vendor/open-webui describe --tags --exact-match 2>/dev/null || echo "v0.14.3") || OW=v0.14.3
           SX=$(git -C vendor/searxng rev-parse --short=7 HEAD) || SX=inconnu
           OT=$(git -C vendor/open-terminal describe --tags --exact-match 2>/dev/null || git -C vendor/open-terminal rev-parse --short=7 HEAD 2>/dev/null) || OT=""
           PD=$(git -C vendor/proot-distro describe --tags --exact-match 2>/dev/null || git -C vendor/proot-distro rev-parse --short=7 HEAD 2>/dev/null) || PD=""

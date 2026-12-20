@@ -1,7 +1,7 @@
 diff --git a/models/knowledge.py b/models/knowledge.py
 --- a/models/knowledge.py
 +++ b/models/knowledge.py
-@@ -419,18 +419,20 @@
+@@ -427,18 +427,20 @@
                  if filter:
                      q = filter.get('query')
                      if q:
@@ -17,11 +17,11 @@ diff --git a/models/knowledge.py b/models/knowledge.py
 -                            content_text = File.data['content'].as_string()
 -                            content_text = func.substr(content_text, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
 -                            search_filter = or_(
--                                File.filename.ilike(f'%{q}%'),
--                                content_text.ilike(f'%{q}%'),
+-                                File.filename.icontains(q, autoescape=True),
+-                                content_text.icontains(q, autoescape=True),
 -                            )
 -                        else:
--                            search_filter = File.filename.ilike(f'%{q}%')
+-                            search_filter = File.filename.icontains(q, autoescape=True)
 +                            contenu = File.data['content'].as_string()
 +                            contenu = func.substr(contenu, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
 +                        search_filter = _filtre_jetons(
@@ -30,7 +30,7 @@ diff --git a/models/knowledge.py b/models/knowledge.py
                          stmt = stmt.filter(search_filter)
  
                  # Order by file changes
-@@ -588,20 +590,24 @@
+@@ -603,20 +605,24 @@
                  if filter:
                      query_key = filter.get('query')
                      if query_key:
@@ -49,8 +49,8 @@ diff --git a/models/knowledge.py b/models/knowledge.py
 -                            content_text = func.substr(content_text, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
 -                            stmt = stmt.filter(
 -                                or_(
--                                    File.filename.ilike(f'%{query_key}%'),
--                                    content_text.ilike(f'%{query_key}%'),
+-                                    File.filename.icontains(query_key, autoescape=True),
+-                                    content_text.icontains(query_key, autoescape=True),
 -                                )
 +                            contenu = File.data['content'].as_string()
 +                            contenu = func.substr(contenu, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
@@ -59,7 +59,7 @@ diff --git a/models/knowledge.py b/models/knowledge.py
 +                                File.filename, contenu, query_key, bool(filter.get('include_content'))
                              )
 -                        else:
--                            stmt = stmt.filter(File.filename.ilike(f'%{query_key}%'))
+-                            stmt = stmt.filter(File.filename.icontains(query_key, autoescape=True))
 +                        )
  
                      view_option = filter.get('view_option')

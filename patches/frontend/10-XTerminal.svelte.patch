@@ -1,8 +1,8 @@
 diff --git a/lib/components/chat/XTerminal.svelte b/lib/components/chat/XTerminal.svelte
-index a20dc015e..e47799cac 100644
+index 71e8802cf2..53b22f453c 100644
 --- a/lib/components/chat/XTerminal.svelte
 +++ b/lib/components/chat/XTerminal.svelte
-@@ -123,6 +123,22 @@
+@@ -154,6 +154,22 @@
  		term.focus();
  	}
  
@@ -25,7 +25,7 @@ index a20dc015e..e47799cac 100644
  	function updateTheme() {
  		if (!term) return;
  		term.options.theme = document.documentElement.classList.contains('dark')
-@@ -291,7 +307,9 @@
+@@ -328,7 +344,9 @@
  			fontFamily:
  				"'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, 'Courier New', monospace",
  			minimumContrastRatio: 4.5,
@@ -36,8 +36,8 @@ index a20dc015e..e47799cac 100644
  		});
  		term.onTitleChange((title) => onTitleChange(title.trim() || processName, processName));
  		updateTheme();
-@@ -373,6 +391,20 @@
- 			class="flex shrink-0 items-center gap-1 overflow-x-auto scrollbar-none px-2 py-1"
+@@ -412,6 +430,20 @@
+ 			class="flex shrink-0 items-center gap-1 overflow-x-auto scrollbar-none px-2 pt-1 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)/2))]"
  			class:pointer-events-none={overlay}
  		>
 +			{#each scrollActions as action (action.name)}
@@ -57,7 +57,7 @@ index a20dc015e..e47799cac 100644
  			{#each keys as key (key.label)}
  				<!-- Keeps focus in the terminal, so the keyboard stays open. -->
  				<button
-@@ -394,5 +426,24 @@
+@@ -433,5 +465,24 @@
  <style>
  	.terminal-view :global(.xterm-viewport) {
  		background-color: transparent;

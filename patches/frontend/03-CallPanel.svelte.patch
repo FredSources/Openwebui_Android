@@ -1,8 +1,8 @@
 diff --git a/lib/components/chat/MessageInput/CallPanel.svelte b/lib/components/chat/MessageInput/CallPanel.svelte
-index d9a02246d..7aad4818a 100644
+index 421e8edbec..db2b0cdff5 100644
 --- a/lib/components/chat/MessageInput/CallPanel.svelte
 +++ b/lib/components/chat/MessageInput/CallPanel.svelte
-@@ -25,12 +25,19 @@
+@@ -27,12 +27,19 @@
  
  	onMount(() => {
  		callMode =
@@ -13,7 +13,7 @@ index d9a02246d..7aad4818a 100644
  				? 'bridge'
  				: 'current';
  		if (callMode === 'bridge') {
- 			void bridge.connect(localStorage.token);
+ 			void bridge.connect(getAccessToken());
 -		} else if ($config?.audio?.stt?.engine === 'web') {
 +		} else if (false) {
 +			// P134 : refus d'appel en STT « web » neutralisé — le mode vocal

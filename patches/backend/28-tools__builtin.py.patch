@@ -1,7 +1,7 @@
 diff --git a/tools/builtin.py b/tools/builtin.py
 --- a/tools/builtin.py
 +++ b/tools/builtin.py
-@@ -18,6 +18,7 @@
+@@ -21,6 +21,7 @@
  
  from open_webui.models.automations import AutomationSchedule
  from open_webui.utils.machines import is_machine_ref, machine_id_of, strip_machine_prefix
@@ -9,9 +9,9 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  from open_webui.env import (
      KNOWLEDGE_GREP_MAX_MATCHES,
      VIEW_FILE_DEFAULT_MAX_CHARS,
-@@ -70,6 +71,14 @@
+@@ -79,6 +80,14 @@
  from open_webui.utils.access_control.notes import has_note_access
- from open_webui.utils.chat_id import is_saved_chat_id
+ from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
  from open_webui.utils.json_codec import JSONCodec
 +# P0 : code ajouté Android isolé dans un module hors amont (audit de
 +# divergence 2026-11-09) — importé ici pour les appels internes et les
@@ -24,7 +24,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  from open_webui.utils.memory import get_chat_search_condition
  from open_webui.utils.notifications import notify_target
  from open_webui.utils.sanitize import sanitize_code
-@@ -244,6 +253,12 @@
+@@ -253,6 +262,12 @@
  async def search_web(
      query: str,
      count: Optional[int] = None,
@@ -37,7 +37,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      __request__: Request = None,
      __user__: dict = None,
  ) -> str:
-@@ -253,6 +268,10 @@
+@@ -262,6 +277,10 @@
  
      :param query: The search query to look up
      :param count: Number of results to return (default: admin-configured value)
@@ -48,7 +48,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      :return: JSON with search results containing title, link, and snippet for each result
      """
      if __request__ is None:
-@@ -266,7 +285,18 @@
+@@ -275,7 +294,18 @@
          max_count = 5 if configured is None else configured
          count = max(1, min(count, max_count)) if count is not None else max_count
  
@@ -68,7 +68,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
          # Limit results
          results = results[:count] if results else []
-@@ -295,7 +325,26 @@
+@@ -304,7 +334,26 @@
          return JSONCodec.dumps({'error': 'Request context not available'})
  
      try:
@@ -96,7 +96,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
          # Truncate if configured (WEB_FETCH_MAX_CONTENT_LENGTH)
          # Guard: content may be None if the web loader silently failed
-@@ -306,7 +355,17 @@
+@@ -315,7 +364,17 @@
          else:
              content = ''
  
@@ -115,7 +115,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      except Exception as e:
          log.warning(f'fetch_url error: {e}')
          return JSONCodec.dumps({'error': str(e)})
-@@ -638,6 +697,7 @@
+@@ -665,6 +724,7 @@
  
  async def execute_code(
      code: str,
@@ -123,7 +123,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      __request__: Request = None,
      __user__: dict = None,
      __event_emitter__: callable = None,
-@@ -663,6 +723,16 @@
+@@ -690,6 +750,16 @@
          # Sanitize code (strips ANSI codes and markdown fences)
          code = sanitize_code(code)
  
@@ -140,7 +140,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          # Import blocked modules from config (same as middleware)
          from open_webui.config import CODE_INTERPRETER_BLOCKED_MODULES
  
-@@ -692,6 +762,7 @@
+@@ -719,6 +789,7 @@
              code = blocking_code + '\n' + code
  
          engine = await Config.get('code_interpreter.engine', 'pyodide')
@@ -148,7 +148,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if engine == 'pyodide':
              # Execute via frontend pyodide using bidirectional event call
              if __event_call__ is None:
-@@ -699,17 +770,33 @@
+@@ -726,17 +797,33 @@
                      {'error': 'Event call not available. WebSocket connection required for pyodide execution.'}
                  )
  
@@ -185,7 +185,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
              # Parse the output - pyodide returns dict with stdout, stderr, result
              if isinstance(output, dict):
-@@ -747,6 +834,12 @@
+@@ -774,6 +861,12 @@
          else:
              return JSONCodec.dumps({'error': f'Unknown code interpreter engine: {engine}'})
  
@@ -198,7 +198,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          # Handle image outputs (base64 encoded) - replace with uploaded URLs
          # Get actual user object for image upload (upload_image requires user.id attribute)
          if __user__ and __user__.get('id'):
-@@ -785,16 +878,29 @@
+@@ -812,16 +905,29 @@
                              result_lines[idx] = f'![Output Image]({image_url})'
                  result = '\n'.join(result_lines)
  
@@ -229,7 +229,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps({'error': str(e)})
  
  
-@@ -878,20 +984,31 @@
+@@ -905,20 +1011,31 @@
      output = {'stdout': [], 'stderr': []}
      result = None
      try:
@@ -275,7 +275,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
      return JSONCodec.dumps(
          {
-@@ -1328,6 +1445,16 @@
+@@ -1321,6 +1438,16 @@
          from open_webui.models.notes import NoteForm, NoteUpdateForm
  
          user_id = __user__.get('id')
@@ -289,13 +289,13 @@ diff --git a/tools/builtin.py b/tools/builtin.py
 +                    _c = _op.get('content')
 +                    if isinstance(_c, str) and '\n' not in _c and '\\n' in _c:
 +                        _op['content'] = _c.replace('\\n', '\n').replace('\\t', '\t')
-         if method == 'create':
-             if not title or content is None:
-                 return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
-@@ -1339,6 +1466,19 @@
-             new_note = await Notes.insert_new_note(user_id, form)
-             if not new_note:
+         if method == 'view':
+             note = await Notes.get_note_by_id(note_id) if note_id else None
+             if not note:
+@@ -1392,6 +1519,19 @@
                  return JSONCodec.dumps({'error': 'Failed to create note'})
+             if open is not False and __event_emitter__:
+                 await __event_emitter__({'type': 'chat:tab:open', 'data': {'href': f'/notes/{new_note.id}'}})
 +
 +            # P57 : la note vient d'être écrite par l'agent — on enregistre la
 +            # lecture de sa page pour permettre une édition immédiate (le
@@ -310,9 +310,9 @@ diff --git a/tools/builtin.py b/tools/builtin.py
 +                pass
 +
              return JSONCodec.dumps(
-                 {'status': 'success', 'id': new_note.id, 'title': new_note.title, 'created_at': new_note.created_at},
-                 ensure_ascii=False,
-@@ -2165,6 +2305,27 @@
+                 {
+                     'status': 'success',
+@@ -2663,6 +2803,27 @@
                  }
              )
  
@@ -340,7 +340,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps(knowledge_bases, ensure_ascii=False)
      except Exception as e:
          log.exception(f'search_knowledge_bases error: {e}')
-@@ -2246,10 +2407,15 @@
+@@ -2744,10 +2905,15 @@
                  ):
                      continue
  
@@ -357,7 +357,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                      skip=0,
                      limit=count + skip,
                  )
-@@ -2303,7 +2469,7 @@
+@@ -2801,7 +2967,7 @@
              result = await Knowledges.search_files_by_id(
                  knowledge_id=knowledge_id,
                  user_id=user_id,
@@ -366,7 +366,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                  skip=skip,
                  limit=count,
              )
-@@ -2311,6 +2477,7 @@
+@@ -2809,6 +2975,7 @@
              result = await Knowledges.search_knowledge_files(
                  filter={
                      'query': query,
@@ -374,7 +374,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
                      'user_id': user_id,
                      'group_ids': user_group_ids,
                  },
-@@ -2984,6 +3151,21 @@
+@@ -3482,6 +3649,21 @@
      try:
          from open_webui.models.files import Files
  
@@ -396,7 +396,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if '/' not in path:
              path = f'/api/v1/files/{path}/content'
          parts = path.split('/')
-@@ -2994,6 +3176,14 @@
+@@ -3492,6 +3674,14 @@
  
          file = await Files.get_file_by_id(parts[4])
          if not file:
@@ -411,7 +411,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              return JSONCodec.dumps({'error': 'File not found', 'exists': False})
  
          if not await _has_read_access_to_file(file, __user__, __model_knowledge__):
-@@ -3434,6 +3624,22 @@
+@@ -3938,6 +4128,22 @@
  
              accessible_ids = [kb.id for kb in accessible_knowledge_bases.items]
  
@@ -434,7 +434,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
              search_results = await ASYNC_VECTOR_DB_CLIENT.search(
                  collection_name=KNOWLEDGE_BASES_COLLECTION,
                  vectors=[query_embedding],
-@@ -3477,6 +3683,27 @@
+@@ -3981,6 +4187,27 @@
                      }
                  )
  
@@ -462,18 +462,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          return JSONCodec.dumps(matching_knowledge_bases, ensure_ascii=False)
  
      except Exception as e:
-@@ -3716,8 +3943,9 @@
-     """Create a private Python tool in the workspace.
-     Source must define a Tools class with public methods, type hints, and descriptive docstrings.
-     Use Valves or UserValves for credentials; do not embed secrets. Saving executes the Python module on the server.
-+    Its functions become callable only where the tool is ATTACHED (chat or model tools) — attach it to this chat to invoke it now, or use a new chat.
- 
--    :param id: Unique lowercase Python identifier for the toolkit.
-+    :param id: Unique identifier — lowercase letters, digits and underscores ONLY (a-z, 0-9, _), e.g. "diag_test_tool" NOT "diag-test-tool" (hyphens/spaces are rejected).
-     :param name: Display name.
-     :param description: Short description of what the tool does.
-     :param content: Complete Python source, without Markdown fences.
-@@ -3880,8 +4108,13 @@
+@@ -4343,8 +4570,13 @@
      """
      from open_webui.utils.tool_search import ToolSearchError, rank_deferred_tools
  
@@ -489,7 +478,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      try:
          matches = await rank_deferred_tools(
              query,
-@@ -4012,7 +4245,7 @@
+@@ -4475,7 +4707,7 @@
  
  
  async def manage_model(
@@ -498,7 +487,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      id: str = None,
      model: ModelFields = None,
      commit_message: str = None,
-@@ -4020,12 +4253,13 @@
+@@ -4483,12 +4715,13 @@
      __user__: dict = None,
      __metadata__: dict = None,
  ) -> str:
@@ -514,7 +503,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
      :param id: Model ID; for create a unique lowercase slug, e.g. leftover-recipe-maker. Omit to use this chat's model.
      :param model: Fields to set on create or update. Only the fields given change.
      :param commit_message: Optional description of an update.
-@@ -4034,7 +4268,13 @@
+@@ -4497,7 +4730,13 @@
          from types import SimpleNamespace
  
          from open_webui.models.models import ModelForm, ModelMeta, ModelParams
@@ -529,7 +518,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
  
          if __request__ is None or not __user__:
              raise ValueError('Request and user context required')
-@@ -4080,10 +4320,18 @@
+@@ -4543,10 +4782,18 @@
                  }
              )
  
@@ -548,7 +537,7 @@ diff --git a/tools/builtin.py b/tools/builtin.py
          if method == 'view':
              versions[saved.id] = saved.version_id
              current = saved.meta.model_dump()
-@@ -4336,6 +4584,9 @@
+@@ -4907,6 +5154,9 @@
          if automation.triggers is not None:
              new_triggers = [t.model_dump() for t in automation.triggers]
              for trigger in new_triggers:

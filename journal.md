@@ -8904,3 +8904,24 @@ CI 50356677601 verte. Release `v0.0.85` créée par le workflow (classification
 stable → « Latest ») : debug 303,2 Mo / release 291,9 Mo, APK nommés
 `OpenWebUI_Android-0.0.85-*.apk` (VERSION appliquée). `v0.0.85_beta` supprimée
 (release + tag). « Latest » = `v0.0.85`.
+
+## 2026-12-20 — P220 : montée Open WebUI v0.14.3 + release v0.0.86
+
+Demande : « mets à jour openwebui dans l'APK et publie une version v0.0.86 ».
+Montée `v0.14.0 → v0.14.3` (`dd63cdd5ee`, 3 versions : v0.14.1→v0.14.3).
+Dépendances amont inchangées sauf `snowballstemmer==3.2.1` (stemmer importé
+par `utils/tool_search.py` v0.14.3) → ajouté à `requirements-min.txt` et
+`MODULES_PIP` de `check_apk.py`.
+
+Re-port des patchs (11 échecs au replay initial) : 09 (knowledge), 17 (web
+utils), 18 (audio — pydub supprimé en amont au profit d'ffmpeg/ffprobe
+externes ; P5/P129 conservés), 20 (auths — lazy ldap3 dans
+`authenticate_ldap`), 21 (configs), 28 (builtin — `manage_note` réécrit,
+`create_tool`→`manage_tool`), 30 (memory), 33 (tools), 39/40 (fuzz),
+frontend 03/04 (CallPanel/CallOverlay re-portés sur `getAccessToken()`),
+06/10/16 régénérés sans fuzz. Patch 24 supprimé (l'amont a retiré `black` et
+`/code/format`). `upstream/` : knowledge/lazy-ldap3/web-main-content
+régénérés, lazy-import-black supprimé. `VERSION` = `0.0.86` ;
+test_p160/p205 et workflow alignés sur v0.14.3. `apply_patches.sh --check`
+0 échec/0 fuzz ; suite rapide 27/27 verte ; test_p207 (bout en bout),
+test_p218/p219/p210/p161 verts. Doc maintenance.typ : section P220.

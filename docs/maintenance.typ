@@ -70,7 +70,7 @@ flowchart LR
   [Chaquopy : CPython 3.13 embarqué, ABI `arm64-v8a`, `minSdk 24`],
 
   [Backend],
-  [Open WebUI 0.14.0 *patché* (FastAPI + uvicorn + SQLite) dans `src/open_webui/`],
+  [Open WebUI 0.14.3 *patché* (FastAPI + uvicorn + SQLite) dans `src/open_webui/`],
 
   [Frontend],
   [UI SvelteKit compilée, livrée dans le wheel amont (`open_webui/frontend/`)],
@@ -101,7 +101,7 @@ qemu et Python vivent dans le dépôt (règle d'isolation, @sec-iso).
   [`requirements-min.txt`],
   [Dépendances Python embarquées, avec justifications de pin],
 
-  [`vendor/open-webui/`], [Submodule Open WebUI v0.14.0 (source vierge des patchs)],
+  [`vendor/open-webui/`], [Submodule Open WebUI v0.14.3 (source vierge des patchs)],
   [`vendor/searxng/`], [Dépôt SearXNG à HEAD `24d2ed5` (2026-12-14)],
   [`patches/`], [Patchs en diff (backend, frontend, complements, searx)],
   [`src/`],
@@ -1015,7 +1015,7 @@ WebUI, SearXNG et « Python 3.13 » :
   columns: (1.4fr, 2.6fr),
   [*Composant*], [*Version publiée*],
   [Application], [tag poussé (`v*`)],
-  [Open WebUI], [tag du submodule (`v0.14.0` à ce jour)],
+  [Open WebUI], [tag du submodule (`v0.14.3` à ce jour)],
   [SearXNG], [`VERSION_STRING` de `version_frozen.py` + commit court],
   [Open Terminal], [tag du submodule (`v0.19.1`)],
   [proot-distro], [tag du submodule (`v5.10.3`)],
@@ -3180,3 +3180,41 @@ Correctif (fork, `patches/backend/40-utils__tool_search.py.patch` + patch 28) :
   outils différés est vide.
 
 Validé : suite rapide 27/27 ; repli vérifié pour les trois moteurs distants.
+
+
+= Montée amont v0.14.3 (P220)
+
+Montée Open WebUI `v0.14.0 → v0.14.3` (`dd63cdd5ee`, 3 versions : v0.14.1,
+v0.14.2, v0.14.3) pour la release `v0.0.86`. Dépendances amont inchangées
+(`requirements*.txt`/`pyproject.toml` figés entre 0.14.0 et 0.14.3), à une
+exception : `snowballstemmer==3.2.1`, importé au chargement par
+`utils/tool_search.py` (stemming BM25) — ajouté à `requirements-min.txt` et à
+`check_apk.py` (`MODULES_PIP`).
+
+Re-port des patchs (reconstruction `--check` à 0 échec, 0 fuzz) :
+
+#table(
+  columns: (0.9fr, 2.1fr),
+  [*Patch*], [*Adaptation*],
+  [`09` knowledge], [`icontains(… autoescape=True)` amont → `_filtre_jetons` (P48/P55) inchangé dans l'intention],
+  [`17` web utils], [bloc P74 (contenu principal) replacé après les traitements `td/th/tr` ajoutés par l'amont],
+  [`18` audio], [pydub supprimé en amont (ffmpeg/ffprobe) : blocs P5/P129 conservés (WAV pur Python sans ffmpeg), conflits résolus ; P127/P129/P130 intacts],
+  [`20` auths], [imports `ldap3` lazy déplacés dans `authenticate_ldap` (+ `escape_rdn`), `parse_dn` lazy dans `extract_group_cn_from_dn`],
+  [`21` configs], [en-tête `Accept-Encoding: gzip, deflate` conservé sur `CATALOG_URL` ; `MCPClient` lazy inchangé],
+  [`24` utils], [*supprimé* : l'amont a retiré `import black` ET l'endpoint `/code/format` — correctif P14 devenu sans objet],
+  [`28` builtin], [re-port via `manage_note` réécrit (P42 + P57 sur `create`), `create_tool` retiré en amont (remplacé par `manage_tool`), reste intact (P33/P34/P41/P45/P48/P54/P87/P94/P108/P120/P213/P218/P219…). `delete_*/list_*` restent importés de `android_tools`],
+  [`30` memory], [P39a/P43/P207 re-portés (l'amont a introduit sa propre variante `path is None` dans `replace` — notre `exclude_unset=True` + `if 'path' in op` est conservé, test P207 vert)],
+  [`33` tools], [note_functions = `[search_notes, manage_note, delete_note, delete_file, list_files]` ; `manage_tool` + `delete_tool`/`list_tools` ; `delete_skill`],
+  [`39` session_pool], [en-tête gzip conservé (amont : +41 lignes)],
+  [`40` tool_search], [P219 (repli BM25) re-porté sur le `search_deferred_tools`/`stemmer` amont ; le correctif `call_tool` imbriqué amont est conservé],
+  [frontend `03`/`04`], [`CallPanel.svelte`/`CallOverlay.svelte` re-portés (P134/P141–P149/P142–P144/P143) sur le frontend v0.14.3 (`getAccessToken()` en remplacement de `localStorage.token`, `chatStreaming` exporté) ; `06`/`10`/`16` régénérés sans fuzz],
+)
+
+Nouveautés amont notables : outils `canvas`/`artifacts` (exposés par `utils/tools.py`, sans dépendance Android), routeur SAML importé uniquement si `SAML_IDP_METADATA_URL` est configuré (aucun paquet requis par défaut), `pydub` remplacé par `ffmpeg`/`ffprobe` externes (absents sur Android — mêmes replis qu'avant via P127/P129/P130), écritures de notes multi-pages, mode « keyboardShortcuts » du déplacement de chat.
+
+`upstream/` : `knowledge-file-search-tokens`, `lazy-import-ldap3`,
+`web-main-content` régénérés sur v0.14.3 ; `lazy-import-black` supprimé
+(l'amont a retiré `black` et `format_code`).
+
+`VERSION` = `0.0.86`. Suite rapide 27/27 verte ; `apply_patches.sh --check`
+0 échec/0 fuzz.

@@ -1,8 +1,8 @@
 diff --git a/lib/components/chat/MessageInput/CallOverlay.svelte b/lib/components/chat/MessageInput/CallOverlay.svelte
-index 4fb680b31..047799c57 100644
+index 6792bfcb17..06d27bd1df 100644
 --- a/lib/components/chat/MessageInput/CallOverlay.svelte
 +++ b/lib/components/chat/MessageInput/CallOverlay.svelte
-@@ -248,31 +248,61 @@
+@@ -249,31 +249,61 @@
  	const VISUALIZER_BUFFER_LENGTH = 300;
  
  	const transcribeHandler = async (audioBlob) => {
@@ -37,12 +37,12 @@ index 4fb680b31..047799c57 100644
 +		const file = !_w && audioBlob && audioBlob.size >= 100 ? blobToFile(audioBlob, 'recording.wav') : null;
  
 -		const res = await transcribeAudio(
--			localStorage.token,
+-			getAccessToken(),
 -			file,
 -			$settings?.audio?.stt?.language
 +		const res = await (_w
 +			? callDictation.text()
-+			: transcribeAudio(localStorage.token, file, $settings?.audio?.stt?.language)
++			: transcribeAudio(getAccessToken(), file, $settings?.audio?.stt?.language)
  		).catch((error) => {
  			toast.error(`${error}`);
  			return null;
@@ -78,7 +78,7 @@ index 4fb680b31..047799c57 100644
  		}
  	};
  
-@@ -327,13 +357,28 @@
+@@ -328,13 +358,28 @@
  	const startRecording = async () => {
  		if ($voiceCall && !destroyed) {
  			if (!audioStream) {
@@ -114,7 +114,7 @@ index 4fb680b31..047799c57 100644
  			}
  
  			if (audioStream) {
-@@ -377,6 +422,10 @@
+@@ -378,6 +423,10 @@
  			console.log('Error stopping audio stream:', error);
  		}
  
@@ -125,7 +125,7 @@ index 4fb680b31..047799c57 100644
  		closeAudioContext();
  
  		if (!audioStream) return;
-@@ -442,8 +491,20 @@
+@@ -443,8 +492,20 @@
  					rmsLevel = 0;
  				}
  
@@ -148,7 +148,7 @@ index 4fb680b31..047799c57 100644
  				if (hasSound) {
  					// Big red text
  					console.log('%c%s', 'color: red; font-size: 20px;', '🔊 Sound detected');
-@@ -857,6 +918,12 @@
+@@ -868,6 +929,12 @@
  
  		startRecording();
  

@@ -31,8 +31,8 @@ def rev(path):
                           capture_output=True, text=True, check=True).stdout.strip()
 assert rev(ot) == '9b47074a273280574dc8727830a6c163d9dc4345', rev(ot)
 assert rev(pd) == '737306f53fc86213db0ce0ac3e76aa3fda8dcb90', rev(pd)
-assert rev(PROJ / 'vendor/open-webui').startswith('f8e9e6c'), 'open-webui non figé'
-print('OK  submodules : open-terminal v0.19.1, proot-distro v5.10.3, open-webui v0.14.0')
+assert rev(PROJ / 'vendor/open-webui').startswith('dd63cdd5ee'), 'open-webui non figé'
+print('OK  submodules : open-terminal v0.19.1, proot-distro v5.10.3, open-webui v0.14.3')
 
 # 2 — patchs source (vérifiés APRÈS apply_patches.sh).
 runner = (PROJ / 'src/open_terminal/utils/runner.py').read_text(encoding='utf-8')

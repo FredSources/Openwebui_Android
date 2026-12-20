@@ -39,6 +39,7 @@ joserfc==1.5.0               # [PIN-REPO] 1.6+ exige cryptography>=45 (plafond A
 # ---------- HTTP / réseau ----------
 requests==2.34.2
 regex==2024.9.11             # [PIN-REPO] slim: 2026.5.9
+snowballstemmer==3.2.1       # v0.14.3 : stemmer de tool_search (pur Python)
 aiohttp==3.14.5              # [WHEEL-LOCAL] R165 : cross-build Cython/NDK (plus de plafond 3.10)
 multidict==7.2.1             # [WHEEL-LOCAL] sources C pré-générées dans le sdist
 yarl==1.25.1                 # [WHEEL-LOCAL] Cython 3.3.0, voir scripts/build-aiohttp-wheels.sh

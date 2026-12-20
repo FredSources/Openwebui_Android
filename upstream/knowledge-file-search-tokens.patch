@@ -1,7 +1,7 @@
 diff --git a/backend/open_webui/models/knowledge.py b/backend/open_webui/models/knowledge.py
 --- a/backend/open_webui/models/knowledge.py
 +++ b/backend/open_webui/models/knowledge.py
-@@ -41,6 +41,55 @@
+@@ -41,6 +41,54 @@
  # Columns the knowledge base list may be ordered by; anything else falls back to the default.
  KNOWLEDGE_SORTABLE_FIELDS = {'name', 'created_at', 'updated_at'}
  
@@ -53,44 +53,17 @@ diff --git a/backend/open_webui/models/knowledge.py b/backend/open_webui/models/
 +        ])
 +    return _and(*[name_norm.like(f'%{tok}%') for tok in tokens])
 +
-+
  # Knowledge DB Schema
  # Let what was gathered here outlast the one who gathered it,
  # and still teach when the builder is gone.
-@@ -284,13 +333,20 @@
-                 if filter:
-                     query_key = filter.get('query')
-                     if query_key:
-+                        # Token matching on normalized name/content: spaces,
-+                        # dashes and underscores are equivalent, every token
-+                        # must be present ("rapport vulnerabilites" finds
-+                        # "rapport-vulnerabilites.json").
-+                        contenu = None
-+                        if filter.get('include_content'):
-+                            # Use ->> (as_string) instead of CAST(-> AS TEXT)
-+                            # to avoid PostgreSQL memory allocation failures on
-+                            # large content (#24670).
-+                            contenu = File.data['content'].as_string()
-+                            contenu = func.substr(contenu, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
-                         stmt = stmt.filter(
--                            or_(
--                                Knowledge.name.ilike(f'%{query_key}%'),
--                                Knowledge.description.ilike(f'%{query_key}%'),
--                                User.name.ilike(f'%{query_key}%'),
--                                User.email.ilike(f'%{query_key}%'),
--                                User.username.ilike(f'%{query_key}%'),
-+                            _filename_content_filter(
-+                                File.filename, contenu, query_key, bool(filter.get('include_content'))
-                             )
-                         )
- 
-@@ -419,18 +475,19 @@
+@@ -427,18 +475,20 @@
                  if filter:
                      q = filter.get('query')
                      if q:
 +                        # Token matching on normalized name/content: spaces,
 +                        # dashes and underscores are equivalent, every token
-+                        # must be present.
++                        # must be present ("rapport vulnerabilites" finds
++                        # "rapport-vulnerabilites.json").
 +                        contenu = None
                          if filter.get('include_content'):
                              # Use ->> (as_string) instead of CAST(-> AS TEXT)
@@ -99,11 +72,11 @@ diff --git a/backend/open_webui/models/knowledge.py b/backend/open_webui/models/
 -                            content_text = File.data['content'].as_string()
 -                            content_text = func.substr(content_text, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
 -                            search_filter = or_(
--                                File.filename.ilike(f'%{q}%'),
--                                content_text.ilike(f'%{q}%'),
+-                                File.filename.icontains(q, autoescape=True),
+-                                content_text.icontains(q, autoescape=True),
 -                            )
 -                        else:
--                            search_filter = File.filename.ilike(f'%{q}%')
+-                            search_filter = File.filename.icontains(q, autoescape=True)
 +                            contenu = File.data['content'].as_string()
 +                            contenu = func.substr(contenu, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
 +                        search_filter = _filename_content_filter(
@@ -112,3 +85,34 @@ diff --git a/backend/open_webui/models/knowledge.py b/backend/open_webui/models/
                          stmt = stmt.filter(search_filter)
  
                  # Order by file changes
+@@ -603,20 +653,21 @@
+                 if filter:
+                     query_key = filter.get('query')
+                     if query_key:
++                        # Token matching on normalized name/content: spaces,
++                        # dashes and underscores are equivalent, every token
++                        # must be present.
++                        contenu = None
+                         if filter.get('include_content'):
+                             # Use ->> (as_string) instead of CAST(-> AS TEXT)
+                             # to avoid PostgreSQL memory allocation failures on
+                             # large content (#24670).
+-                            content_text = File.data['content'].as_string()
+-                            content_text = func.substr(content_text, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
+-                            stmt = stmt.filter(
+-                                or_(
+-                                    File.filename.icontains(query_key, autoescape=True),
+-                                    content_text.icontains(query_key, autoescape=True),
+-                                )
++                            contenu = File.data['content'].as_string()
++                            contenu = func.substr(contenu, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
++                        stmt = stmt.filter(
++                            _filename_content_filter(
++                                File.filename, contenu, query_key, bool(filter.get('include_content'))
+                             )
+-                        else:
+-                            stmt = stmt.filter(File.filename.icontains(query_key, autoescape=True))
++                        )
+ 
+                     view_option = filter.get('view_option')
+                     if view_option == 'created':

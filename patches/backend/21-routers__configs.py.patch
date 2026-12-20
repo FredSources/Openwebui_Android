@@ -10,10 +10,10 @@ diff --git a/routers/configs.py b/routers/configs.py
  from open_webui.utils.oauth import (
      OAUTH_MAX_FIELD_SIZE,
      OAuthClientInformationFull,
-@@ -201,7 +201,10 @@
+@@ -203,7 +203,10 @@
          async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
              async with session.get(
-                 f'https://catalog.openwebui.com/{path}',
+                 f'{CATALOG_URL}/{path}',
 -                headers={'User-Agent': f'open-webui/{VERSION}'},
 +                # P213 : brotli (br) non décodable sur Android (paquet natif
 +                # défaillant) — on n'annonce que gzip/deflate, que zlib gère.
@@ -22,7 +22,7 @@ diff --git a/routers/configs.py b/routers/configs.py
                  ssl=AIOHTTP_CLIENT_SESSION_SSL,
              ) as response:
                  response.raise_for_status()
-@@ -587,6 +590,7 @@
+@@ -589,6 +592,7 @@
                  )
              else:
                  try:

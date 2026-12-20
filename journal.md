@@ -8925,3 +8925,9 @@ régénérés, lazy-import-black supprimé. `VERSION` = `0.0.86` ;
 test_p160/p205 et workflow alignés sur v0.14.3. `apply_patches.sh --check`
 0 échec/0 fuzz ; suite rapide 27/27 verte ; test_p207 (bout en bout),
 test_p218/p219/p210/p161 verts. Doc maintenance.typ : section P220.
+
+## 2026-12-20 (suite) — v0.0.86 publiée
+
+Commit `c4f4b59`. CI 50688901380 verte (suite rapide 27/27, check_apk avec
+snowballstemmer, 2 APK). Release `v0.0.86` : stable « Latest », prerelease=false,
+debug 303,4 Mo / release 292,1 Mo.

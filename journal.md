@@ -8930,4 +8930,4 @@ test_p218/p219/p210/p161 verts. Doc maintenance.typ : section P220.
 
 Commit `c4f4b59`. CI 50688901380 verte (suite rapide 27/27, check_apk avec
 snowballstemmer, 2 APK). Release `v0.0.86` : stable « Latest », prerelease=false,
-debug 303,4 Mo / release 292,1 Mo.
+debug 309,1 Mo / release 297,1 Mo.
